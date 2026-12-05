@@ -160,19 +160,27 @@ export default function ParticipantPortalPage() {
       setUser(parsed);
 
       if (parsed.email) {
-        fetch(`/api/portal/registrations?email=${encodeURIComponent(parsed.email)}`)
-          .then((res) => res.json())
-          .then((data) => {
-            if (data.success && Array.isArray(data.registrations)) {
-              const updatedUser = {
-                ...parsed,
-                registrations: data.registrations,
-              };
-              setUser(updatedUser);
-              sessionStorage.setItem("ugham_portal_user", JSON.stringify(updatedUser));
-            }
+        Promise.all([
+          fetch(`/api/portal/registrations?email=${encodeURIComponent(parsed.email)}`).then((r) => r.json()),
+          fetch(`/api/portal/profile?email=${encodeURIComponent(parsed.email)}`).then((r) => r.json()),
+        ])
+          .then(([regData, profData]) => {
+            const p = profData?.success && profData.profile ? profData.profile : null;
+            const updatedUser = {
+              ...parsed,
+              name: p?.name || parsed.name,
+              college: p?.college || parsed.college,
+              department: p?.department || parsed.department,
+              preferredDomain: p?.preferredDomain || (parsed as any).preferredDomain,
+              registrations:
+                regData?.success && Array.isArray(regData.registrations)
+                  ? regData.registrations
+                  : parsed.registrations,
+            };
+            setUser(updatedUser);
+            sessionStorage.setItem("ugham_portal_user", JSON.stringify(updatedUser));
           })
-          .catch((err) => console.error("Error refreshing registrations:", err));
+          .catch((err) => console.error("Error refreshing portal data:", err));
       }
     } catch {
       router.push("/login");
@@ -397,6 +405,25 @@ export default function ParticipantPortalPage() {
                     >
                       Certificates ({certificateRecords.length})
                     </button>
+                    <Link
+                      href="/portal/profile"
+                      className="glacier-btn"
+                      style={{
+                        padding: "12px 20px",
+                        borderRadius: "12px",
+                        background: "rgba(255, 255, 255, 0.1)",
+                        border: "1.5px solid rgba(255, 255, 255, 0.24)",
+                        color: "#ffffff",
+                        fontSize: "13.5px",
+                        fontWeight: 800,
+                        textDecoration: "none",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
+                      My Profile →
+                    </Link>
                   </div>
                 </div>
 
@@ -683,6 +710,12 @@ export default function ParticipantPortalPage() {
                 {showRoundsPanel && currentSelectedEvent && (() => {
                   const reg = currentSelectedEvent;
                   const isShePitch = reg.event_name.includes("shepitch");
+                  const evAccent = isShePitch ? "#C026D3" : "#2563EB";
+                  const evGrad = isShePitch
+                    ? "linear-gradient(135deg, #C026D3 0%, #7C3AED 100%)"
+                    : "linear-gradient(135deg, #2563EB 0%, #4F46E5 100%)";
+                  const evSoft = isShePitch ? "rgba(192, 38, 211, 0.08)" : "rgba(37, 99, 235, 0.08)";
+                  const evBorder = isShePitch ? "rgba(192, 38, 211, 0.3)" : "rgba(37, 99, 235, 0.3)";
                   const eventTitle = getEventDisplayTitle(reg.event_name, editions);
                   const activeStepIdx = getActiveStepIndex(reg.round_status);
                   const subs = reg.round_submissions || {};
@@ -857,18 +890,17 @@ export default function ParticipantPortalPage() {
                                 style={{
                                   padding: "7px 14px",
                                   borderRadius: "8px",
-                                  background: "#065f46",
-                                  border: "1px solid #10b981",
+                                  background: evGrad,
+                                  border: "1px solid transparent",
                                   color: "#ffffff",
                                   fontSize: "12px",
-                                  fontWeight: 800,
                                   textDecoration: "none",
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: "6px",
                                 }}
                               >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.4">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4">
                                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
                                 </svg>
                                 <span>Join WhatsApp Group →</span>
@@ -881,10 +913,11 @@ export default function ParticipantPortalPage() {
                               style={{
                                 padding: "6px 12px",
                                 borderRadius: "8px",
-                                background: "rgba(16, 185, 129, 0.12)",
-                                color: "#059669",
+                                background: evSoft,
+                                border: `1px solid ${evBorder}`,
+                                color: evAccent,
                                 fontSize: "12px",
-                                fontWeight: 800,
+                                fontWeight: 700,
                               }}
                             >
                               Internship Shortlisted
@@ -957,9 +990,9 @@ export default function ParticipantPortalPage() {
                                     bottom: "0",
                                     width: "2px",
                                     background: isCompleted
-                                      ? "#10b981"
+                                      ? evAccent
                                       : isCurrent
-                                      ? "linear-gradient(180deg, #7C3AED 0%, #cbd5e1 100%)"
+                                      ? `linear-gradient(180deg, ${evAccent} 0%, #cbd5e1 100%)`
                                       : "#e2e8f0",
                                   }}
                                 />
@@ -975,16 +1008,8 @@ export default function ParticipantPortalPage() {
                                   width: "32px",
                                   height: "32px",
                                   borderRadius: "50%",
-                                  background: isCompleted
-                                    ? "#10b981"
-                                    : isCurrent
-                                    ? LOGO_GRADIENT
-                                    : "#ffffff",
-                                  border: isCompleted
-                                    ? "2px solid #10b981"
-                                    : isCurrent
-                                    ? "2px solid #7C3AED"
-                                    : "2px solid #cbd5e1",
+                                  background: isCompleted || isCurrent ? evGrad : "#ffffff",
+                                  border: isCompleted || isCurrent ? `2px solid ${evAccent}` : "2px solid #cbd5e1",
                                   color: isCompleted || isCurrent ? "#ffffff" : "#64748b",
                                   display: "flex",
                                   alignItems: "center",
@@ -1009,15 +1034,11 @@ export default function ParticipantPortalPage() {
                                   padding: "20px 22px",
                                   borderRadius: "16px",
                                   border: isCurrent
-                                    ? "1.5px solid #7C3AED"
+                                    ? `1.5px solid ${evAccent}`
                                     : isCompleted
-                                    ? "1.5px solid rgba(16, 185, 129, 0.35)"
+                                    ? `1.5px solid ${evBorder}`
                                     : "1px solid #e2e8f0",
-                                  background: isCurrent
-                                    ? "rgba(124, 58, 237, 0.03)"
-                                    : isCompleted
-                                    ? "rgba(16, 185, 129, 0.03)"
-                                    : "#f8fafc",
+                                  background: isCurrent || isCompleted ? evSoft : "#f8fafc",
                                 }}
                               >
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
@@ -1028,12 +1049,12 @@ export default function ParticipantPortalPage() {
                                       padding: "3px 9px",
                                       borderRadius: "6px",
                                       background: isCompleted
-                                        ? "rgba(16, 185, 129, 0.14)"
+                                        ? evSoft
                                         : isCurrent
-                                        ? LOGO_GRADIENT
+                                        ? evGrad
                                         : "#e2e8f0",
                                       color: isCompleted
-                                        ? "#059669"
+                                        ? evAccent
                                         : isCurrent
                                         ? "#ffffff"
                                         : "#475569",
@@ -1090,7 +1111,7 @@ export default function ParticipantPortalPage() {
                                         href={lnk.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        style={{ fontSize: "12px", fontWeight: 700, color: "#7C3AED", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "5px" }}
+                                        style={{ fontSize: "12px", fontWeight: 700, color: evAccent, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "5px" }}
                                       >
                                         <span>✓ {lnk.label}</span>
                                         <span style={{ color: "#64748b", fontWeight: 500 }}>↗</span>
@@ -1136,13 +1157,12 @@ export default function ParticipantPortalPage() {
                                         style={{
                                           padding: "9px 16px",
                                           borderRadius: "8px",
-                                          background: LOGO_GRADIENT,
+                                          background: evGrad,
                                           border: "1.5px solid transparent",
                                           color: "#ffffff",
                                           fontSize: "12.5px",
-                                          fontWeight: 800,
                                           cursor: "pointer",
-                                          boxShadow: "0 4px 12px rgba(124, 58, 237, 0.22)",
+                                          boxShadow: `0 4px 12px ${evSoft}`,
                                         }}
                                       >
                                         {step.submitLabel}
@@ -1177,9 +1197,9 @@ export default function ParticipantPortalPage() {
                             marginTop: "14px",
                             padding: "14px 18px",
                             borderRadius: "12px",
-                            background: "rgba(124, 58, 237, 0.04)",
-                            border: "1px dashed rgba(124, 58, 237, 0.35)",
-                            color: "#4c1d95",
+                            background: evSoft,
+                            border: `1px dashed ${evBorder}`,
+                            color: evAccent,
                             fontSize: "13px",
                             fontWeight: 700,
                           }}

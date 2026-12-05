@@ -31,13 +31,7 @@ export default function Navbar() {
   const [portalUser, setPortalUser] = useState<any>(null);
   const [activePortalTab, setActivePortalTab] = useState<string>("dashboard");
 
-  // Profile Slide-Over Drawer, Editable Profile Fields & Support Query Modal states
-  const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
-  const [editProfileName, setEditProfileName] = useState("");
-  const [editProfileDomain, setEditProfileDomain] = useState("");
-  const [editProfileCollege, setEditProfileCollege] = useState("");
-  const [editProfileDepartment, setEditProfileDepartment] = useState("");
-  const [profileSavedMsg, setProfileSavedMsg] = useState("");
+  // Support Query Modal states
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [supportTitle, setSupportTitle] = useState("");
   const [supportCategory, setSupportCategory] = useState("General Inquiry");
@@ -69,33 +63,12 @@ export default function Navbar() {
       if (savedUser) {
         const parsed = JSON.parse(savedUser);
         setPortalUser(parsed);
-        setEditProfileName(parsed?.name || "");
-        setEditProfileDomain(parsed?.preferredDomain || "");
-        setEditProfileCollege(parsed?.college || "");
-        setEditProfileDepartment(parsed?.department || "");
       } else {
         setPortalUser(null);
       }
     } catch {
       setPortalUser(null);
     }
-  };
-
-  const handleSaveProfileDetails = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!portalUser) return;
-    const updatedUser = {
-      ...portalUser,
-      name: editProfileName.trim() || portalUser.name,
-      preferredDomain: editProfileDomain.trim(),
-      college: editProfileCollege.trim() || portalUser.college,
-      department: editProfileDepartment.trim() || portalUser.department,
-    };
-    setPortalUser(updatedUser);
-    sessionStorage.setItem("ugham_portal_user", JSON.stringify(updatedUser));
-    window.dispatchEvent(new Event("ugham_auth_change"));
-    setProfileSavedMsg("Profile preferences saved!");
-    setTimeout(() => setProfileSavedMsg(""), 3000);
   };
 
   useEffect(() => {
@@ -109,13 +82,25 @@ export default function Navbar() {
       if (e?.detail) setActivePortalTab(e.detail);
       else syncTabFromUrl();
     };
+    const handleOpenSupportEvent = () => {
+      setSupportSuccessTicket(null);
+      setSupportError("");
+      setSupportModalOpen(true);
+      try {
+        const savedUser = sessionStorage.getItem("ugham_portal_user");
+        const parsed = savedUser ? JSON.parse(savedUser) : null;
+        if (parsed?.email) void fetchMyTickets(parsed.email);
+      } catch {}
+    };
     window.addEventListener("ugham_auth_change", checkAuth);
     window.addEventListener("ugham_portal_tab_change", handleTabEvent);
+    window.addEventListener("ugham_open_support_modal", handleOpenSupportEvent);
     window.addEventListener("popstate", syncTabFromUrl);
     window.addEventListener("storage", checkAuth);
     return () => {
       window.removeEventListener("ugham_auth_change", checkAuth);
       window.removeEventListener("ugham_portal_tab_change", handleTabEvent);
+      window.removeEventListener("ugham_open_support_modal", handleOpenSupportEvent);
       window.removeEventListener("popstate", syncTabFromUrl);
       window.removeEventListener("storage", checkAuth);
     };
@@ -130,16 +115,6 @@ export default function Navbar() {
       }
     } catch {
       // silent fetch failure
-    }
-  };
-
-  const handleOpenSupportModal = () => {
-    setProfileDrawerOpen(false);
-    setSupportSuccessTicket(null);
-    setSupportError("");
-    setSupportModalOpen(true);
-    if (portalUser?.email) {
-      void fetchMyTickets(portalUser.email);
     }
   };
 
@@ -185,7 +160,6 @@ export default function Navbar() {
     sessionStorage.removeItem("ugham_portal_user");
     sessionStorage.removeItem("ugham_admin_auth");
     setPortalUser(null);
-    setProfileDrawerOpen(false);
     setSupportModalOpen(false);
     setIsOpen(false);
     window.dispatchEvent(new Event("ugham_auth_change"));
@@ -195,7 +169,6 @@ export default function Navbar() {
   const handleStudentTabNav = (tab: string) => {
     setActivePortalTab(tab);
     setIsOpen(false);
-    setProfileDrawerOpen(false);
     const targetUrl = tab === "dashboard" ? "/portal" : `/portal?tab=${tab}`;
     if (pathname === "/portal") {
       window.history.pushState({}, "", targetUrl);
@@ -209,19 +182,6 @@ export default function Navbar() {
     Boolean(portalUser) &&
     !pathname.startsWith("/myadmin") &&
     !pathname.startsWith("/college-");
-
-  const userInitials = portalUser?.name
-    ? String(portalUser.name)
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((s: string) => s[0]?.toUpperCase() || "")
-        .join("")
-    : "U";
-
-  const regs: any[] = Array.isArray(portalUser?.registrations) ? portalUser.registrations : [];
-  const activeCount = regs.filter((r) => !r.is_past_event).length;
-  const certCount = regs.filter((r) => r.certificate_issued).length;
 
   return (
     <>
@@ -286,22 +246,23 @@ export default function Navbar() {
                 </Link>
               </li>
               <li className="nav-student-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    setProfileDrawerOpen(true);
-                    if (portalUser?.email) void fetchMyTickets(portalUser.email);
-                  }}
-                  aria-label="Open Student Profile"
-                  title="Profile & Support"
-                  className="glacier-btn nav-profile-icon-btn"
+                <Link
+                  href="/portal/profile"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Open Student Profile Page"
+                  title="My Profile"
+                  className={`glacier-btn nav-profile-icon-btn ${pathname === "/portal/profile" ? "active" : ""}`}
+                  style={
+                    pathname === "/portal/profile"
+                      ? { background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)", color: "#ffffff", borderColor: "transparent" }
+                      : undefined
+                  }
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                   </svg>
-                </button>
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -357,252 +318,6 @@ export default function Navbar() {
           </button>
         </div>
       </nav>
-
-      {/* ── RIGHT-SIDE STUDENT PROFILE DRAWER ── */}
-      {isStudentMode && profileDrawerOpen && (
-        <div
-          className="ugham-drawer-backdrop"
-          onClick={() => setProfileDrawerOpen(false)}
-        >
-          <aside
-            className="ugham-profile-drawer"
-            onClick={(e) => e.stopPropagation()}
-            aria-label="Participant Profile Menu"
-          >
-            {/* Drawer Header */}
-            <div className="ugham-profile-drawer-head">
-              <div style={{ display: "flex", alignItems: "center", gap: "14px", minWidth: 0 }}>
-                <div className="ugham-profile-avatar">{userInitials}</div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: "17px", fontWeight: 900, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {portalUser?.name || "Ugham Participant"}
-                  </div>
-                  <div style={{ fontSize: "12.5px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {portalUser?.email}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setProfileDrawerOpen(false)}
-                aria-label="Close Profile Bar"
-                className="glacier-btn"
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "50%",
-                  border: "1px solid #e2e8f0",
-                  background: "#f8fafc",
-                  color: "#475569",
-                  fontSize: "16px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  flexShrink: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                ×
-              </button>
-            </div>
-
-            {/* Scrollable Body */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "16px" }}>
-              {/* Verified Account Info Card */}
-              <div style={{ padding: "16px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                    Account Details
-                  </span>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#059669", background: "#ecfdf5", padding: "2px 8px", borderRadius: "999px", border: "1px solid #a7f3d0" }}>
-                    Verified Active
-                  </span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "#334155" }}>
-                  <div>
-                    <span style={{ color: "#64748b", display: "block", fontSize: "11px", fontWeight: 700 }}>Institution</span>
-                    <strong style={{ color: "#0f172a" }}>{portalUser?.college || "Partner Institution"}</strong>
-                  </div>
-                  {(portalUser?.department || portalUser?.yearOfStudy) && (
-                    <div>
-                      <span style={{ color: "#64748b", display: "block", fontSize: "11px", fontWeight: 700 }}>Department &amp; Year</span>
-                      <strong style={{ color: "#0f172a" }}>
-                        {portalUser?.department || "Engineering"} {portalUser?.yearOfStudy ? `• ${portalUser.yearOfStudy}` : ""}
-                      </strong>
-                    </div>
-                  )}
-                  {portalUser?.preferredDomain && (
-                    <div>
-                      <span style={{ color: "#64748b", display: "block", fontSize: "11px", fontWeight: 700 }}>Focus Domain</span>
-                      <strong style={{ color: "#0f172a" }}>{portalUser.preferredDomain}</strong>
-                    </div>
-                  )}
-                  <div>
-                    <span style={{ color: "#64748b", display: "block", fontSize: "11px", fontWeight: 700 }}>Portal Username</span>
-                    <code style={{ color: "#7C3AED", fontWeight: 700, fontSize: "12.5px" }}>{portalUser?.email}</code>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Stats */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div style={{ padding: "12px 14px", borderRadius: "14px", background: "#faf5ff", border: "1px solid #e9d5ff" }}>
-                  <span style={{ fontSize: "11px", fontWeight: 700, color: "#7c3aed", display: "block" }}>Active Events</span>
-                  <strong style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>{activeCount}</strong>
-                </div>
-                <div style={{ padding: "12px 14px", borderRadius: "14px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                  <span style={{ fontSize: "11px", fontWeight: 700, color: "#059669", display: "block" }}>Certificates</span>
-                  <strong style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>{certCount}</strong>
-                </div>
-              </div>
-
-              {/* Editable Profile Settings (4 Fields: Name, Domain, College, Department) */}
-              <form
-                onSubmit={handleSaveProfileDetails}
-                style={{
-                  padding: "16px",
-                  borderRadius: "16px",
-                  background: "#ffffff",
-                  border: "1.5px solid #e2e8f0",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "11px",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                    Update Profile Settings
-                  </span>
-                  {profileSavedMsg && (
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#059669" }}>Saved ✓</span>
-                  )}
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "#475569", display: "block", marginBottom: "4px" }}>
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfileName}
-                    onChange={(e) => setEditProfileName(e.target.value)}
-                    placeholder="Your display name"
-                    style={{ width: "100%", height: "38px", padding: "8px 11px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", outline: "none", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "#475569", display: "block", marginBottom: "4px" }}>
-                    Preferred Domain / Focus Track
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfileDomain}
-                    onChange={(e) => setEditProfileDomain(e.target.value)}
-                    placeholder="e.g. AI, SaaS, FinTech, IoT"
-                    style={{ width: "100%", height: "38px", padding: "8px 11px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", outline: "none", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "#475569", display: "block", marginBottom: "4px" }}>
-                    Institution / College
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfileCollege}
-                    onChange={(e) => setEditProfileCollege(e.target.value)}
-                    placeholder="College name"
-                    style={{ width: "100%", height: "38px", padding: "8px 11px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", outline: "none", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "#475569", display: "block", marginBottom: "4px" }}>
-                    Department / Specialization
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfileDepartment}
-                    onChange={(e) => setEditProfileDepartment(e.target.value)}
-                    placeholder="e.g. Computer Science & Engineering"
-                    style={{ width: "100%", height: "38px", padding: "8px 11px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", outline: "none", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="glacier-btn"
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "10px",
-                    background: "#0f172a",
-                    border: "1px solid transparent",
-                    color: "#ffffff",
-                    fontSize: "12.5px",
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    marginTop: "2px",
-                  }}
-                >
-                  Save Profile Preferences
-                </button>
-              </form>
-            </div>
-
-            {/* Footer with Support Button & Logout */}
-            <div style={{ padding: "18px 22px", borderTop: "1px solid #e2e8f0", background: "#fcfcfd", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <button
-                type="button"
-                onClick={handleOpenSupportModal}
-                className="glacier-btn"
-                style={{
-                  width: "100%",
-                  padding: "13px 16px",
-                  borderRadius: "12px",
-                  background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)",
-                  border: "1.5px solid transparent",
-                  color: "#ffffff",
-                  fontSize: "13.5px",
-                  fontWeight: 800,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  boxShadow: "0 6px 20px rgba(124, 58, 237, 0.25)",
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                </svg>
-                <span>Support Query &amp; Help Desk</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="glacier-btn"
-                style={{
-                  width: "100%",
-                  padding: "11px 16px",
-                  borderRadius: "12px",
-                  background: "#ffffff",
-                  border: "1.5px solid #e2e8f0",
-                  color: "#dc2626",
-                  fontSize: "13px",
-                  fontWeight: 800,
-                  cursor: "pointer",
-                }}
-              >
-                Log Out of Student Portal
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
 
       {/* ── CENTERED SUPPORT QUERY MODAL (BLURRED BACKDROP) ── */}
       {isStudentMode && supportModalOpen && (

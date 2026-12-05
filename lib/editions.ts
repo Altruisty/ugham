@@ -5,11 +5,48 @@ import { pgPool as pool, runOnceInitialized } from "./pgPool";
 const DATA_DIR = path.join(process.cwd(), "data");
 const EDITIONS_FILE = path.join(DATA_DIR, "event_editions.json");
 
+export interface CustomFormFieldDef {
+  id: string;
+  label: string;
+  type: "text" | "email" | "tel" | "url" | "select";
+  required: boolean;
+  placeholder?: string;
+  options?: string[];
+}
+
 export interface EventRoundTemplate {
   roundNumber: number;
+  shortDate?: string;
   title: string;
   description: string;
   certificateNote: string;
+  mode?: string;
+  selection?: string;
+  checklist?: string[];
+}
+
+export interface EventEditionMetadata {
+  bannerImage?: string;
+  quickHighlights?: string[];
+  aboutText?: string;
+  howItWorks?: Array<{ step: string; title: string; desc: string }>;
+  eligibilityCriteria?: string;
+  evaluationCriteria?: Array<{ param: string; detail: string }>;
+  prizeSummary?: string;
+  prizesList?: Array<{ label: string; amount: string; note: string }>;
+  whyEvent?: Array<{ title: string; desc: string }>;
+  timeline?: Array<{ activity: string; schedule: string }>;
+  calendarDate?: string;
+  registrationWindow?: string;
+  partnersList?: Array<{ role: string; name: string; logoUrl?: string }>;
+  organizedBy?: { name: string; description: string; logoUrl?: string };
+  pastHighlightsNote?: string;
+  pastImages?: string[];
+  contactInfo?: { phone: string; email: string; collaborationNote: string };
+  regNotificationText?: string;
+  regMailNote?: string;
+  requireDomain?: boolean;
+  customFields?: CustomFormFieldDef[];
 }
 
 export interface EventEditionRecord {
@@ -31,6 +68,7 @@ export interface EventEditionRecord {
   whatsappLink: string;
   scheduleNote: string;
   rounds: EventRoundTemplate[];
+  metadata?: EventEditionMetadata;
   createdAt: string;
 }
 
@@ -80,43 +118,37 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
     series: "hackpick",
     editionNumber: 1,
     title: "HackPick 2026",
-    badgeText: "EDITION 1 • DEEP-TECH SPRINT",
-    tagline: "Rapid engineering marathon • Flat ₹199/squad",
+    badgeText: "EDITION 1 • NATIONAL INNOVATION CHALLENGE",
+    tagline: "Altruisty Innovation Pvt. Ltd. • ₹90,000 Prize Pool",
     description:
-      "A 36-hour rapid engineering marathon. Build deep-tech hardware, autonomous software, and industrial automation tools tackling real-world enterprise briefs.",
+      "Innovation-driven national challenge bridging academic knowledge and real-world industry problems through problem selection, prototype design, and working model implementation.",
     status: "active",
     pricingMode: "flat_team",
     feeAmount: 199,
     teamSizeMin: 2,
     teamSizeMax: 3,
     tracks: ["Deep-Tech Sprint"],
-    domains: ["AI", "CYBER SECURITY", "FINTECH", "IOT", "SAAS", "AGRI TECH", "HEALTH CARE", "CLOUD"],
+    domains: ["AI & ML", "Cloud Computing", "FinTech", "SAAS", "Cybersecurity", "Open Innovation", "IOT", "HEALTH CARE"],
     whatsappLink: "https://chat.whatsapp.com/invite/ugham-hackpick-2026",
-    scheduleNote: "Registrations Open • 36-Hour Sprint",
+    scheduleNote: "Dec 8, 2026 – Jan 15, 2027 • Finale Feb 27, 2027",
     rounds: [
       {
         roundNumber: 1,
-        title: "( SAMPLE PPT ) PPT SUBMISSION & VIDEO SUBMISSION ( DRIVE LINK OR OTHER LINKS )",
-        description: "Download the official Sample PPT and upload solution architecture + Drive/Video link.",
-        certificateNote: "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2",
+        title: "ROUND 1 – Problem Statement Selection & Online Solution Submission",
+        description: "Select 1 industry problem statement, analyse key challenges, and submit your practical solution using the official PPT template.",
+        certificateNote: "AUTOMATIC PARTICIPATION CERTIFICATE",
       },
       {
         roundNumber: 2,
-        title: "PROTOTYPE SUBMISSION & VIDEO EXPLANATION ( LINKS )",
-        description: "Submit working code repository / hardware prototype & technical video demonstration.",
-        certificateNote: "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
+        title: "ROUND 2 – Prototype Design & Video Presentation",
+        description: "Submit detailed prototype design, structure explanation, and video presentation online. Top 100 teams advance to Offline Grand Finale.",
+        certificateNote: "TOP 100 TEAMS ADVANCE TO OFFLINE FINALE",
       },
       {
         roundNumber: 3,
-        title: "( SAMPLE PPT ) PRESENT TO JURIES",
-        description: "Present live system architecture and technical Q&A defense to industry jury panel.",
-        certificateNote: "EXCELLENCE CERTIFICATE FOR NOT MOVED NEXT",
-      },
-      {
-        roundNumber: 4,
-        title: "OFFLINE GRAND FINALE ( BEST TEAM, WINNER TEAM )",
-        description: "36-hour on-ground championship crowning Best Team & Winner Team with awards & internships.",
-        certificateNote: "GRAND FINALE: BEST TEAM & WINNER TEAM",
+        title: "ROUND 3 – Working Prototype Development & Offline Grand Finale (Feb 27, 2027)",
+        description: "Build functional working prototype and present technical implementation + Q&A live before final jury.",
+        certificateNote: "₹90,000 PRIZE POOL + STIPEND, PRODUCT & PROJECT INTERNSHIPS",
       },
     ],
     createdAt: "2026-10-01T00:00:00.000Z",
@@ -203,12 +235,14 @@ async function initEditionsDb() {
           whatsapp_link TEXT,
           schedule_note VARCHAR(255),
           rounds JSONB DEFAULT '[]',
+          metadata JSONB DEFAULT '{}',
           registration_closed BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
       `);
       await client.query(`
         ALTER TABLE event_editions ADD COLUMN IF NOT EXISTS registration_closed BOOLEAN DEFAULT FALSE;
+        ALTER TABLE event_editions ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}';
         CREATE TABLE IF NOT EXISTS app_meta (
           key VARCHAR(64) PRIMARY KEY,
           value TEXT
@@ -289,6 +323,7 @@ export async function getEventEditions(): Promise<EventEditionRecord[]> {
           whatsappLink: r.whatsapp_link || "",
           scheduleNote: r.schedule_note || "",
           rounds: typeof r.rounds === "string" ? JSON.parse(r.rounds) : r.rounds || [],
+          metadata: typeof r.metadata === "string" ? JSON.parse(r.metadata) : r.metadata || {},
           createdAt: new Date(r.created_at).toISOString(),
         }));
       }
@@ -307,8 +342,8 @@ export async function upsertEventEdition(ed: EventEditionRecord): Promise<EventE
         `INSERT INTO event_editions (
           slug, series, edition_number, title, badge_text, tagline, description, status,
           pricing_mode, fee_amount, team_size_min, team_size_max, tracks, domains, whatsapp_link,
-          schedule_note, rounds, registration_closed, created_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+          schedule_note, rounds, metadata, registration_closed, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
         ON CONFLICT (slug) DO UPDATE SET
           title = EXCLUDED.title,
           badge_text = EXCLUDED.badge_text,
@@ -324,6 +359,7 @@ export async function upsertEventEdition(ed: EventEditionRecord): Promise<EventE
           whatsapp_link = EXCLUDED.whatsapp_link,
           schedule_note = EXCLUDED.schedule_note,
           rounds = EXCLUDED.rounds,
+          metadata = EXCLUDED.metadata,
           registration_closed = EXCLUDED.registration_closed`,
         [
           ed.slug,
@@ -343,6 +379,7 @@ export async function upsertEventEdition(ed: EventEditionRecord): Promise<EventE
           ed.whatsappLink,
           ed.scheduleNote,
           JSON.stringify(ed.rounds || []),
+          JSON.stringify(ed.metadata || {}),
           Boolean(ed.registrationClosed),
           ed.createdAt || new Date().toISOString(),
         ]

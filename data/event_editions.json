@@ -8,6 +8,7 @@
     "tagline": "Women-led innovation challenge • Chennai Hub",
     "description": "Premier women-led innovation arena in Chennai. Showcase working prototypes or conceptual blueprints to angel investors and deep-tech incubators.",
     "status": "active",
+    "registrationClosed": false,
     "pricingMode": "per_member",
     "feeAmount": 99,
     "teamSizeMin": 3,
@@ -32,25 +33,170 @@
     "scheduleNote": "Registrations Open • Chennai Finale",
     "rounds": [
       {
-        "roundNumber": 1,
         "title": "( SAMPLE PPT ) PPT SUBMISSION & VIDEO SUBMISSION ( DRIVE LINK OR OTHER LINKS )",
         "description": "Download the official sample pitch PPT format and submit your Google Drive deck or pitch video link.",
-        "certificateNote": "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2"
+        "roundNumber": 1,
+        "certificateNote": "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2",
+        "shortDate": "May 11"
       },
       {
-        "roundNumber": 2,
         "title": "PROTOTYPE SUBMISSION & VIDEO EXPLANATION ( LINKS )",
         "description": "Submit working codebase / prototype demonstration links with architectural walkthrough.",
-        "certificateNote": "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT"
+        "roundNumber": 2,
+        "certificateNote": "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
+        "shortDate": ""
       },
       {
-        "roundNumber": 3,
         "title": "OFFLINE GRAND FINALE",
         "description": "Physical on-stage pitch in Chennai before angel investors, venture partners & technical jury.",
-        "certificateNote": "FINAL STAGE: GRANTS, INCUBATION & INTERNSHIPS"
+        "roundNumber": 3,
+        "certificateNote": "FINAL STAGE: GRANTS, INCUBATION & INTERNSHIPS",
+        "shortDate": ""
       }
     ],
-    "createdAt": "2026-10-01T00:00:00.000Z"
+    "metadata": {
+      "bannerImage": "/assets/img/shepitch-banner-dummy.svg",
+      "quickHighlights": [
+        "National-Level Women's Competition",
+        "Open to Women Students",
+        "2 Pitch Categories",
+        "3 Rounds of Competition",
+        "₹60",
+        "000 Total Prize Pool"
+      ],
+      "aboutText": "Premier women-led innovation arena in Chennai. Showcase working prototypes or conceptual blueprints to angel investors and deep-tech incubators.",
+      "howItWorks": [
+        {
+          "step": "01",
+          "title": "Register Your Team",
+          "desc": "Lock your squad details and complete instant confirmation."
+        },
+        {
+          "step": "02",
+          "title": "Submit Concept / PPT",
+          "desc": "Upload your initial pitch deck or solution architecture."
+        },
+        {
+          "step": "03",
+          "title": "Prototype & Video",
+          "desc": "Shortlisted teams submit prototype design & walkthrough video."
+        },
+        {
+          "step": "04",
+          "title": "Grand Finale",
+          "desc": "Present live before jury panels, mentors & recruiters."
+        }
+      ],
+      "eligibilityCriteria": "Open to women college students across India.",
+      "evaluationCriteria": [
+        {
+          "param": "Innovation & Originality",
+          "detail": "Novelty and creative thinking"
+        },
+        {
+          "param": "Problem Relevance",
+          "detail": "Real-world impact and clarity"
+        },
+        {
+          "param": "Technical Feasibility",
+          "detail": "Practical architecture & build quality"
+        },
+        {
+          "param": "Presentation",
+          "detail": "Clear communication & Q&A confidence"
+        }
+      ],
+      "prizeSummary": "₹60,000 Total Cash Prize Pool",
+      "prizesList": [
+        {
+          "label": "1st Prize (Each Track)",
+          "amount": "₹12,000",
+          "note": "Cash Prize + Recognition Certificate"
+        },
+        {
+          "label": "2nd Prize (Each Track)",
+          "amount": "₹10,000",
+          "note": "Cash Prize + Recognition Certificate"
+        },
+        {
+          "label": "3rd Prize (Each Track)",
+          "amount": "₹8,000",
+          "note": "Cash Prize + Top 15 Product Internships"
+        }
+      ],
+      "whyEvent": [
+        {
+          "title": "Real Industry Exposure",
+          "desc": "Present before practicing engineers & founders"
+        },
+        {
+          "title": "Internship Fast-Tracks",
+          "desc": "Direct pathways to partner teams"
+        },
+        {
+          "title": "Portfolio Validation",
+          "desc": "Official verified certificates for every round"
+        }
+      ],
+      "timeline": [
+        {
+          "activity": "Registrations Open",
+          "schedule": "Currently Live"
+        },
+        {
+          "activity": "Round 1 Submission",
+          "schedule": "As Announced"
+        },
+        {
+          "activity": "Round 2 Prototype Review",
+          "schedule": "Shortlisted Squads"
+        },
+        {
+          "activity": "Grand Finale",
+          "schedule": "Offline Showcase"
+        }
+      ],
+      "calendarDate": "",
+      "registrationWindow": "Registrations Open • Chennai Finale",
+      "partnersList": [
+        {
+          "role": "Organised By",
+          "name": "UGHAM Innovation",
+          "logoUrl": "/assets/img/u-logo.png"
+        },
+        {
+          "role": "Ecosystem Partner",
+          "name": "Altruisty Innovation",
+          "logoUrl": "/assets/img/partner-altruisty.png"
+        },
+        {
+          "role": "Campus Partner",
+          "name": "CampusX",
+          "logoUrl": "/assets/img/partner-campusx.png"
+        }
+      ],
+      "organizedBy": {
+        "name": "UGHAM Innovation OPC Private Limited",
+        "description": "Empowering students through innovation development, skill programs, industry connections & career opportunities.",
+        "logoUrl": "/assets/img/u-logo.png"
+      },
+      "pastHighlightsNote": "Previous finale stages, prototype demos & mentor interactions",
+      "pastImages": [
+        "/assets/img/event-1.jpg",
+        "/assets/img/event-2.jpg",
+        "/assets/img/final_photo_1.jpg"
+      ],
+      "contactInfo": {
+        "phone": "+91 86678 39838",
+        "email": "ughambusiness@gmail.com",
+        "collaborationNote": "Open for campus collaborations, sponsors & technical mentors."
+      },
+      "regNotificationText": "",
+      "regMailNote": "",
+      "requireDomain": true,
+      "customFields": []
+    },
+    "createdAt": "2026-12-05T13:27:46.395Z"
   },
   {
     "slug": "hackpick",
@@ -142,24 +288,169 @@
     "scheduleNote": "Upcoming Soon • Coimbatore Chapter",
     "rounds": [
       {
-        "roundNumber": 1,
         "title": "( SAMPLE PPT ) PPT SUBMISSION & VIDEO SUBMISSION ( DRIVE LINK OR OTHER LINKS )",
         "description": "Download the official sample pitch PPT format and submit your Google Drive deck or pitch video link.",
-        "certificateNote": "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2"
+        "roundNumber": 1,
+        "certificateNote": "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2",
+        "shortDate": "May 11"
       },
       {
-        "roundNumber": 2,
         "title": "PROTOTYPE SUBMISSION & VIDEO EXPLANATION ( LINKS )",
         "description": "Submit working codebase / prototype demonstration links with architectural walkthrough.",
-        "certificateNote": "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT"
+        "roundNumber": 2,
+        "certificateNote": "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
+        "shortDate": ""
       },
       {
-        "roundNumber": 3,
         "title": "OFFLINE GRAND FINALE",
         "description": "On-stage finals in Coimbatore before venture partners & technical jury.",
-        "certificateNote": "FINAL STAGE: GRANTS, INCUBATION & INTERNSHIPS"
+        "roundNumber": 3,
+        "certificateNote": "FINAL STAGE: GRANTS, INCUBATION & INTERNSHIPS",
+        "shortDate": ""
       }
     ],
-    "createdAt": "2026-10-05T00:00:00.000Z"
+    "metadata": {
+      "bannerImage": "/assets/img/shepitch-banner-dummy.svg",
+      "quickHighlights": [
+        "National-Level Women's Competition",
+        "Open to Women Students",
+        "2 Pitch Categories",
+        "3 Rounds of Competition",
+        "₹60",
+        "000 Total Prize Pool"
+      ],
+      "aboutText": "Regional women-led startup & prototype challenge serving Coimbatore and Western Tamil Nadu innovation chapters.",
+      "howItWorks": [
+        {
+          "step": "01",
+          "title": "Register Your Team",
+          "desc": "Lock your squad details and complete instant confirmation."
+        },
+        {
+          "step": "02",
+          "title": "Submit Concept / PPT",
+          "desc": "Upload your initial pitch deck or solution architecture."
+        },
+        {
+          "step": "03",
+          "title": "Prototype & Video",
+          "desc": "Shortlisted teams submit prototype design & walkthrough video."
+        },
+        {
+          "step": "04",
+          "title": "Grand Finale",
+          "desc": "Present live before jury panels, mentors & recruiters."
+        }
+      ],
+      "eligibilityCriteria": "Open to women college students across India.",
+      "evaluationCriteria": [
+        {
+          "param": "Innovation & Originality",
+          "detail": "Novelty and creative thinking"
+        },
+        {
+          "param": "Problem Relevance",
+          "detail": "Real-world impact and clarity"
+        },
+        {
+          "param": "Technical Feasibility",
+          "detail": "Practical architecture & build quality"
+        },
+        {
+          "param": "Presentation",
+          "detail": "Clear communication & Q&A confidence"
+        }
+      ],
+      "prizeSummary": "₹60,000 Total Cash Prize Pool",
+      "prizesList": [
+        {
+          "label": "1st Prize (Each Track)",
+          "amount": "₹12,000",
+          "note": "Cash Prize + Recognition Certificate"
+        },
+        {
+          "label": "2nd Prize (Each Track)",
+          "amount": "₹10,000",
+          "note": "Cash Prize + Recognition Certificate"
+        },
+        {
+          "label": "3rd Prize (Each Track)",
+          "amount": "₹8,000",
+          "note": "Cash Prize + Top 15 Product Internships"
+        }
+      ],
+      "whyEvent": [
+        {
+          "title": "Real Industry Exposure",
+          "desc": "Present before practicing engineers & founders"
+        },
+        {
+          "title": "Internship Fast-Tracks",
+          "desc": "Direct pathways to partner teams"
+        },
+        {
+          "title": "Portfolio Validation",
+          "desc": "Official verified certificates for every round"
+        }
+      ],
+      "timeline": [
+        {
+          "activity": "Registrations Open",
+          "schedule": "Currently Live"
+        },
+        {
+          "activity": "Round 1 Submission",
+          "schedule": "As Announced"
+        },
+        {
+          "activity": "Round 2 Prototype Review",
+          "schedule": "Shortlisted Squads"
+        },
+        {
+          "activity": "Grand Finale",
+          "schedule": "Offline Showcase"
+        }
+      ],
+      "calendarDate": "",
+      "registrationWindow": "Upcoming Soon • Coimbatore Chapter",
+      "partnersList": [
+        {
+          "role": "Organised By",
+          "name": "UGHAM Innovation",
+          "logoUrl": "/assets/img/u-logo.png"
+        },
+        {
+          "role": "Ecosystem Partner",
+          "name": "Altruisty Innovation",
+          "logoUrl": "/assets/img/partner-altruisty.png"
+        },
+        {
+          "role": "Campus Partner",
+          "name": "CampusX",
+          "logoUrl": "/assets/img/partner-campusx.png"
+        }
+      ],
+      "organizedBy": {
+        "name": "UGHAM Innovation OPC Private Limited",
+        "description": "Empowering students through innovation development, skill programs, industry connections & career opportunities.",
+        "logoUrl": "/assets/img/u-logo.png"
+      },
+      "pastHighlightsNote": "Previous finale stages, prototype demos & mentor interactions",
+      "pastImages": [
+        "/assets/img/event-1.jpg",
+        "/assets/img/event-2.jpg",
+        "/assets/img/final_photo_1.jpg"
+      ],
+      "contactInfo": {
+        "phone": "+91 86678 39838",
+        "email": "ughambusiness@gmail.com",
+        "collaborationNote": "Open for campus collaborations, sponsors & technical mentors."
+      },
+      "regNotificationText": "",
+      "regMailNote": "",
+      "requireDomain": true,
+      "customFields": []
+    },
+    "createdAt": "2026-12-05T13:27:02.269Z"
   }
 ]

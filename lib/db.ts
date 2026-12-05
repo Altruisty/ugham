@@ -55,6 +55,7 @@ export interface RegistrationRecord {
   certificate_title?: string;
   certificate_issued_at?: string;
   round_submissions?: RoundSubmissions;
+  custom_fields?: Record<string, string>;
   submission_links?: {
     pptLink?: string;
     videoLink?: string;
@@ -366,6 +367,7 @@ export async function initDb() {
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS certificate_title VARCHAR(255);
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS certificate_issued_at TIMESTAMP WITH TIME ZONE;
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS round_submissions JSONB DEFAULT '{}';
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS custom_fields JSONB DEFAULT '{}';
         `);
 
         // One-time demo dataset seed tracker so empty cloud DB gets test colleges & squads immediately
@@ -439,8 +441,8 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
           id, event_name, track, domain, team_name, leader_name, leader_email,
           mobile, college_name, year_of_study, department, team_size,
           amount_paid, payment_id, members, email_status, round_status, internship_selected, jury_feedback,
-          is_past_event, certificate_issued, certificate_title, certificate_issued_at, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+          is_past_event, certificate_issued, certificate_title, certificate_issued_at, custom_fields, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
         ON CONFLICT (id) DO UPDATE SET
           email_status = EXCLUDED.email_status`,
         [
@@ -467,6 +469,7 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
           Boolean(record.certificate_issued),
           record.certificate_title || null,
           record.certificate_issued_at || null,
+          JSON.stringify(record.custom_fields || {}),
           record.created_at,
         ]
       );
@@ -525,6 +528,10 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
           typeof row.round_submissions === "string"
             ? JSON.parse(row.round_submissions)
             : row.round_submissions || undefined,
+        custom_fields:
+          typeof row.custom_fields === "string"
+            ? JSON.parse(row.custom_fields)
+            : row.custom_fields || undefined,
         created_at: new Date(row.created_at).toISOString(),
       }));
     } catch (err) {

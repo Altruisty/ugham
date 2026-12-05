@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import CustomSelect from "@/components/CustomSelect";
+import EventDetailsModal from "@/components/EventDetailsModal";
 import type { EventEditionRecord } from "@/lib/editions";
 
 type EventType = string;
@@ -22,14 +23,14 @@ const SHEPITCH_DOMAINS = [
 ];
 
 const HACKPICK_DOMAINS = [
-  "AI",
-  "CYBER SECURITY",
-  "FINTECH",
-  "IOT",
+  "AI & ML",
+  "Cloud Computing",
+  "FinTech",
   "SAAS",
-  "AGRI TECH",
+  "Cybersecurity",
+  "Open Innovation",
+  "IOT",
   "HEALTH CARE",
-  "CLOUD",
 ];
 
 const YEAR_OPTIONS = [
@@ -75,7 +76,7 @@ export default function EventsHubPage() {
 
   // HackPick specific
   const [hackpickTeamSize, setHackpickTeamSize] = useState<number>(2); // 2 or 3
-  const [hackpickDomain, setHackpickDomain] = useState<string>("AI");
+  const [hackpickDomain, setHackpickDomain] = useState<string>("AI & ML");
 
   // Common Fields
   const [teamName, setTeamName] = useState("");
@@ -97,8 +98,66 @@ export default function EventsHubPage() {
   const [member4Email, setMember4Email] = useState("");
 
   // UI Flow States
-  const [detailsModalEvent, setDetailsModalEvent] = useState<"shepitch_chennai" | "hackpick" | null>(null);
+  const [detailsModalEvent, setDetailsModalEvent] = useState<string | null>(null);
+  const [customTrack, setCustomTrack] = useState<string>("");
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  // Infinite Auto-Scroll + Manual Scroll Refs for Both Showcases
+  const showcaseTrackRef = useRef<HTMLDivElement | null>(null);
+  const arenaTrackRef = useRef<HTMLDivElement | null>(null);
+  const showcasePausedRef = useRef<boolean>(false);
+  const arenaPausedRef = useRef<boolean>(false);
+  const showcaseResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const arenaResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pauseTrackTemporarily = (which: "showcase" | "arena", ms = 2600) => {
+    if (which === "showcase") {
+      showcasePausedRef.current = true;
+      if (showcaseResumeTimerRef.current) clearTimeout(showcaseResumeTimerRef.current);
+      showcaseResumeTimerRef.current = setTimeout(() => {
+        showcasePausedRef.current = false;
+      }, ms);
+    } else {
+      arenaPausedRef.current = true;
+      if (arenaResumeTimerRef.current) clearTimeout(arenaResumeTimerRef.current);
+      arenaResumeTimerRef.current = setTimeout(() => {
+        arenaPausedRef.current = false;
+      }, ms);
+    }
+  };
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const advanceLoopTrack = (el: HTMLDivElement | null, paused: boolean, dt: number) => {
+      if (!el || paused) return;
+      const halfWidth = el.scrollWidth / 2;
+      if (halfWidth <= el.clientWidth * 0.6) return;
+      el.scrollLeft -= dt * 0.036; // Smooth slow continuous left-to-right motion
+      if (el.scrollLeft <= 2) {
+        el.scrollLeft += halfWidth;
+      } else if (el.scrollLeft >= halfWidth * 2 - el.clientWidth - 2) {
+        el.scrollLeft -= halfWidth;
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(48, now - lastTime);
+      lastTime = now;
+      advanceLoopTrack(showcaseTrackRef.current, showcasePausedRef.current, dt);
+      advanceLoopTrack(arenaTrackRef.current, arenaPausedRef.current, dt);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (showcaseResumeTimerRef.current) clearTimeout(showcaseResumeTimerRef.current);
+      if (arenaResumeTimerRef.current) clearTimeout(arenaResumeTimerRef.current);
+    };
+  }, []);
   const [processingStep, setProcessingStep] = useState(0);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [registrationResult, setRegistrationResult] = useState<any>(null);
@@ -150,6 +209,49 @@ export default function EventsHubPage() {
     ];
   }, [liveEditions]);
 
+  const showcaseEditionsList = useMemo(() => {
+    const baseList = liveEditions.filter((ed) => ed.status !== "past");
+    if (baseList.length > 0) return baseList;
+    return [
+      ...activeEditionsList,
+      {
+        slug: "shepitch_coimbatore",
+        series: "shepitch_coimbatore" as const,
+        editionNumber: 1,
+        title: "ShePitch Coimbatore Edition",
+        badgeText: "COIMBATORE CHAPTER • UPCOMING",
+        tagline: "Women-led innovation challenge • Western TN",
+        description:
+          "Regional women-led startup & innovation pitch arena serving Coimbatore & Western Tamil Nadu institutions across Business Pitch and Innovation Pitch tracks.",
+        status: "upcoming" as const,
+        pricingMode: "per_member" as const,
+        feeAmount: 99,
+        teamSizeMin: 3,
+        teamSizeMax: 4,
+        tracks: ["Project Pitch", "Idea Pitch"],
+        domains: SHEPITCH_DOMAINS,
+        whatsappLink: "https://chat.whatsapp.com/invite/ugham-shepitch-coimbatore",
+        scheduleNote: "Upcoming Soon • Coimbatore Chapter",
+        rounds: [],
+        createdAt: "",
+      },
+    ];
+  }, [liveEditions, activeEditionsList]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (showcaseTrackRef.current && showcaseTrackRef.current.scrollLeft < 10) {
+        const hw = showcaseTrackRef.current.scrollWidth / 2;
+        if (hw > 100) showcaseTrackRef.current.scrollLeft = hw;
+      }
+      if (arenaTrackRef.current && arenaTrackRef.current.scrollLeft < 10) {
+        const hw = arenaTrackRef.current.scrollWidth / 2;
+        if (hw > 100) arenaTrackRef.current.scrollLeft = hw;
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [showcaseEditionsList.length, activeEditionsList.length]);
+
   const currentEdition = useMemo(
     () => activeEditionsList.find((ed) => ed.slug === selectedEvent) || activeEditionsList[0],
     [activeEditionsList, selectedEvent]
@@ -163,8 +265,23 @@ export default function EventsHubPage() {
     currentEdition?.series === "shepitch_chennai" ||
     currentEdition?.series === "shepitch_coimbatore" ||
     selectedEvent.includes("shepitch");
-  const currentTeamSize = isShepitch ? shepitchTeamSize : hackpickTeamSize;
+  const isCustomEdition =
+    selectedEvent !== "shepitch_chennai" &&
+    selectedEvent !== "hackpick" &&
+    selectedEvent !== "shepitch_coimbatore";
+  const isDomainRequired = currentEdition?.metadata?.requireDomain !== false;
+  const currentTeamSize = Math.min(
+    currentEdition?.teamSizeMax ?? (isShepitch ? 4 : 3),
+    Math.max(
+      currentEdition?.teamSizeMin ?? (isShepitch ? 3 : 2),
+      isShepitch ? shepitchTeamSize : hackpickTeamSize
+    )
+  );
   const currentDomain = isShepitch ? shepitchDomain : hackpickDomain;
+  const activeCustomFields = useMemo(
+    () => currentEdition?.metadata?.customFields || [],
+    [currentEdition]
+  );
 
   // Pricing calculation (respects dynamic edition config)
   const totalAmount = useMemo(() => {
@@ -192,8 +309,8 @@ export default function EventsHubPage() {
   const isMember3NameValid = currentTeamSize < 3 || member3Name.trim().length >= 2;
   const isMember3EmailValid = currentTeamSize < 3 || emailRegex.test(member3Email.trim());
 
-  const isMember4NameValid = !(isShepitch && shepitchTeamSize === 4) || member4Name.trim().length >= 2;
-  const isMember4EmailValid = !(isShepitch && shepitchTeamSize === 4) || emailRegex.test(member4Email.trim());
+  const isMember4NameValid = !(currentTeamSize >= 4) || member4Name.trim().length >= 2;
+  const isMember4EmailValid = !(currentTeamSize >= 4) || emailRegex.test(member4Email.trim());
 
   // Aggregate validation
   const validationErrors = useMemo(() => {
@@ -201,7 +318,7 @@ export default function EventsHubPage() {
     if (!isTeamNameValid) errors.push("Team Name");
     if (!isCollegeValid) errors.push("College / Institution");
     if (!isDepartmentValid) errors.push("Department / Branch");
-    if (!currentDomain) errors.push("Domain Selection");
+    if (isDomainRequired && !currentDomain) errors.push("Domain Selection");
 
     if (!isLeaderNameValid) errors.push("Leader Name");
     if (!isLeaderEmailValid) errors.push("Valid Leader Email");
@@ -215,9 +332,15 @@ export default function EventsHubPage() {
       if (!isMember3EmailValid) errors.push("Valid Member 3 Email");
     }
 
-    if (isShepitch && shepitchTeamSize === 4) {
+    if (currentTeamSize >= 4) {
       if (!isMember4NameValid) errors.push("Member 4 Name");
       if (!isMember4EmailValid) errors.push("Valid Member 4 Email");
+    }
+
+    for (const cf of activeCustomFields) {
+      if (cf.required && !(customFieldValues[cf.id] || "").trim()) {
+        errors.push(cf.label);
+      }
     }
 
     return errors;
@@ -225,6 +348,7 @@ export default function EventsHubPage() {
     isTeamNameValid,
     isCollegeValid,
     isDepartmentValid,
+    isDomainRequired,
     currentDomain,
     isLeaderNameValid,
     isLeaderEmailValid,
@@ -234,10 +358,10 @@ export default function EventsHubPage() {
     currentTeamSize,
     isMember3NameValid,
     isMember3EmailValid,
-    isShepitch,
-    shepitchTeamSize,
     isMember4NameValid,
     isMember4EmailValid,
+    activeCustomFields,
+    customFieldValues,
   ]);
 
   const isFormValid = validationErrors.length === 0;
@@ -252,7 +376,7 @@ export default function EventsHubPage() {
     if (currentTeamSize >= 3) {
       membersList.push({ name: member3Name.trim(), email: member3Email.trim(), role: "Member" });
     }
-    if (isShepitch && shepitchTeamSize === 4) {
+    if (currentTeamSize >= 4) {
       membersList.push({ name: member4Name.trim(), email: member4Email.trim(), role: "Member" });
     }
 
@@ -262,14 +386,20 @@ export default function EventsHubPage() {
     const step1Timer = setTimeout(() => setProcessingStep(2), 1000);
     const step2Timer = setTimeout(() => setProcessingStep(3), 2000);
 
+    const effectiveTrack = isCustomEdition
+      ? customTrack || currentEdition?.tracks?.[0] || undefined
+      : isShepitch
+      ? shepitchTrack
+      : undefined;
+
     try {
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           eventName: selectedEvent,
-          track: isShepitch ? shepitchTrack : undefined,
-          domain: currentDomain,
+          track: effectiveTrack,
+          domain: isDomainRequired ? currentDomain : "Open Track",
           teamName: teamName.trim(),
           leaderName: leaderName.trim(),
           leaderEmail: leaderEmail.trim(),
@@ -279,6 +409,7 @@ export default function EventsHubPage() {
           department: department.trim(),
           teamSize: currentTeamSize,
           members: membersList,
+          customFields: customFieldValues,
           paymentId,
         }),
       });
@@ -516,689 +647,305 @@ export default function EventsHubPage() {
         </div>
       </section>
 
-      {/* ── 2A. FLAGSHIP SHOWCASE 1: SHEPITCH CHENNAI EDITION 2 ── */}
-      <section id="shepitch-showcase" style={{ padding: "80px 0 40px", background: "#fcfaff", position: "relative" }}>
-        <div className="container" style={{ maxWidth: "1140px" }}>
-          <div
-            style={{
-              background: "#ffffff",
-              borderRadius: "28px",
-              border: "1.5px solid rgba(192, 38, 211, 0.2)",
-              boxShadow: "0 16px 50px rgba(124, 58, 237, 0.06)",
-              padding: "clamp(24px, 4vw, 44px)",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-                gap: "36px",
-                alignItems: "center",
-              }}
-            >
-              {/* Left Column: Logo, Summary & Controls */}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "18px", flexWrap: "wrap" }}>
-                  <img
-                    src="/assets/img/shepitch-logo-dummy.svg"
-                    alt="ShePitch Chennai Edition 2 Logo"
-                    style={{
-                      width: "68px",
-                      height: "68px",
-                      borderRadius: "18px",
-                      objectFit: "cover",
-                      boxShadow: "0 8px 24px rgba(192, 38, 211, 0.22)",
-                      border: "1.5px solid rgba(192, 38, 211, 0.25)",
-                    }}
-                  />
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          background: "rgba(192, 38, 211, 0.1)",
-                          color: "#C026D3",
-                          letterSpacing: "0.8px",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        CHENNAI EDITION 2
-                      </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          background: "rgba(16, 185, 129, 0.1)",
-                          color: "#059669",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        ● Registrations Live
-                      </span>
-                    </div>
-                    <h2 style={{ fontSize: "clamp(24px, 3vw, 32px)", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.15 }}>
-                      ShePitch Chennai Edition 2
-                    </h2>
-                  </div>
-                </div>
-
-                {/* Upcoming Coimbatore Edition Status */}
-                <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    padding: "7px 14px",
-                    borderRadius: "10px",
-                    background: "rgba(124, 58, 237, 0.06)",
-                    border: "1px solid rgba(124, 58, 237, 0.2)",
-                    color: "#6D28D9",
-                    fontSize: "12.5px",
-                    fontWeight: 700,
-                    marginBottom: "18px",
-                  }}
-                >
-                  <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#8B5CF6" }}></span>
-                  <span>Upcoming Regional Expansion: <strong>ShePitch Coimbatore Edition</strong> (Launching Soon)</span>
-                </div>
-
-                <p style={{ color: "#475569", fontSize: "15px", lineHeight: "1.7", margin: "0 0 22px 0" }}>
-                  India&apos;s flagship women-led venture &amp; innovation pitch arena in Chennai. Present working prototypes or validated startup blueprints before angel investors, industry mentors, and deep-tech incubators.
-                </p>
-
-                {/* Concise Key Facts Grid */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                    gap: "12px",
-                    marginBottom: "24px",
-                  }}
-                >
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Entry Fee</span>
-                    <strong style={{ fontSize: "15px", color: "#C026D3" }}>₹99 / member</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Squad Size</span>
-                    <strong style={{ fontSize: "15px", color: "#0f172a" }}>3 to 4 Members</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Tracks</span>
-                    <strong style={{ fontSize: "14px", color: "#0f172a" }}>Project &amp; Idea Pitch</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Format</span>
-                    <strong style={{ fontSize: "14px", color: "#0f172a" }}>3 Rounds • 10 Sectors</strong>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsModalEvent("shepitch_chennai")}
-                    className="glacier-btn"
-                    style={{
-                      padding: "13px 24px",
-                      borderRadius: "12px",
-                      fontSize: "14px",
-                      fontWeight: 800,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      border: "1.5px solid #cbd5e1",
-                      color: "#0f172a",
-                      background: "#ffffff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <span>More Details</span>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <polyline points="9 18 15 12 9 6"></polyline>
-                    </svg>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedEvent("shepitch_chennai");
-                      document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="btn-primary"
-                    style={{
-                      padding: "13px 26px",
-                      borderRadius: "12px",
-                      fontSize: "14px",
-                      fontWeight: 800,
-                      background: "linear-gradient(135deg, #C026D3 0%, #7C3AED 100%)",
-                      border: "none",
-                    }}
-                  >
-                    <span>Register for Chennai Edition 2 →</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Right Column: Dummy Event Image */}
-              <div>
-                <div
-                  style={{
-                    borderRadius: "20px",
-                    overflow: "hidden",
-                    border: "1.5px solid rgba(192, 38, 211, 0.18)",
-                    boxShadow: "0 14px 36px rgba(29, 15, 58, 0.12)",
-                    background: "#1d0f3a",
-                  }}
-                >
-                  <img
-                    src="/assets/img/shepitch-banner-dummy.svg"
-                    alt="ShePitch Chennai Edition 2 Arena Preview"
-                    style={{ width: "100%", height: "auto", display: "block" }}
-                  />
-                </div>
-              </div>
-            </div>
+      {/* ── 2. FLAGSHIP & UPCOMING EVENTS INFINITE 1.5-BOX HORIZONTAL CAROUSEL ── */}
+      <section id="shepitch-showcase" style={{ padding: "72px 0 84px", background: "#fcfaff", position: "relative" }}>
+        <div className="container" style={{ maxWidth: "1200px" }}>
+          <div style={{ marginBottom: "28px" }}>
+            <span className="section-label">FLAGSHIP &amp; UPCOMING EVENTS</span>
+            <h2 className="section-title" style={{ marginBottom: "6px" }}>EXPLORE OUR INNOVATION ARENAS</h2>
+            <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0 }}>
+              Hover to pause, or swipe horizontally to inspect every challenge edition.
+            </p>
           </div>
-        </div>
-      </section>
 
-      {/* ── 2B. FLAGSHIP SHOWCASE 2: HACKPICK 2026 ── */}
-      <section id="hackpick-showcase" style={{ padding: "20px 0 80px", background: "#fcfaff", position: "relative" }}>
-        <div className="container" style={{ maxWidth: "1140px" }}>
           <div
-            style={{
-              background: "#ffffff",
-              borderRadius: "28px",
-              border: "1.5px solid rgba(59, 130, 246, 0.22)",
-              boxShadow: "0 16px 50px rgba(37, 99, 235, 0.06)",
-              padding: "clamp(24px, 4vw, 44px)",
-              overflow: "hidden",
+            ref={showcaseTrackRef}
+            className="hub-showcase-track hide-scrollbar"
+            onMouseEnter={() => {
+              showcasePausedRef.current = true;
             }}
+            onMouseLeave={() => {
+              showcasePausedRef.current = false;
+            }}
+            onTouchStart={() => pauseTrackTemporarily("showcase", 3500)}
+            onWheel={() => pauseTrackTemporarily("showcase", 2800)}
           >
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-                gap: "36px",
-                alignItems: "center",
-              }}
-            >
-              {/* Left Column: Dummy Event Image */}
-              <div>
-                <div
-                  style={{
-                    borderRadius: "20px",
-                    overflow: "hidden",
-                    border: "1.5px solid rgba(59, 130, 246, 0.2)",
-                    boxShadow: "0 14px 36px rgba(15, 23, 42, 0.14)",
-                    background: "#0b1120",
-                  }}
-                >
-                  <img
-                    src="/assets/img/hackpick-banner-dummy.svg"
-                    alt="HackPick 2026 Arena Preview"
-                    style={{ width: "100%", height: "auto", display: "block" }}
-                  />
-                </div>
-              </div>
+            {[0, 1].flatMap((loopIdx) =>
+              showcaseEditionsList.map((ed) => {
+              const isSpEd = ed.series.includes("shepitch");
+              const isCbe = ed.slug === "shepitch_coimbatore";
+              const isHp = ed.slug === "hackpick" || ed.series === "hackpick";
+              const isUpcoming = ed.status === "upcoming";
+              const isStopped = Boolean(ed.registrationClosed);
 
-              {/* Right Column: Logo, Summary & Controls */}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "18px", flexWrap: "wrap" }}>
-                  <img
-                    src="/assets/img/hackpick-logo-dummy.svg"
-                    alt="HackPick 2026 Logo"
-                    style={{
-                      width: "68px",
-                      height: "68px",
-                      borderRadius: "18px",
-                      objectFit: "cover",
-                      boxShadow: "0 8px 24px rgba(37, 99, 235, 0.22)",
-                      border: "1.5px solid rgba(59, 130, 246, 0.25)",
-                    }}
-                  />
+              const accentMain = isHp ? "#2563EB" : isCbe ? "#7C3AED" : "#C026D3";
+              const accentBg = isHp
+                ? "rgba(37, 99, 235, 0.1)"
+                : isCbe
+                ? "rgba(124, 58, 237, 0.1)"
+                : "rgba(192, 38, 211, 0.1)";
+              const borderCol = isHp
+                ? "rgba(59, 130, 246, 0.25)"
+                : isCbe
+                ? "rgba(124, 58, 237, 0.28)"
+                : "rgba(192, 38, 211, 0.24)";
+              const btnGrad = isHp
+                ? "linear-gradient(135deg, #2563EB 0%, #6366F1 100%)"
+                : "linear-gradient(135deg, #C026D3 0%, #7C3AED 100%)";
+              const logoSrc = isHp
+                ? "/assets/img/hackpick-logo-dummy.svg"
+                : isSpEd
+                ? "/assets/img/shepitch-logo-dummy.svg"
+                : "/assets/img/u-logo.png";
+
+              const statusText = isStopped
+                ? "● Registrations Closed"
+                : isUpcoming
+                ? "● Upcoming Soon"
+                : ed.metadata?.calendarDate
+                ? `● ${ed.metadata.calendarDate}`
+                : isHp
+                ? "● Finale: Feb 27, 2027"
+                : "● Registrations Live";
+
+              const prizeSummary =
+                ed.metadata?.prizeSummary ||
+                (isHp ? "₹90,000 + Internships" : isCbe ? "Regional Grants + Internships" : "₹60,000 + Internships");
+
+              const flowLabel =
+                isHp
+                  ? "3 Rounds • Top 100 Finale"
+                  : isCbe
+                  ? "3 Rounds • Regional Chapter"
+                  : isSpEd
+                  ? "3 Rounds • Top 200 Finale"
+                  : `${ed.rounds?.length || 3} Competition Rounds`;
+
+              const regWindowLabel =
+                ed.metadata?.registrationWindow ||
+                ed.scheduleNote ||
+                (isHp ? "Dec 8 – Jan 15, 2027" : "Open Now");
+
+              return (
+                <div
+                  key={`${ed.slug}-showcase-${loopIdx}`}
+                  className="hub-showcase-card"
+                  style={{ border: `1.5px solid ${borderCol}` }}
+                >
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
-                      <span
+                    <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
+                      <img
+                        src={logoSrc}
+                        alt={ed.title}
                         style={{
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          background: "rgba(37, 99, 235, 0.1)",
-                          color: "#2563EB",
-                          letterSpacing: "0.8px",
-                          textTransform: "uppercase",
+                          width: "62px",
+                          height: "62px",
+                          borderRadius: "16px",
+                          objectFit: "cover",
+                          boxShadow: `0 8px 20px ${accentBg}`,
+                          border: `1.5px solid ${borderCol}`,
+                          flexShrink: 0,
                         }}
-                      >
-                        DEEP-TECH SPRINT
-                      </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          background: "rgba(16, 185, 129, 0.1)",
-                          color: "#059669",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        ● Registrations Live
-                      </span>
+                      />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", marginBottom: "5px" }}>
+                          <span
+                            style={{
+                              fontSize: "10.5px",
+                              fontWeight: 800,
+                              padding: "4px 9px",
+                              borderRadius: "6px",
+                              background: accentBg,
+                              color: accentMain,
+                              letterSpacing: "0.7px",
+                              textTransform: "uppercase",
+                            }}
+                          >
+                            {ed.badgeText}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: "10.5px",
+                              fontWeight: 800,
+                              padding: "4px 9px",
+                              borderRadius: "6px",
+                              background: isStopped
+                                ? "rgba(239, 68, 68, 0.1)"
+                                : isUpcoming
+                                ? "rgba(245, 158, 11, 0.14)"
+                                : "rgba(16, 185, 129, 0.12)",
+                              color: isStopped ? "#dc2626" : isUpcoming ? "#b45309" : "#059669",
+                              textTransform: "uppercase",
+                            }}
+                          >
+                            {statusText}
+                          </span>
+                        </div>
+                        <h2 style={{ fontSize: "clamp(20px, 2.2vw, 26px)", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.15 }}>
+                          {ed.title}
+                        </h2>
+                      </div>
                     </div>
-                    <h2 style={{ fontSize: "clamp(24px, 3vw, 32px)", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.15 }}>
-                      HackPick 2026
-                    </h2>
-                  </div>
-                </div>
 
-                <p style={{ color: "#475569", fontSize: "15px", lineHeight: "1.7", margin: "0 0 22px 0" }}>
-                  A high-intensity 36-hour engineering hackathon built for student coders, hardware makers, and systems architects to build real enterprise solutions from concept to live jury sprint.
-                </p>
-
-                {/* Concise Key Facts Grid */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                    gap: "12px",
-                    marginBottom: "24px",
-                  }}
-                >
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Squad Fee</span>
-                    <strong style={{ fontSize: "15px", color: "#2563EB" }}>Flat ₹199 / team</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Squad Size</span>
-                    <strong style={{ fontSize: "15px", color: "#0f172a" }}>2 to 3 Members</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Competition Flow</span>
-                    <strong style={{ fontSize: "14px", color: "#0f172a" }}>4 Evaluation Rounds</strong>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Sectors</span>
-                    <strong style={{ fontSize: "14px", color: "#0f172a" }}>8 Deep-Tech Domains</strong>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsModalEvent("hackpick")}
-                    className="glacier-btn"
-                    style={{
-                      padding: "13px 24px",
-                      borderRadius: "12px",
-                      fontSize: "14px",
-                      fontWeight: 800,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      border: "1.5px solid #cbd5e1",
-                      color: "#0f172a",
-                      background: "#ffffff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <span>More Details</span>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <polyline points="9 18 15 12 9 6"></polyline>
-                    </svg>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedEvent("hackpick");
-                      document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="btn-primary"
-                    style={{
-                      padding: "13px 26px",
-                      borderRadius: "12px",
-                      fontSize: "14px",
-                      fontWeight: 800,
-                      background: "linear-gradient(135deg, #2563EB 0%, #6366F1 100%)",
-                      border: "none",
-                    }}
-                  >
-                    <span>Register for HackPick 2026 →</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── ATTRACTIVE "MORE DETAILS" POPUP VIEW WITH SEQUENTIAL ONE-BY-ONE ROUND FLOW & SVG ICONS ── */}
-      {detailsModalEvent && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(15, 23, 42, 0.65)",
-            backdropFilter: "blur(12px)",
-            WebkitBackdropFilter: "blur(12px)",
-            zIndex: 99999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-          }}
-          onClick={() => setDetailsModalEvent(null)}
-        >
-          <div
-            className="modal-animate-in"
-            style={{
-              background: "#ffffff",
-              borderRadius: "28px",
-              border: "1.5px solid #e2e8f0",
-              maxWidth: "820px",
-              width: "100%",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              padding: "clamp(24px, 4vw, 38px)",
-              boxShadow: "0 30px 80px rgba(15, 23, 42, 0.35)",
-              position: "relative",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Bar */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px", marginBottom: "24px", paddingBottom: "20px", borderBottom: "1.5px solid #f1f5f9" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
-                <img
-                  src={detailsModalEvent === "shepitch_chennai" ? "/assets/img/shepitch-logo-dummy.svg" : "/assets/img/hackpick-logo-dummy.svg"}
-                  alt="Event Logo"
-                  style={{ width: "56px", height: "56px", borderRadius: "14px", objectFit: "cover" }}
-                />
-                <div>
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 800,
-                      padding: "3px 10px",
-                      borderRadius: "6px",
-                      background: detailsModalEvent === "shepitch_chennai" ? "rgba(192, 38, 211, 0.1)" : "rgba(37, 99, 235, 0.1)",
-                      color: detailsModalEvent === "shepitch_chennai" ? "#C026D3" : "#2563EB",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px",
-                    }}
-                  >
-                    {detailsModalEvent === "shepitch_chennai" ? "Chennai Edition 2 • 3 Rounds" : "Deep-Tech Sprint • 4 Rounds"}
-                  </span>
-                  <h3 style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 900, color: "#0f172a", margin: "6px 0 0 0" }}>
-                    {detailsModalEvent === "shepitch_chennai" ? "ShePitch Chennai Edition 2" : "HackPick 2026"}
-                  </h3>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setDetailsModalEvent(null)}
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "10px",
-                  border: "1px solid #e2e8f0",
-                  background: "#f8fafc",
-                  color: "#475569",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-                aria-label="Close details"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            {/* One-by-One Sequential Animated Round Flow */}
-            <h4 style={{ fontSize: "14px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.6px", margin: "0 0 18px 0" }}>
-              Round-by-Round Process Flow
-            </h4>
-
-            <div style={{ position: "relative", paddingLeft: "10px", marginBottom: "28px" }}>
-              {(detailsModalEvent === "shepitch_chennai"
-                ? [
-                    {
-                      num: "ROUND 01",
-                      title: "(SAMPLE PPT) PPT Submission & Video Submission",
-                      desc: "Download our official Sample PPT format and upload your solution deck along with Google Drive or pitch video links.",
-                      policy: "Automatic Participation Certificate for teams not selected to Round 2",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                          <polyline points="14 2 14 8 20 8"></polyline>
-                          <line x1="16" y1="13" x2="8" y2="13"></line>
-                        </svg>
-                      ),
-                    },
-                    {
-                      num: "ROUND 02",
-                      title: "Prototype Submission & Video Explanation (Links)",
-                      desc: "Shortlisted squads submit working prototype repositories or validation builds with video walkthrough links.",
-                      policy: "Appreciation Certificate for teams not moved next",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <polyline points="16 18 22 12 16 6"></polyline>
-                          <polyline points="8 6 2 12 8 18"></polyline>
-                        </svg>
-                      ),
-                    },
-                    {
-                      num: "ROUND 03",
-                      title: "Offline Grand Finale — Chennai",
-                      desc: "Live in-person presentation before angel investors, industry executives, and startup incubators in Chennai.",
-                      policy: "Seed Grants, Venture Incubation & Internship Fast-Tracks",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <circle cx="12" cy="8" r="6"></circle>
-                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
-                        </svg>
-                      ),
-                    },
-                  ]
-                : [
-                    {
-                      num: "ROUND 01",
-                      title: "(SAMPLE PPT) PPT Submission & Video Submission",
-                      desc: "Download our Sample PPT template and upload architecture deck + Drive/Video walkthrough link.",
-                      policy: "Automatic Participation Certificate for teams not selected to Round 2",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                          <polyline points="14 2 14 8 20 8"></polyline>
-                          <line x1="16" y1="13" x2="8" y2="13"></line>
-                        </svg>
-                      ),
-                    },
-                    {
-                      num: "ROUND 02",
-                      title: "Prototype Submission & Video Explanation (Links)",
-                      desc: "Submit live deployed codebase or hardware prototype links with full system demonstration video.",
-                      policy: "Appreciation Certificate for teams not moved next",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <polyline points="16 18 22 12 16 6"></polyline>
-                          <polyline points="8 6 2 12 8 18"></polyline>
-                        </svg>
-                      ),
-                    },
-                    {
-                      num: "ROUND 03",
-                      title: "(SAMPLE PPT) Present to Juries",
-                      desc: "Online interactive engineering defense and live system Q&A with senior CTOs and domain architects.",
-                      policy: "Excellence Certificate for teams not moved next",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                          <line x1="8" y1="21" x2="16" y2="21"></line>
-                          <line x1="12" y1="17" x2="12" y2="21"></line>
-                        </svg>
-                      ),
-                    },
-                    {
-                      num: "ROUND 04",
-                      title: "Offline Grand Finale (Best Team, Winner Team)",
-                      desc: "On-ground 36-hour championship sprint honoring Best Team and Winner Team with cash prizes & internships.",
-                      policy: "Best Team & Winner Team Awards + Internship Offers",
-                      icon: (
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                          <circle cx="12" cy="8" r="6"></circle>
-                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
-                        </svg>
-                      ),
-                    },
-                  ]
-              ).map((step, sIdx, arr) => (
-                <div
-                  key={step.num}
-                  className="step-animate-in"
-                  style={{
-                    animationDelay: `${sIdx * 100}ms`,
-                    position: "relative",
-                    paddingLeft: "46px",
-                    paddingBottom: sIdx === arr.length - 1 ? "0" : "20px",
-                  }}
-                >
-                  {sIdx < arr.length - 1 && (
-                    <div
-                      style={{
-                        position: "absolute",
-                        left: "16px",
-                        top: "36px",
-                        bottom: "0",
-                        width: "2px",
-                        background: "#cbd5e1",
-                      }}
-                    />
-                  )}
-
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: "0",
-                      top: "2px",
-                      width: "34px",
-                      height: "34px",
-                      borderRadius: "10px",
-                      background: "#0f172a",
-                      color: "#ffffff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {step.icon}
-                  </div>
-
-                  <div
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: "14px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", letterSpacing: "0.6px" }}>
-                      {step.num}
-                    </span>
-                    <h5 style={{ fontSize: "15px", fontWeight: 800, color: "#0f172a", margin: "4px 0 6px 0" }}>
-                      {step.title}
-                    </h5>
-                    <p style={{ fontSize: "13px", color: "#475569", margin: "0 0 10px 0", lineHeight: 1.5 }}>
-                      {step.desc}
+                    <p style={{ color: "#475569", fontSize: "14px", lineHeight: 1.65, margin: "0 0 18px 0" }}>
+                      {ed.description}
                     </p>
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: "#059669", background: "rgba(16, 185, 129, 0.1)", padding: "4px 10px", borderRadius: "6px" }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>{step.policy}</span>
+
+                    <div className="hub-showcase-facts">
+                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
+                          Prize Pool
+                        </span>
+                        <strong style={{ fontSize: "14.5px", color: accentMain }}>{prizeSummary}</strong>
+                      </div>
+                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
+                          Squad Fee &amp; Size
+                        </span>
+                        <strong style={{ fontSize: "14px", color: "#0f172a" }}>
+                          {ed.pricingMode === "flat_team" ? `Flat ₹${ed.feeAmount}` : `₹${ed.feeAmount} / member`} • {ed.teamSizeMin}–{ed.teamSizeMax} Members
+                        </strong>
+                      </div>
+                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
+                          Competition Flow
+                        </span>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{flowLabel}</strong>
+                      </div>
+                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
+                          Registration Window
+                        </span>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{regWindowLabel}</strong>
+                      </div>
                     </div>
                   </div>
+
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalEvent(ed.slug)}
+                      className="glacier-btn"
+                      style={{
+                        padding: "12px 20px",
+                        borderRadius: "12px",
+                        fontSize: "13.5px",
+                        fontWeight: 800,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "7px",
+                        border: "1.5px solid #cbd5e1",
+                        color: "#0f172a",
+                        background: "#ffffff",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span>More Details</span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isUpcoming || isStopped}
+                      onClick={() => {
+                        setSelectedEvent(ed.slug);
+                        setCustomTrack(ed.tracks?.[0] || "");
+                        document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="btn-primary"
+                      style={{
+                        flex: 1,
+                        justifyContent: "center",
+                        padding: "12px 20px",
+                        borderRadius: "12px",
+                        fontSize: "13.5px",
+                        fontWeight: 800,
+                        background: isUpcoming || isStopped ? "#94a3b8" : btnGrad,
+                        border: "none",
+                        cursor: isUpcoming || isStopped ? "not-allowed" : "pointer",
+                        opacity: isUpcoming || isStopped ? 0.85 : 1,
+                      }}
+                    >
+                      <span>
+                        {isStopped
+                          ? "Registrations Closed"
+                          : isUpcoming
+                          ? "Launching Soon"
+                          : `Register for ${ed.title} →`}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-
-            {/* Domains & Action Footer */}
-            <div style={{ padding: "18px 20px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0", marginBottom: "22px" }}>
-              <div style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", marginBottom: "10px" }}>
-                Eligible Innovation Sectors
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                {(detailsModalEvent === "shepitch_chennai" ? SHEPITCH_DOMAINS : HACKPICK_DOMAINS).map((d) => (
-                  <span key={d} style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#334155" }}>
-                    {d}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={() => setDetailsModalEvent(null)}
-                className="glacier-btn"
-                style={{ padding: "12px 20px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "13.5px", fontWeight: 700, cursor: "pointer" }}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = detailsModalEvent;
-                  setDetailsModalEvent(null);
-                  setSelectedEvent(target);
-                  document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
-                }}
-                className="btn-primary"
-                style={{ padding: "12px 24px", borderRadius: "10px", fontSize: "13.5px", fontWeight: 800, border: "none", cursor: "pointer" }}
-              >
-                Proceed to Register →
-              </button>
-            </div>
+              );
+            })
+            )}
           </div>
         </div>
-      )}
+      </section>
 
-      {/* ── 3. FLAGSHIP EVENTS COMPARISON CONSOLES (CENTERED 2-CARD GRID, ZERO GAP) ── */}
+      {/* ── CREATIVE ANIMATED "MORE DETAILS" EXPLORER MODAL ── */}
+      <EventDetailsModal
+        eventKey={detailsModalEvent}
+        customEdition={
+          detailsModalEvent
+            ? liveEditions.find((e) => e.slug === detailsModalEvent) || null
+            : null
+        }
+        liveFeeAmount={
+          detailsModalEvent
+            ? liveEditions.find((e) => e.slug === detailsModalEvent)?.feeAmount
+            : undefined
+        }
+        livePricingMode={
+          detailsModalEvent
+            ? liveEditions.find((e) => e.slug === detailsModalEvent)?.pricingMode
+            : undefined
+        }
+        onClose={() => setDetailsModalEvent(null)}
+        onProceedToRegister={(slug, domainOverride) => {
+          setDetailsModalEvent(null);
+          setSelectedEvent(slug);
+          if (domainOverride) {
+            if (slug === "hackpick") setHackpickDomain(domainOverride);
+            else setShepitchDomain(domainOverride);
+          }
+          document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
+        }}
+      />
+
+      {/* ── 3. FLAGSHIP EVENTS COMPARISON CONSOLES (INFINITE 1.5-BOX CAROUSEL) ── */}
       <section style={{ padding: "70px 0 90px" }}>
-        <div className="container" style={{ maxWidth: "1020px" }}>
+        <div className="container" style={{ maxWidth: "1200px" }}>
           <div className="text-center" style={{ marginBottom: "38px" }}>
             <span className="section-label">FLAGSHIP COMPETITIONS</span>
             <h2 className="section-title">CHOOSE YOUR CHALLENGE ARENA</h2>
-            {activeEditionsList.length > 2 && (
-              <p style={{ color: "var(--muted)", fontSize: "13.5px", marginTop: "8px" }}>
-                Scroll horizontally to view additional active challenge editions →
-              </p>
-            )}
+            <p style={{ color: "var(--muted)", fontSize: "13.5px", marginTop: "8px" }}>
+              Hover to pause or swipe horizontally to select your challenge edition
+            </p>
           </div>
 
-          <div className="hub-arena-scroll-track hide-scrollbar">
-            {activeEditionsList.map((ed) => {
-              const isSp = ed.series.includes("shepitch");
-              const isSelected = selectedEvent === ed.slug;
-              return (
-                <div
-                  key={ed.slug}
-                  className="hub-arena-card"
+          <div
+            ref={arenaTrackRef}
+            className="hub-arena-scroll-track hide-scrollbar"
+            onMouseEnter={() => {
+              arenaPausedRef.current = true;
+            }}
+            onMouseLeave={() => {
+              arenaPausedRef.current = false;
+            }}
+            onTouchStart={() => pauseTrackTemporarily("arena", 3500)}
+            onWheel={() => pauseTrackTemporarily("arena", 2800)}
+          >
+            {[0, 1].flatMap((loopIdx) =>
+              activeEditionsList.map((ed) => {
+                const isSp = ed.series.includes("shepitch");
+                const isSelected = selectedEvent === ed.slug;
+                return (
+                  <div
+                    key={`${ed.slug}-arena-${loopIdx}`}
+                    className="hub-arena-card"
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -1331,7 +1078,8 @@ export default function EventsHubPage() {
                   </button>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         </div>
       </section>
@@ -1421,6 +1169,26 @@ export default function EventsHubPage() {
 
           {/* Form Card */}
           <div className="hub-form-card anim-el fade-up">
+            {currentEdition?.metadata?.regNotificationText && (
+              <div
+                style={{
+                  padding: "14px 18px",
+                  borderRadius: "14px",
+                  background: "linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(192, 38, 211, 0.08))",
+                  border: "1.5px solid rgba(124, 58, 237, 0.25)",
+                  color: "#4c1d95",
+                  marginBottom: "22px",
+                  fontWeight: 700,
+                  fontSize: "13.5px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                }}
+              >
+                <span style={{ fontSize: "16px" }}>🔔</span>
+                <span>{currentEdition.metadata.regNotificationText}</span>
+              </div>
+            )}
             {errorMessage && (
               <div
                 style={{
@@ -1467,7 +1235,7 @@ export default function EventsHubPage() {
                 </div>
 
                 {/* ShePitch Tracks */}
-                {isShepitch && (
+                {isShepitch && !isCustomEdition && (
                   <div className="hub-field">
                     <label className="hub-label">
                       Competition Track <span className="req-star">*</span>
@@ -1487,11 +1255,11 @@ export default function EventsHubPage() {
                         </div>
                         <div style={{ flex: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Project Pitch</strong>
-                            <span className="hub-track-badge">Working Model</span>
+                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Innovation Pitch</strong>
+                            <span className="hub-track-badge">Project / Working Model</span>
                           </div>
                           <span style={{ fontSize: "13px", color: "#64748b", display: "block", lineHeight: "1.4" }}>
-                            Functional prototype / codebase ready for live jury demo
+                            Technology-driven project, prototype or working model for jury evaluation
                           </span>
                         </div>
                         <div className="hub-radio-indicator">
@@ -1512,17 +1280,50 @@ export default function EventsHubPage() {
                         </div>
                         <div style={{ flex: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Idea Pitch</strong>
-                            <span className="hub-track-badge">Concept Stage</span>
+                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Business Pitch</strong>
+                            <span className="hub-track-badge">Startup / Idea Concept</span>
                           </div>
                           <span style={{ fontSize: "13px", color: "#64748b", display: "block", lineHeight: "1.4" }}>
-                            Conceptual solution with validation &amp; architecture blueprint
+                            Entrepreneurial concept with market opportunity, USP &amp; revenue strategy
                           </span>
                         </div>
                         <div className="hub-radio-indicator">
                           {shepitchTrack === "Idea Pitch" && <div className="hub-radio-dot" />}
                         </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Dynamic Tracks Selector for Admin-Created Custom Editions */}
+                {isCustomEdition && currentEdition?.tracks && currentEdition.tracks.length > 0 && (
+                  <div className="hub-field" style={{ marginTop: "8px" }}>
+                    <label className="hub-label">
+                      Competition Category / Track <span className="req-star">*</span>
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "6px" }}>
+                      {currentEdition.tracks.map((tr) => {
+                        const chosen = (customTrack || currentEdition.tracks?.[0]) === tr;
+                        return (
+                          <button
+                            key={tr}
+                            type="button"
+                            onClick={() => setCustomTrack(tr)}
+                            style={{
+                              padding: "10px 16px",
+                              borderRadius: "10px",
+                              border: chosen ? "2px solid #7C3AED" : "1.5px solid #cbd5e1",
+                              background: chosen ? "rgba(124, 58, 237, 0.1)" : "#ffffff",
+                              color: chosen ? "#4c1d95" : "#334155",
+                              fontSize: "13px",
+                              fontWeight: 800,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {chosen ? "✓ " : ""}{tr}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1552,57 +1353,66 @@ export default function EventsHubPage() {
                     />
                   </div>
 
-                  <div className="hub-field" style={{ marginBottom: 0 }}>
-                    <label className="hub-label">
-                      Domain Track <span className="req-star">*</span>
-                    </label>
-                    <CustomSelect
-                      options={domainOptions}
-                      value={currentDomain}
-                      onChange={(val) => {
-                        if (isShepitch) setShepitchDomain(val);
-                        else setHackpickDomain(val);
-                      }}
-                      searchable={true}
-                      icon={
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="21 8 21 21 3 21 3 8"></polyline>
-                          <rect x="1" y="3" width="22" height="5"></rect>
-                          <line x1="10" y1="12" x2="14" y2="12"></line>
-                        </svg>
-                      }
-                    />
-                  </div>
+                  {isDomainRequired && (
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">
+                        Domain Track <span className="req-star">*</span>
+                      </label>
+                      <CustomSelect
+                        options={domainOptions}
+                        value={currentDomain}
+                        onChange={(val) => {
+                          if (isShepitch) setShepitchDomain(val);
+                          else setHackpickDomain(val);
+                        }}
+                        searchable={true}
+                        icon={
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                            <rect x="1" y="3" width="22" height="5"></rect>
+                            <line x1="10" y1="12" x2="14" y2="12"></line>
+                          </svg>
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Interactive Domain Chips */}
-                <div style={{ marginTop: "18px" }}>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                    Or click a domain pill:
-                  </span>
-                  <div className="hub-domain-chips">
-                    {(isShepitch ? SHEPITCH_DOMAINS : HACKPICK_DOMAINS).map((domainName) => {
-                      const isSelected = currentDomain === domainName;
-                      return (
-                        <div
-                          key={domainName}
-                          className={`hub-domain-chip ${isSelected ? "active" : ""}`}
-                          onClick={() => {
-                            if (isShepitch) setShepitchDomain(domainName);
-                            else setHackpickDomain(domainName);
-                          }}
-                        >
-                          {isSelected && (
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                          )}
-                          <span>{domainName}</span>
-                        </div>
-                      );
-                    })}
+                {isDomainRequired && (
+                  <div style={{ marginTop: "18px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                      Or click a domain pill:
+                    </span>
+                    <div className="hub-domain-chips">
+                      {(currentEdition?.domains && currentEdition.domains.length > 0
+                        ? currentEdition.domains
+                        : isShepitch
+                        ? SHEPITCH_DOMAINS
+                        : HACKPICK_DOMAINS
+                      ).map((domainName) => {
+                        const isSelected = currentDomain === domainName;
+                        return (
+                          <div
+                            key={domainName}
+                            className={`hub-domain-chip ${isSelected ? "active" : ""}`}
+                            onClick={() => {
+                              if (isShepitch) setShepitchDomain(domainName);
+                              else setHackpickDomain(domainName);
+                            }}
+                          >
+                            {isSelected && (
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                            )}
+                            <span>{domainName}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* ── SECTION 2: TEAM & COLLEGE INFORMATION ── */}
@@ -1735,9 +1545,49 @@ export default function EventsHubPage() {
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* ── SECTION 3: PARTICIPANT SQUAD DETAILS ── */}
+                {/* Dynamic Custom Fields Added by Admin for this Edition */}
+                {activeCustomFields.length > 0 && (
+                  <div className="hub-grid-2" style={{ gap: "20px", marginTop: "20px" }}>
+                    {activeCustomFields.map((cf) => {
+                      const val = customFieldValues[cf.id] || "";
+                      const isFilled = val.trim().length > 0;
+                      return (
+                        <div key={cf.id} className="hub-field" style={{ marginBottom: 0 }}>
+                          <label className="hub-label">
+                            {cf.label} {cf.required && <span className="req-star">*</span>}
+                          </label>
+                          {cf.type === "select" ? (
+                            <CustomSelect
+                              options={(cf.options || []).map((o) => ({ value: o, label: o }))}
+                              value={val || (cf.options?.[0] || "")}
+                              onChange={(v) => setCustomFieldValues((prev) => ({ ...prev, [cf.id]: v }))}
+                            />
+                          ) : (
+                            <div className="hub-input-wrapper">
+                              <input
+                                type={cf.type || "text"}
+                                className="hub-input"
+                                placeholder={cf.placeholder || `Enter ${cf.label}`}
+                                value={val}
+                                onChange={(e) => setCustomFieldValues((prev) => ({ ...prev, [cf.id]: e.target.value }))}
+                                required={cf.required}
+                              />
+                              {isFilled && (
+                                <span className="hub-valid-tick">
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                  </svg>
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               <div style={{ marginBottom: "40px" }}>
                 <div className="hub-section-heading">
                   <div className="hub-section-num">3</div>
@@ -2057,8 +1907,8 @@ export default function EventsHubPage() {
                   </div>
                 )}
 
-                {/* Member 4 Box (ShePitch 4 members) */}
-                {isShepitch && shepitchTeamSize === 4 && (
+                {/* Member 4 Box (When Team Size includes Member 4) */}
+                {currentTeamSize >= 4 && (
                   <div className="hub-member-box">
                     <div className="hub-member-header">
                       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>

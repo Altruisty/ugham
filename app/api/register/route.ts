@@ -21,18 +21,21 @@ export async function POST(req: NextRequest) {
       teamSize,
       members,
       paymentId,
+      customFields,
     } = body;
 
+    const editions = await getEventEditions();
+    const matchedEdition = editions.find((e) => e.slug === eventName);
+    const domainRequired = matchedEdition?.metadata?.requireDomain !== false;
+    const effectiveDomain = (domain || (!domainRequired ? "General Track" : "")).trim();
+
     // Validation
-    if (!eventName || !teamName || !leaderName || !leaderEmail || !mobile || !collegeName || !yearOfStudy || !department || !domain) {
+    if (!eventName || !teamName || !leaderName || !leaderEmail || !mobile || !collegeName || !yearOfStudy || !department || (domainRequired && !effectiveDomain)) {
       return NextResponse.json(
         { error: "Missing required fields. Please fill in all fields." },
         { status: 400 }
       );
     }
-
-    const editions = await getEventEditions();
-    const matchedEdition = editions.find((e) => e.slug === eventName);
 
     if (matchedEdition && (matchedEdition.status !== "active" || matchedEdition.registrationClosed)) {
       return NextResponse.json(
@@ -60,9 +63,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (isShePitch) {
-      if (!track || (track !== "Project Pitch" && track !== "Idea Pitch")) {
+      const allowedTracks =
+        matchedEdition?.tracks && matchedEdition.tracks.length > 0
+          ? matchedEdition.tracks
+          : ["Project Pitch", "Idea Pitch"];
+      if (!track || !allowedTracks.includes(track)) {
         return NextResponse.json(
-          { error: "Please select either Project Pitch or Idea Pitch for ShePitch." },
+          { error: `Please select a valid track (${allowedTracks.join(" or ")}).` },
           { status: 400 }
         );
       }
@@ -92,8 +99,8 @@ export async function POST(req: NextRequest) {
     const record: RegistrationRecord = {
       id: regId,
       event_name: eventName,
-      track: isShePitch ? track : undefined,
-      domain,
+      track: isShePitch || (matchedEdition?.tracks && matchedEdition.tracks.length > 0) ? track : undefined,
+      domain: effectiveDomain,
       team_name: teamName,
       leader_name: leaderName,
       leader_email: leaderEmail,
@@ -105,6 +112,7 @@ export async function POST(req: NextRequest) {
       amount_paid: amountPaid,
       payment_id: paymentId || "RZP_MOCK_" + Date.now(),
       members: allMembers,
+      custom_fields: customFields && typeof customFields === "object" ? customFields : undefined,
       email_status: "sending",
       created_at: new Date().toISOString(),
     };
@@ -115,7 +123,13 @@ export async function POST(req: NextRequest) {
     // Controlled background email dispatch via Brevo SMTP with rate limits
     (async () => {
       try {
-        const tasks = allMembers.map((m) => () => sendMemberWelcomeEmail(record, m));
+        const tasks = allMembers.map(
+          (m) => () =>
+            sendMemberWelcomeEmail(record, m, {
+              eventTitle: matchedEdition?.title,
+              regMailNote: matchedEdition?.metadata?.regMailNote,
+            })
+        );
         const results = await sendSequentialEmails(tasks, 300);
         const allSuccess = results.every((r) => r.success);
         await updateEmailStatus(record.id, allSuccess ? "sent" : "failed");

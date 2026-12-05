@@ -427,14 +427,16 @@ export async function sendSequentialEmails(
  */
 export async function sendMemberWelcomeEmail(
   record: RegistrationRecord,
-  member: TeamMember
+  member: TeamMember,
+  options?: { eventTitle?: string; regMailNote?: string }
 ): Promise<EmailDispatchResult> {
   const eventTitle =
-    record.event_name === "shepitch_coimbatore"
+    options?.eventTitle ||
+    (record.event_name === "shepitch_coimbatore"
       ? "UGHAM SHEPITCH COIMBATORE EDITION"
       : (record.event_name === "shepitch" || record.event_name === "shepitch_chennai")
       ? "UGHAM SHEPITCH CHENNAI EDITION 2"
-      : "UGHAM HACKPICK 2026";
+      : "UGHAM HACKPICK 2026");
   const defaultPassword = "UGHAM2026";
 
   const emailHtml = `
@@ -804,6 +806,8 @@ export async function sendMemberWelcomeEmail(
             </tbody>
           </table>
         </div>
+
+        ${options?.regMailNote ? `<div style="margin-top: 18px; padding: 14px 16px; background: #f9fafb; border-left: 3px solid #7c3aed; font-size: 13.5px; color: #1f2937;"><strong>Official Note:</strong> ${options.regMailNote}</div>` : ""}
 
         <p style="font-size: 13px; color: #6b7280; margin: 24px 0 0 0; line-height: 1.6;">
           You will receive further schedules, jury rubrics, and briefing links ahead of the competition. For inquiries, contact our official desk at <a href="mailto:ughambusiness@gmail.com" style="color: #000000; font-weight: 700;">ughambusiness@gmail.com</a>.

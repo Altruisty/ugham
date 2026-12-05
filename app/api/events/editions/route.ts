@@ -33,6 +33,8 @@ export async function POST(req: Request) {
       whatsappLink,
       scheduleNote,
       rounds,
+      metadata,
+      registrationClosed,
     } = body;
 
     if (!title || !series || !editionNumber) {
@@ -52,15 +54,17 @@ export async function POST(req: Request) {
       tagline: (tagline || "").trim(),
       description: (description || "").trim(),
       status: status || "active",
+      registrationClosed: Boolean(registrationClosed),
       pricingMode: pricingMode || (series === "hackpick" ? "flat_team" : "per_member"),
       feeAmount: Number(feeAmount || (series === "hackpick" ? 199 : 99)),
       teamSizeMin: Number(teamSizeMin || (series === "hackpick" ? 2 : 3)),
       teamSizeMax: Number(teamSizeMax || (series === "hackpick" ? 3 : 4)),
       tracks: Array.isArray(tracks) ? tracks : series === "hackpick" ? ["Deep-Tech Sprint"] : ["Project Pitch", "Idea Pitch"],
-      domains: Array.isArray(domains) && domains.length > 0 ? domains : ["AI", "SAAS", "FINTECH", "IOT", "HEALTHCARE"],
+      domains: Array.isArray(domains) ? domains : ["AI", "SAAS", "FINTECH", "IOT", "HEALTHCARE"],
       whatsappLink: (whatsappLink || "https://chat.whatsapp.com/invite/ugham-community").trim(),
       scheduleNote: (scheduleNote || "Registrations Open").trim(),
       rounds: Array.isArray(rounds) ? rounds : [],
+      metadata: metadata && typeof metadata === "object" ? metadata : {},
       createdAt: new Date().toISOString(),
     };
 

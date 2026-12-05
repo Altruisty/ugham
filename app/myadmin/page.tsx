@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 import { RegistrationRecord } from "@/lib/db";
 import CustomSelect from "@/components/CustomSelect";
 import AnimatedCheckbox from "@/components/AnimatedCheckbox";
-import type { EventEditionRecord } from "@/lib/editions";
+import type { EventEditionRecord, CustomFormFieldDef, EventRoundTemplate } from "@/lib/editions";
 import type { SupportQueryRecord } from "@/lib/support";
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)";
@@ -224,6 +224,57 @@ export default function MyAdminPage() {
   const [newEdStatus, setNewEdStatus] = useState<"active" | "upcoming" | "past">("active");
   const [editionSaving, setEditionSaving] = useState<boolean>(false);
   const [editionMsg, setEditionMsg] = useState<string>("");
+  const [editingSlug, setEditingSlug] = useState<string | null>(null);
+  const [editingRegistrationClosed, setEditingRegistrationClosed] = useState<boolean>(false);
+  const [studioSection, setStudioSection] = useState<
+    "identity" | "content" | "rounds" | "criteria_prizes" | "partners_gallery" | "registration"
+  >("identity");
+
+  // Extended Event Creation Studio States
+  const [newEdBannerImage, setNewEdBannerImage] = useState<string>("/assets/img/shepitch-banner-dummy.svg");
+  const [newEdHighlights, setNewEdHighlights] = useState<string>("National-Level Competition\n3 Rounds of Evaluation\nCash Prizes & Internship Fast-Tracks\nVerified Participation Certificates");
+  const [newEdAbout, setNewEdAbout] = useState<string>("Designed for aspiring student innovators and startup builders to validate problem statements, craft technical or venture prototypes, and present before industry mentors and investors.");
+  const [newEdHowItWorks, setNewEdHowItWorks] = useState<Array<{ step: string; title: string; desc: string }>>([
+    { step: "01", title: "Register Your Team", desc: "Lock your squad details and complete instant confirmation." },
+    { step: "02", title: "Submit Concept / PPT", desc: "Upload your initial pitch deck or solution architecture." },
+    { step: "03", title: "Prototype & Video", desc: "Shortlisted teams submit prototype design & walkthrough video." },
+    { step: "04", title: "Grand Finale", desc: "Present live before jury panels, mentors & recruiters." },
+  ]);
+  const [newEdRounds, setNewEdRounds] = useState<EventRoundTemplate[]>([
+    { roundNumber: 1, shortDate: "May 10", title: "Idea & PPT Submission", description: "Submit concept deck using official format.", certificateNote: "Participation Certificate", mode: "Online Submission", selection: "Shortlisted advance to Round 2" },
+    { roundNumber: 2, shortDate: "May 22", title: "Prototype & Video Walkthrough", description: "Submit functional design and demo video.", certificateNote: "Appreciation Certificate", mode: "Online Prototype", selection: "Top finalists qualify for Finale" },
+    { roundNumber: 3, shortDate: "Jun 05", title: "Offline Grand Finale", description: "Live jury pitch and prototype demonstration.", certificateNote: "Winner & Finalist Honours", mode: "Offline Finale", selection: "Top Winners & Internship Fast-Tracks" },
+  ]);
+  const [newEdEligibility, setNewEdEligibility] = useState<string>("Open to all college students & recent innovators (2–4 members per team).");
+  const [newEdEvaluationText, setNewEdEvaluationText] = useState<string>("Innovation & Originality: Novelty and creative thinking\nProblem Relevance: Real-world impact and clarity\nTechnical Feasibility: Practical architecture & build quality\nPresentation: Clear communication & Q&A confidence");
+  const [newEdPrizeSummary, setNewEdPrizeSummary] = useState<string>("₹75,000 Cash Prize Pool + Internship Opportunities");
+  const [newEdPrizesList, setNewEdPrizesList] = useState<Array<{ label: string; amount: string; note: string }>>([
+    { label: "1st Prize", amount: "₹35,000", note: "Trophy + Merit Certificate + Stipend Internship" },
+    { label: "2nd Prize", amount: "₹25,000", note: "Cash Prize + Product Internship Opportunity" },
+    { label: "3rd Prize", amount: "₹15,000", note: "Cash Prize + Appreciation Recognition" },
+  ]);
+  const [newEdWhyText, setNewEdWhyText] = useState<string>("Real Industry Exposure: Present before practicing engineers & founders\nInternship Fast-Tracks: Direct pathways to partner teams\nPortfolio Validation: Official verified certificates for every round");
+  const [newEdTimelineText, setNewEdTimelineText] = useState<string>("Registrations Open: Now Live\nRound 1 Submission: May 10\nRound 2 Prototype Review: May 22\nGrand Finale Showcase: Jun 05");
+  const [newEdCalendarDate, setNewEdCalendarDate] = useState<string>("May 10 – Jun 05, 2027");
+  const [newEdRegWindow, setNewEdRegWindow] = useState<string>("Registrations Open Now");
+  const [newEdPartners, setNewEdPartners] = useState<Array<{ role: string; name: string; logoUrl: string }>>([
+    { role: "Organised By", name: "UGHAM Innovation", logoUrl: "/assets/img/u-logo.png" },
+    { role: "Ecosystem Partner", name: "Altruisty Innovation", logoUrl: "/assets/img/partner-altruisty.png" },
+    { role: "Campus Partner", name: "CampusX", logoUrl: "/assets/img/partner-campusx.png" },
+  ]);
+  const [newEdOrgName, setNewEdOrgName] = useState<string>("UGHAM Innovation OPC Private Limited");
+  const [newEdOrgDesc, setNewEdOrgDesc] = useState<string>("Empowering student builders across India through hands-on innovation arenas, prototyping sprints, and venture showcases.");
+  const [newEdPastNote, setNewEdPastNote] = useState<string>("Highlights from previous regional editions & national grand finales");
+  const [newEdPastImages, setNewEdPastImages] = useState<string[]>(["/assets/img/event-1.jpg", "/assets/img/event-2.jpg", "/assets/img/final_photo_1.jpg"]);
+  const [newEdContactPhone, setNewEdContactPhone] = useState<string>("+91 86678 39838");
+  const [newEdContactEmail, setNewEdContactEmail] = useState<string>("ughambusiness@gmail.com");
+  const [newEdContactNote, setNewEdContactNote] = useState<string>("Open for campus collaborations, sponsors & technical mentors.");
+  const [newEdRegNotification, setNewEdRegNotification] = useState<string>("");
+  const [newEdRegMailNote, setNewEdRegMailNote] = useState<string>("");
+  const [newEdTracksText, setNewEdTracksText] = useState<string>("Innovation Track, Startup Concept Track");
+  const [newEdRequireDomain, setNewEdRequireDomain] = useState<boolean>(true);
+  const [newEdDomainsText, setNewEdDomainsText] = useState<string>("AI, SAAS, FINTECH, EDUTECH, HEALTHCARE, IOT, OPEN INNOVATION");
+  const [newEdCustomFields, setNewEdCustomFields] = useState<CustomFormFieldDef[]>([]);
 
   // Testing data sandbox toggle (ON by default; OFF hides UGH-TEST-* across Analytics, Registrations, Payments & Colleges)
   const [showTestingData, setShowTestingData] = useState(true);
@@ -542,15 +593,190 @@ export default function MyAdminPage() {
     }
   };
 
+  const openEditEditionStudio = (ed: EventEditionRecord) => {
+    setEditingSlug(ed.slug);
+    setEditingRegistrationClosed(Boolean(ed.registrationClosed));
+    setStudioSection("identity");
+    setNewEdSeries(ed.series);
+    setNewEdNumber(ed.editionNumber || 1);
+    setNewEdTitle(ed.title);
+    setNewEdBadge(ed.badgeText || "");
+    setNewEdTagline(ed.tagline || "");
+    setNewEdDesc(ed.description || "");
+    setNewEdStatus(ed.status);
+    setNewEdPricingMode(ed.pricingMode);
+    setNewEdFee(ed.feeAmount);
+    setNewEdMinSize(ed.teamSizeMin);
+    setNewEdMaxSize(ed.teamSizeMax);
+    setNewEdWhatsapp(ed.whatsappLink || "");
+    setNewEdSchedule(ed.scheduleNote || "");
+    setNewEdTracksText((ed.tracks || []).join(", "));
+    setNewEdRequireDomain(ed.metadata?.requireDomain !== false);
+    setNewEdDomainsText((ed.domains || []).join(", "));
+
+    const meta = ed.metadata || {};
+    const isSpEd = ed.series.includes("shepitch");
+    setNewEdBannerImage(meta.bannerImage || (isSpEd ? "/assets/img/shepitch-banner-dummy.svg" : "/assets/img/hackpick-banner-dummy.svg"));
+    setNewEdHighlights(
+      (meta.quickHighlights && meta.quickHighlights.length > 0
+        ? meta.quickHighlights
+        : isSpEd
+        ? ["National-Level Women's Competition", "Open to Women Students", "2 Pitch Categories", "3 Rounds of Competition", "₹60,000 Total Prize Pool"]
+        : ["National-Level Competition", "3 Rounds of Innovation", "Top 100 Grand Finalists", "Cash Prizes Worth ₹90,000", "Stipend & Project Internships"]
+      ).join("\n")
+    );
+    setNewEdAbout(
+      meta.aboutText ||
+        ed.description ||
+        "Designed for aspiring student innovators and startup builders to validate problem statements, craft prototypes, and pitch before jury panels."
+    );
+    setNewEdHowItWorks(
+      meta.howItWorks && meta.howItWorks.length > 0
+        ? meta.howItWorks
+        : [
+            { step: "01", title: "Register Your Team", desc: "Lock your squad details and complete instant confirmation." },
+            { step: "02", title: "Submit Concept / PPT", desc: "Upload your initial pitch deck or solution architecture." },
+            { step: "03", title: "Prototype & Video", desc: "Shortlisted teams submit prototype design & walkthrough video." },
+            { step: "04", title: "Grand Finale", desc: "Present live before jury panels, mentors & recruiters." },
+          ]
+    );
+    setNewEdRounds(
+      ed.rounds && ed.rounds.length > 0
+        ? ed.rounds.map((r, idx) => ({
+            ...r,
+            shortDate:
+              r.shortDate ||
+              (ed.slug === "hackpick" ? ["Jan 22", "Feb 01", "Feb 27"][idx] || "" : ""),
+          }))
+        : [
+            { roundNumber: 1, shortDate: "", title: "Idea & PPT Submission", description: "Submit concept deck using official format.", certificateNote: "Participation Certificate" },
+            { roundNumber: 2, shortDate: "", title: "Prototype & Video Walkthrough", description: "Submit functional design and demo video.", certificateNote: "Appreciation Certificate" },
+            { roundNumber: 3, shortDate: "", title: "Offline Grand Finale", description: "Live jury pitch and prototype demonstration.", certificateNote: "Winner & Finalist Honours" },
+          ]
+    );
+    setNewEdEligibility(
+      meta.eligibilityCriteria || (isSpEd ? "Open to women college students across India." : "Open to college students & innovators across India.")
+    );
+    setNewEdEvaluationText(
+      (meta.evaluationCriteria && meta.evaluationCriteria.length > 0
+        ? meta.evaluationCriteria.map((c) => `${c.param}: ${c.detail}`)
+        : [
+            "Innovation & Originality: Novelty and creative thinking",
+            "Problem Relevance: Real-world impact and clarity",
+            "Technical Feasibility: Practical architecture & build quality",
+            "Presentation: Clear communication & Q&A confidence",
+          ]
+      ).join("\n")
+    );
+    setNewEdPrizeSummary(meta.prizeSummary || (isSpEd ? "₹60,000 Total Cash Prize Pool" : "₹90,000 Total Cash Prize Pool + Internships"));
+    setNewEdPrizesList(
+      meta.prizesList && meta.prizesList.length > 0
+        ? meta.prizesList
+        : isSpEd
+        ? [
+            { label: "1st Prize (Each Track)", amount: "₹12,000", note: "Cash Prize + Recognition Certificate" },
+            { label: "2nd Prize (Each Track)", amount: "₹10,000", note: "Cash Prize + Recognition Certificate" },
+            { label: "3rd Prize (Each Track)", amount: "₹8,000", note: "Cash Prize + Top 15 Product Internships" },
+          ]
+        : [
+            { label: "1st Prize", amount: "₹20,000", note: "Cash Prize + Stipend Internship" },
+            { label: "2nd Prize", amount: "₹15,000", note: "Cash Prize + Stipend Internship" },
+            { label: "3rd Prize", amount: "₹10,000", note: "Cash Prize + Stipend Internship" },
+          ]
+    );
+    setNewEdWhyText(
+      (meta.whyEvent && meta.whyEvent.length > 0
+        ? meta.whyEvent.map((w) => `${w.title}: ${w.desc}`)
+        : [
+            "Real Industry Exposure: Present before practicing engineers & founders",
+            "Internship Fast-Tracks: Direct pathways to partner teams",
+            "Portfolio Validation: Official verified certificates for every round",
+          ]
+      ).join("\n")
+    );
+    setNewEdTimelineText(
+      (meta.timeline && meta.timeline.length > 0
+        ? meta.timeline.map((t) => `${t.activity}: ${t.schedule}`)
+        : [
+            "Registrations Open: Currently Live",
+            "Round 1 Submission: As Announced",
+            "Round 2 Prototype Review: Shortlisted Squads",
+            "Grand Finale: Offline Showcase",
+          ]
+      ).join("\n")
+    );
+    setNewEdCalendarDate(meta.calendarDate || "");
+    setNewEdRegWindow(meta.registrationWindow || ed.scheduleNote || "");
+    setNewEdPartners(
+      meta.partnersList && meta.partnersList.length > 0
+        ? meta.partnersList.map((p) => ({ role: p.role, name: p.name, logoUrl: p.logoUrl || "/assets/img/u-logo.png" }))
+        : [
+            { role: "Organised By", name: "UGHAM Innovation", logoUrl: "/assets/img/u-logo.png" },
+            { role: "Ecosystem Partner", name: "Altruisty Innovation", logoUrl: "/assets/img/partner-altruisty.png" },
+            { role: "Campus Partner", name: "CampusX", logoUrl: "/assets/img/partner-campusx.png" },
+          ]
+    );
+    setNewEdOrgName(meta.organizedBy?.name || (isSpEd ? "UGHAM Innovation OPC Private Limited" : "Altruisty Innovation Private Limited"));
+    setNewEdOrgDesc(meta.organizedBy?.description || "Empowering students through innovation development, skill programs, industry connections & career opportunities.");
+    setNewEdPastNote(meta.pastHighlightsNote || "Previous finale stages, prototype demos & mentor interactions");
+    setNewEdPastImages(meta.pastImages && meta.pastImages.length > 0 ? meta.pastImages : ["/assets/img/event-1.jpg", "/assets/img/event-2.jpg", "/assets/img/final_photo_1.jpg"]);
+    setNewEdContactPhone(meta.contactInfo?.phone || "+91 86678 39838");
+    setNewEdContactEmail(meta.contactInfo?.email || "ughambusiness@gmail.com");
+    setNewEdContactNote(meta.contactInfo?.collaborationNote || "Open for campus collaborations, sponsors & technical mentors.");
+    setNewEdRegNotification(meta.regNotificationText || "");
+    setNewEdRegMailNote(meta.regMailNote || "");
+    setNewEdCustomFields(meta.customFields || []);
+    setShowCreateEditionForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleCreateNextEdition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEdTitle.trim()) return;
     setEditionSaving(true);
     try {
+      const parsedHighlights = newEdHighlights
+        .split(/\n|,/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const parsedEvaluation = newEdEvaluationText
+        .split("\n")
+        .map((line) => {
+          const [param, ...rest] = line.split(":");
+          return { param: (param || "").trim(), detail: rest.join(":").trim() };
+        })
+        .filter((x) => x.param);
+      const parsedWhy = newEdWhyText
+        .split("\n")
+        .map((line) => {
+          const [title, ...rest] = line.split(":");
+          return { title: (title || "").trim(), desc: rest.join(":").trim() };
+        })
+        .filter((x) => x.title);
+      const parsedTimeline = newEdTimelineText
+        .split("\n")
+        .map((line) => {
+          const [activity, ...rest] = line.split(":");
+          return { activity: (activity || "").trim(), schedule: rest.join(":").trim() };
+        })
+        .filter((x) => x.activity);
+      const parsedTracks = newEdTracksText
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const parsedDomains = newEdRequireDomain
+        ? newEdDomainsText
+            .split(",")
+            .map((s) => s.trim().toUpperCase())
+            .filter(Boolean)
+        : [];
+
       const res = await fetch("/api/events/editions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          slug: editingSlug || undefined,
+          registrationClosed: editingSlug ? editingRegistrationClosed : false,
           series: newEdSeries,
           editionNumber: Number(newEdNumber),
           title: newEdTitle.trim(),
@@ -562,14 +788,49 @@ export default function MyAdminPage() {
           feeAmount: Number(newEdFee),
           teamSizeMin: Number(newEdMinSize),
           teamSizeMax: Number(newEdMaxSize),
+          tracks: parsedTracks,
+          domains: parsedDomains,
           whatsappLink: newEdWhatsapp.trim(),
           scheduleNote: newEdSchedule.trim(),
+          rounds: newEdRounds.map((r, i) => ({ ...r, roundNumber: i + 1 })),
+          metadata: {
+            bannerImage: newEdBannerImage.trim(),
+            quickHighlights: parsedHighlights,
+            aboutText: newEdAbout.trim(),
+            howItWorks: newEdHowItWorks.filter((s) => s.title.trim()),
+            eligibilityCriteria: newEdEligibility.trim(),
+            evaluationCriteria: parsedEvaluation,
+            prizeSummary: newEdPrizeSummary.trim(),
+            prizesList: newEdPrizesList.filter((p) => p.label.trim()),
+            whyEvent: parsedWhy,
+            timeline: parsedTimeline,
+            calendarDate: newEdCalendarDate.trim(),
+            registrationWindow: newEdRegWindow.trim(),
+            partnersList: newEdPartners.filter((p) => p.name.trim()),
+            organizedBy: { name: newEdOrgName.trim(), description: newEdOrgDesc.trim(), logoUrl: "/assets/img/u-logo.png" },
+            pastHighlightsNote: newEdPastNote.trim(),
+            pastImages: newEdPastImages.filter(Boolean),
+            contactInfo: {
+              phone: newEdContactPhone.trim(),
+              email: newEdContactEmail.trim(),
+              collaborationNote: newEdContactNote.trim(),
+            },
+            regNotificationText: newEdRegNotification.trim(),
+            regMailNote: newEdRegMailNote.trim(),
+            requireDomain: newEdRequireDomain,
+            customFields: newEdCustomFields.filter((f) => f.label.trim()),
+          },
         }),
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.editions)) {
         setEditions(data.editions);
-        setEditionMsg(`${newEdTitle.trim()} published (${newEdStatus.toUpperCase()}) and synced to Events Hub!`);
+        setEditionMsg(
+          editingSlug
+            ? `${newEdTitle.trim()} details updated and synced to live site!`
+            : `${newEdTitle.trim()} published (${newEdStatus.toUpperCase()}) with full custom layout & registration schema!`
+        );
+        setEditingSlug(null);
         setShowCreateEditionForm(false);
         setTimeout(() => setEditionMsg(""), 4500);
       } else {
@@ -6084,24 +6345,21 @@ export default function MyAdminPage() {
 
                     <button
                       type="button"
-                      className="glacier-btn"
+                      className="admin-studio-btn primary"
                       onClick={() => {
-                        applyEditionSeriesDefaults("shepitch_chennai");
-                        setShowCreateEditionForm((prev) => !prev);
-                      }}
-                      style={{
-                        padding: "10px 18px",
-                        borderRadius: "10px",
-                        border: "1.5px solid transparent",
-                        background: LOGO_GRADIENT,
-                        color: "#ffffff",
-                        fontSize: "13px",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                        boxShadow: "0 6px 18px rgba(124, 58, 237, 0.25)",
+                        if (showCreateEditionForm) {
+                          setShowCreateEditionForm(false);
+                          setEditingSlug(null);
+                        } else {
+                          setEditingSlug(null);
+                          setEditingRegistrationClosed(false);
+                          setStudioSection("identity");
+                          applyEditionSeriesDefaults("shepitch_chennai");
+                          setShowCreateEditionForm(true);
+                        }
                       }}
                     >
-                      {showCreateEditionForm ? "Close Version Creator" : "+ Create Next Event Version"}
+                      {showCreateEditionForm ? "Close Event Studio" : "+ Create Next Event Version"}
                     </button>
                   </div>
 
@@ -6111,215 +6369,932 @@ export default function MyAdminPage() {
                     </div>
                   )}
 
-                  {/* Launch Next Version Template Form */}
-                  {showCreateEditionForm && (
-                    <form
-                      onSubmit={handleCreateNextEdition}
-                      className="glacier-card modal-animate-in"
-                      style={{
-                        background: "#ffffff",
-                        borderRadius: "24px",
-                        border: "1.5px solid #7C3AED",
-                        padding: "28px 30px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "16px",
-                      }}
-                    >
-                      <div>
-                        <h3 style={{ fontSize: "19px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
-                          Launch Upcoming / Next Event Edition
-                        </h3>
-                        <p style={{ color: "#64748b", fontSize: "13px", margin: 0 }}>
-                          Select an existing series template (e.g. ShePitch Chennai Edition 3 or HackPick Edition 2). Publishing immediately adds it to Events Hub &amp; Student Portal.
-                        </p>
-                      </div>
+                  {/* Section-Wise Professional Event Creation & Editing Studio */}
+                  {showCreateEditionForm && (() => {
+                    const STUDIO_STEPS: Array<{
+                      id: "identity" | "content" | "rounds" | "criteria_prizes" | "partners_gallery" | "registration";
+                      num: string;
+                      label: string;
+                    }> = [
+                      { id: "identity", num: "01", label: "Identity & Schedule" },
+                      { id: "content", num: "02", label: "About & How It Works" },
+                      { id: "rounds", num: "03", label: "Rounds & Timeline" },
+                      { id: "criteria_prizes", num: "04", label: "Criteria & Prizes" },
+                      { id: "partners_gallery", num: "05", label: "Partners & Archive" },
+                      { id: "registration", num: "06", label: "Registration & Fields" },
+                    ];
+                    const curStepIdx = STUDIO_STEPS.findIndex((s) => s.id === studioSection);
+                    const prevStep = curStepIdx > 0 ? STUDIO_STEPS[curStepIdx - 1] : null;
+                    const nextStep = curStepIdx < STUDIO_STEPS.length - 1 ? STUDIO_STEPS[curStepIdx + 1] : null;
 
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Competition Series Template *
-                          </label>
-                          <CustomSelect
-                            compact
-                            value={newEdSeries}
-                            options={[
-                              { value: "shepitch_chennai", label: "ShePitch Chennai Series (Next Edition)" },
-                              { value: "hackpick", label: "HackPick Series (Next Edition)" },
-                              { value: "shepitch_coimbatore", label: "ShePitch Coimbatore Series" },
-                            ]}
-                            onChange={(val) => applyEditionSeriesDefaults(val as any)}
-                          />
-                        </div>
-
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Edition Number *
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            required
-                            value={newEdNumber}
-                            onChange={(e) => setNewEdNumber(Number(e.target.value))}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Launch Status *
-                          </label>
-                          <CustomSelect
-                            compact
-                            value={newEdStatus}
-                            options={[
-                              { value: "active", label: "Active (Open for Registration Immediately)" },
-                              { value: "upcoming", label: "Upcoming (Announced / Preview)" },
-                              { value: "past", label: "Past (Store in Archive)" },
-                            ]}
-                            onChange={(val) => setNewEdStatus(val as any)}
-                          />
-                        </div>
-                      </div>
-
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Edition Display Title *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={newEdTitle}
-                            onChange={(e) => setNewEdTitle(e.target.value)}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
+                    return (
+                      <form onSubmit={handleCreateNextEdition} className="admin-studio-shell modal-animate-in">
+                        {/* Top Studio Banner */}
+                        <div className="admin-studio-header">
+                          <div>
+                            <span
+                              style={{
+                                display: "inline-block",
+                                fontSize: "10.5px",
+                                fontWeight: 800,
+                                letterSpacing: "0.08em",
+                                textTransform: "uppercase",
+                                padding: "4px 10px",
+                                borderRadius: "999px",
+                                background: editingSlug ? "rgba(16, 185, 129, 0.2)" : "rgba(192, 38, 211, 0.25)",
+                                color: editingSlug ? "#a7f3d0" : "#f5d0fe",
+                                marginBottom: "6px",
+                              }}
+                            >
+                              {editingSlug ? `MODIFYING EXISTING EVENT • ${editingSlug}` : "CREATE NEXT EVENT EDITION"}
+                            </span>
+                            <h3 className="admin-studio-title">
+                              {editingSlug ? `Edit Details: ${newEdTitle || editingSlug}` : "Launch New Event Edition Studio"}
+                            </h3>
+                            <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#cbd5e1" }}>
+                              Configure every showcase block, competition round, partner card, and registration field section by section.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            className="admin-studio-btn sm"
+                            onClick={() => {
+                              setShowCreateEditionForm(false);
+                              setEditingSlug(null);
+                            }}
+                            style={{ background: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.22)", color: "#ffffff" }}
+                          >
+                            ✕ Close Studio
+                          </button>
                         </div>
 
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Tag Badge
-                          </label>
-                          <input
-                            type="text"
-                            value={newEdBadge}
-                            onChange={(e) => setNewEdBadge(e.target.value)}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
+                        {/* Section Tabs (Desktop & Mobile) */}
+                        <div className="admin-studio-nav hide-scrollbar" role="tablist" aria-label="Event Studio Sections">
+                          {STUDIO_STEPS.map((st) => {
+                            const isAct = studioSection === st.id;
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isAct}
+                                className={`admin-studio-tab ${isAct ? "active" : ""}`}
+                                onClick={() => setStudioSection(st.id)}
+                              >
+                                <span className="admin-studio-tab-num">{st.num}</span>
+                                <span>{st.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
 
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Schedule Note
-                          </label>
-                          <input
-                            type="text"
-                            value={newEdSchedule}
-                            onChange={(e) => setNewEdSchedule(e.target.value)}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                      </div>
+                        {/* Active Section Workspace */}
+                        <div className="admin-studio-body">
+                          {/* ── SECTION 01: IDENTITY, SCHEDULE & BANNER IMAGE ── */}
+                          {studioSection === "identity" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">01. Core Identity, Dates &amp; Hero Visual</h4>
+                                  <p className="admin-studio-section-sub">Basic event identity, calendar dates, and banner showcase image.</p>
+                                </div>
+                              </div>
 
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "14px" }}>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Pricing Mode
-                          </label>
-                          <CustomSelect
-                            compact
-                            value={newEdPricingMode}
-                            options={[
-                              { value: "per_member", label: "Per Member Fee" },
-                              { value: "flat_team", label: "Flat Squad Fee" },
-                            ]}
-                            onChange={(val) => setNewEdPricingMode(val as any)}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Fee (INR ₹)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={newEdFee}
-                            onChange={(e) => setNewEdFee(Number(e.target.value))}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Min Members
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            value={newEdMinSize}
-                            onChange={(e) => setNewEdMinSize(Number(e.target.value))}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Max Members
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            value={newEdMaxSize}
-                            onChange={(e) => setNewEdMaxSize(Number(e.target.value))}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                      </div>
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">Competition Series Template *</label>
+                                  <CustomSelect
+                                    compact
+                                    value={newEdSeries}
+                                    options={[
+                                      { value: "shepitch_chennai", label: "ShePitch Chennai Series" },
+                                      { value: "hackpick", label: "HackPick Series" },
+                                      { value: "shepitch_coimbatore", label: "ShePitch Coimbatore Series" },
+                                    ]}
+                                    onChange={(val) => {
+                                      if (!editingSlug) applyEditionSeriesDefaults(val as any);
+                                      else setNewEdSeries(val as any);
+                                    }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Edition Number *</label>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    required
+                                    className="admin-studio-input"
+                                    value={newEdNumber}
+                                    onChange={(e) => setNewEdNumber(Number(e.target.value))}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Publication Status *</label>
+                                  <CustomSelect
+                                    compact
+                                    value={newEdStatus}
+                                    options={[
+                                      { value: "active", label: "Active (Open Now)" },
+                                      { value: "upcoming", label: "Upcoming (Preview)" },
+                                      { value: "past", label: "Past (Archived)" },
+                                    ]}
+                                    onChange={(val) => setNewEdStatus(val as any)}
+                                  />
+                                </div>
+                              </div>
 
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "14px" }}>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            WhatsApp Group URL
-                          </label>
-                          <input
-                            type="url"
-                            value={newEdWhatsapp}
-                            onChange={(e) => setNewEdWhatsapp(e.target.value)}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Short Description
-                          </label>
-                          <input
-                            type="text"
-                            value={newEdDesc}
-                            onChange={(e) => setNewEdDesc(e.target.value)}
-                            style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px" }}
-                          />
-                        </div>
-                      </div>
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">Title of Event *</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    className="admin-studio-input"
+                                    value={newEdTitle}
+                                    onChange={(e) => setNewEdTitle(e.target.value)}
+                                    placeholder="e.g. ShePitch Chennai Edition 3"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Badge Label</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    value={newEdBadge}
+                                    onChange={(e) => setNewEdBadge(e.target.value)}
+                                    placeholder="e.g. CHENNAI EDITION 3"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Tagline / Slogan</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    value={newEdTagline}
+                                    onChange={(e) => setNewEdTagline(e.target.value)}
+                                    placeholder="e.g. IDEATE. DESIGN. BUILD."
+                                  />
+                                </div>
+                              </div>
 
-                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-                        <button
-                          type="button"
-                          className="glacier-btn"
-                          onClick={() => setShowCreateEditionForm(false)}
-                          style={{ padding: "10px 18px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={editionSaving}
-                          className="glacier-btn"
-                          style={{ padding: "10px 22px", borderRadius: "10px", border: "1.5px solid transparent", background: LOGO_GRADIENT, color: "#ffffff", fontSize: "13px", fontWeight: 800, cursor: "pointer" }}
-                        >
-                          {editionSaving ? "Publishing Edition..." : "Publish Edition to Live Site →"}
-                        </button>
-                      </div>
-                    </form>
-                  )}
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">Date in Calendar</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    placeholder="e.g. May 10 – Jun 05, 2027"
+                                    value={newEdCalendarDate}
+                                    onChange={(e) => setNewEdCalendarDate(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Registrations Window</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    placeholder="e.g. Open till May 05"
+                                    value={newEdRegWindow}
+                                    onChange={(e) => setNewEdRegWindow(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Schedule Note</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    value={newEdSchedule}
+                                    onChange={(e) => setNewEdSchedule(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-2">
+                                <div style={{ background: "#ffffff", padding: "16px", borderRadius: "14px", border: "1.5px solid #e2e8f0" }}>
+                                  <label className="admin-studio-label">Image of Event (URL, Upload or Preset)</label>
+                                  <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
+                                    <input
+                                      type="text"
+                                      className="admin-studio-input"
+                                      style={{ flex: 1, minWidth: "160px" }}
+                                      value={newEdBannerImage}
+                                      onChange={(e) => setNewEdBannerImage(e.target.value)}
+                                      placeholder="/assets/img/event-1.jpg or https://..."
+                                    />
+                                    <label className="admin-studio-btn" style={{ background: "#0f172a", borderColor: "#0f172a", color: "#ffffff", margin: 0 }}>
+                                      Upload File
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        style={{ display: "none" }}
+                                        onChange={(ev) => {
+                                          const file = ev.target.files?.[0];
+                                          if (!file) return;
+                                          const reader = new FileReader();
+                                          reader.onload = () => {
+                                            if (typeof reader.result === "string") setNewEdBannerImage(reader.result);
+                                          };
+                                          reader.readAsDataURL(file);
+                                        }}
+                                      />
+                                    </label>
+                                  </div>
+                                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                    {[
+                                      { label: "ShePitch Banner", url: "/assets/img/shepitch-banner-dummy.svg" },
+                                      { label: "HackPick Banner", url: "/assets/img/hackpick-banner-dummy.svg" },
+                                      { label: "Stage Photo", url: "/assets/img/event-1.jpg" },
+                                    ].map((preset) => (
+                                      <button
+                                        key={preset.url}
+                                        type="button"
+                                        className={`admin-studio-btn sm ${newEdBannerImage === preset.url ? "primary" : ""}`}
+                                        onClick={() => setNewEdBannerImage(preset.url)}
+                                      >
+                                        {preset.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <div style={{ background: "#ffffff", padding: "16px", borderRadius: "14px", border: "1.5px solid #e2e8f0" }}>
+                                  <label className="admin-studio-label">2–4 Line Showcase Content (Main Site Summary) *</label>
+                                  <textarea
+                                    rows={4}
+                                    required
+                                    className="admin-studio-textarea"
+                                    value={newEdDesc}
+                                    onChange={(e) => setNewEdDesc(e.target.value)}
+                                    placeholder="Write 2 to 4 crisp lines summarizing the competition for the showcase card..."
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ── SECTION 02: ABOUT, QUICK HIGHLIGHTS & HOW EVENT WORKS ── */}
+                          {studioSection === "content" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">02. About, Quick Highlights &amp; Process Steps</h4>
+                                  <p className="admin-studio-section-sub">Populates About &amp; Highlights and How It Works inside More Details.</p>
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-2">
+                                <div>
+                                  <label className="admin-studio-label">Quick Highlights (One per line)</label>
+                                  <textarea
+                                    rows={5}
+                                    className="admin-studio-textarea"
+                                    value={newEdHighlights}
+                                    onChange={(e) => setNewEdHighlights(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">About {newEdTitle || "Event"}</label>
+                                  <textarea
+                                    rows={5}
+                                    className="admin-studio-textarea"
+                                    value={newEdAbout}
+                                    onChange={(e) => setNewEdAbout(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+
+                              <div style={{ borderTop: "1.5px solid #e2e8f0", paddingTop: "18px" }}>
+                                <div className="admin-studio-section-head" style={{ marginBottom: "14px" }}>
+                                  <div>
+                                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                                      How Event Works ({newEdHowItWorks.length} Steps)
+                                    </h5>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="admin-studio-btn sm primary"
+                                    onClick={() => setNewEdHowItWorks([...newEdHowItWorks, { step: `0${newEdHowItWorks.length + 1}`, title: "", desc: "" }])}
+                                  >
+                                    + Add Step
+                                  </button>
+                                </div>
+                                <div className="admin-studio-grid-2">
+                                  {newEdHowItWorks.map((st, idx) => (
+                                    <div key={idx} style={{ background: "#ffffff", padding: "16px", borderRadius: "14px", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "10px" }}>
+                                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                        <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "12px", fontWeight: 900, color: "#7C3AED" }}>
+                                          STEP 0{idx + 1}
+                                        </span>
+                                        {newEdHowItWorks.length > 1 && (
+                                          <button
+                                            type="button"
+                                            className="admin-studio-btn sm danger"
+                                            onClick={() => setNewEdHowItWorks(newEdHowItWorks.filter((_, i) => i !== idx))}
+                                          >
+                                            Remove
+                                          </button>
+                                        )}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        className="admin-studio-input"
+                                        placeholder="Step title (e.g. Register Your Squad)"
+                                        value={st.title}
+                                        onChange={(e) => {
+                                          const next = [...newEdHowItWorks];
+                                          next[idx] = { ...next[idx], title: e.target.value };
+                                          setNewEdHowItWorks(next);
+                                        }}
+                                      />
+                                      <input
+                                        type="text"
+                                        className="admin-studio-input"
+                                        placeholder="Brief step description"
+                                        value={st.desc}
+                                        onChange={(e) => {
+                                          const next = [...newEdHowItWorks];
+                                          next[idx] = { ...next[idx], desc: e.target.value };
+                                          setNewEdHowItWorks(next);
+                                        }}
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ── SECTION 03: ROUNDS & TIMELINE ── */}
+                          {studioSection === "rounds" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">03. Competition Rounds &amp; Event Timeline</h4>
+                                  <p className="admin-studio-section-sub">Set optional short dates (e.g. May 10) or leave blank to display round numbers 01, 02, 03.</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="admin-studio-btn sm primary"
+                                  onClick={() =>
+                                    setNewEdRounds([
+                                      ...newEdRounds,
+                                      { roundNumber: newEdRounds.length + 1, shortDate: "", title: "", description: "", certificateNote: "Participation Certificate", mode: "Online", selection: "Advance to Next Stage" },
+                                    ])
+                                  }
+                                >
+                                  + Add Round
+                                </button>
+                              </div>
+
+                              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                                {newEdRounds.map((rd, rIdx) => (
+                                  <div key={rIdx} style={{ background: "#ffffff", padding: "18px", borderRadius: "14px", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                      <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "13px", fontWeight: 900, color: "#2563EB" }}>
+                                        ROUND 0{rIdx + 1}
+                                      </span>
+                                      {newEdRounds.length > 1 && (
+                                        <button type="button" className="admin-studio-btn sm danger" onClick={() => setNewEdRounds(newEdRounds.filter((_, i) => i !== rIdx))}>
+                                          Remove Round
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="admin-studio-grid-2">
+                                      <div>
+                                        <label className="admin-studio-label">Short Date Badge (Optional)</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="e.g. May 10 (or empty for 01)"
+                                          value={rd.shortDate || ""}
+                                          onChange={(e) => {
+                                            const next = [...newEdRounds];
+                                            next[rIdx] = { ...next[rIdx], shortDate: e.target.value };
+                                            setNewEdRounds(next);
+                                          }}
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="admin-studio-label">Round Title</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="Round Title"
+                                          value={rd.title}
+                                          onChange={(e) => {
+                                            const next = [...newEdRounds];
+                                            next[rIdx] = { ...next[rIdx], title: e.target.value };
+                                            setNewEdRounds(next);
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="admin-studio-grid-2">
+                                      <div>
+                                        <label className="admin-studio-label">Deliverables / Summary</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="What teams submit"
+                                          value={rd.description}
+                                          onChange={(e) => {
+                                            const next = [...newEdRounds];
+                                            next[rIdx] = { ...next[rIdx], description: e.target.value };
+                                            setNewEdRounds(next);
+                                          }}
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="admin-studio-label">Certificate / Reward Note</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="Certificate / Advancement note"
+                                          value={rd.certificateNote}
+                                          onChange={(e) => {
+                                            const next = [...newEdRounds];
+                                            next[rIdx] = { ...next[rIdx], certificateNote: e.target.value };
+                                            setNewEdRounds(next);
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div>
+                                <label className="admin-studio-label">Event Timeline Milestones (Activity: Schedule per line)</label>
+                                <textarea
+                                  rows={4}
+                                  className="admin-studio-textarea"
+                                  value={newEdTimelineText}
+                                  onChange={(e) => setNewEdTimelineText(e.target.value)}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ── SECTION 04: CRITERIA, ELIGIBILITY, PRIZES & WHY EVENT ── */}
+                          {studioSection === "criteria_prizes" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">04. Criteria, Who Can Participate, Prizes &amp; Value</h4>
+                                  <p className="admin-studio-section-sub">Configure judging parameters, eligibility guidelines, cash prizes, and benefits.</p>
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">Who Can Participate / Eligibility</label>
+                                  <textarea
+                                    rows={4}
+                                    className="admin-studio-textarea"
+                                    value={newEdEligibility}
+                                    onChange={(e) => setNewEdEligibility(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Evaluation Criteria (Param: Detail/line)</label>
+                                  <textarea
+                                    rows={4}
+                                    className="admin-studio-textarea"
+                                    value={newEdEvaluationText}
+                                    onChange={(e) => setNewEdEvaluationText(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Why Event (Title: Benefit/line)</label>
+                                  <textarea
+                                    rows={4}
+                                    className="admin-studio-textarea"
+                                    value={newEdWhyText}
+                                    onChange={(e) => setNewEdWhyText(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+
+                              <div style={{ borderTop: "1.5px solid #e2e8f0", paddingTop: "18px", display: "flex", flexDirection: "column", gap: "14px" }}>
+                                <div className="admin-studio-section-head">
+                                  <div>
+                                    <label className="admin-studio-label" style={{ marginBottom: "2px" }}>Prize Pool Headline &amp; Award Tiers</label>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="admin-studio-btn sm primary"
+                                    onClick={() => setNewEdPrizesList([...newEdPrizesList, { label: "Special Mention", amount: "₹5,000", note: "Certificate & Recognition" }])}
+                                  >
+                                    + Add Prize Tier
+                                  </button>
+                                </div>
+                                <input
+                                  type="text"
+                                  className="admin-studio-input"
+                                  value={newEdPrizeSummary}
+                                  onChange={(e) => setNewEdPrizeSummary(e.target.value)}
+                                  placeholder="e.g. ₹75,000 Cash Prize Pool + Internship Opportunities"
+                                />
+                                <div className="admin-studio-grid-3">
+                                  {newEdPrizesList.map((pz, pIdx) => (
+                                    <div key={pIdx} style={{ background: "#ffffff", padding: "14px", borderRadius: "14px", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "8px" }}>
+                                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
+                                        <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "12px", fontWeight: 900, color: "#7C3AED" }}>
+                                          TIER 0{pIdx + 1}
+                                        </span>
+                                        {newEdPrizesList.length > 1 && (
+                                          <button type="button" className="admin-studio-btn sm danger" onClick={() => setNewEdPrizesList(newEdPrizesList.filter((_, i) => i !== pIdx))}>
+                                            ✕
+                                          </button>
+                                        )}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        className="admin-studio-input"
+                                        placeholder="Award label (e.g. 1st Prize)"
+                                        value={pz.label}
+                                        onChange={(e) => {
+                                          const next = [...newEdPrizesList];
+                                          next[pIdx] = { ...next[pIdx], label: e.target.value };
+                                          setNewEdPrizesList(next);
+                                        }}
+                                      />
+                                      <input
+                                        type="text"
+                                        className="admin-studio-input"
+                                        style={{ fontWeight: 800 }}
+                                        placeholder="Amount (e.g. ₹25,000)"
+                                        value={pz.amount}
+                                        onChange={(e) => {
+                                          const next = [...newEdPrizesList];
+                                          next[pIdx] = { ...next[pIdx], amount: e.target.value };
+                                          setNewEdPrizesList(next);
+                                        }}
+                                      />
+                                      <input
+                                        type="text"
+                                        className="admin-studio-input"
+                                        placeholder="Perks & certificate note"
+                                        value={pz.note}
+                                        onChange={(e) => {
+                                          const next = [...newEdPrizesList];
+                                          next[pIdx] = { ...next[pIdx], note: e.target.value };
+                                          setNewEdPrizesList(next);
+                                        }}
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ── SECTION 05: PARTNERS, ORGANIZED BY, PAST GALLERY & CONTACT ── */}
+                          {studioSection === "partners_gallery" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">05. Partners, Past Event Highlights &amp; Contact Desk</h4>
+                                  <p className="admin-studio-section-sub">Attach partner logos, organizer credits, stamped highlight photos, and contact lines.</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="admin-studio-btn sm primary"
+                                  onClick={() => setNewEdPartners([...newEdPartners, { role: "Partner", name: "", logoUrl: "/assets/img/u-logo.png" }])}
+                                >
+                                  + Add Partner
+                                </button>
+                              </div>
+
+                              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                {newEdPartners.map((pt, idx) => (
+                                  <div key={idx} style={{ background: "#ffffff", padding: "14px", borderRadius: "14px", border: "1.5px solid #e2e8f0" }}>
+                                    <div className="admin-studio-grid-3" style={{ alignItems: "end" }}>
+                                      <div>
+                                        <label className="admin-studio-label">Partner Name</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="Partner Name"
+                                          value={pt.name}
+                                          onChange={(e) => {
+                                            const next = [...newEdPartners];
+                                            next[idx] = { ...next[idx], name: e.target.value };
+                                            setNewEdPartners(next);
+                                          }}
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="admin-studio-label">Partner Role</label>
+                                        <input
+                                          type="text"
+                                          className="admin-studio-input"
+                                          placeholder="e.g. Internship Partner"
+                                          value={pt.role}
+                                          onChange={(e) => {
+                                            const next = [...newEdPartners];
+                                            next[idx] = { ...next[idx], role: e.target.value };
+                                            setNewEdPartners(next);
+                                          }}
+                                        />
+                                      </div>
+                                      <div style={{ display: "flex", gap: "8px", alignItems: "end" }}>
+                                        <div style={{ flex: 1 }}>
+                                          <label className="admin-studio-label">Logo URL / Asset Path</label>
+                                          <input
+                                            type="text"
+                                            className="admin-studio-input"
+                                            value={pt.logoUrl}
+                                            onChange={(e) => {
+                                              const next = [...newEdPartners];
+                                              next[idx] = { ...next[idx], logoUrl: e.target.value };
+                                              setNewEdPartners(next);
+                                            }}
+                                          />
+                                        </div>
+                                        {newEdPartners.length > 1 && (
+                                          <button type="button" className="admin-studio-btn danger" onClick={() => setNewEdPartners(newEdPartners.filter((_, i) => i !== idx))}>
+                                            Remove
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="admin-studio-grid-2">
+                                <div style={{ background: "#ffffff", padding: "16px", borderRadius: "14px", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+                                  <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "14.5px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Organized By</h5>
+                                  <div>
+                                    <label className="admin-studio-label">Organizer Name</label>
+                                    <input type="text" className="admin-studio-input" value={newEdOrgName} onChange={(e) => setNewEdOrgName(e.target.value)} />
+                                  </div>
+                                  <div>
+                                    <label className="admin-studio-label">Organizer Statement</label>
+                                    <textarea rows={2} className="admin-studio-textarea" value={newEdOrgDesc} onChange={(e) => setNewEdOrgDesc(e.target.value)} />
+                                  </div>
+                                </div>
+
+                                <div style={{ background: "#ffffff", padding: "16px", borderRadius: "14px", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+                                  <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "14.5px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Past Events Stamped Gallery</h5>
+                                  <div>
+                                    <label className="admin-studio-label">Archive Caption</label>
+                                    <input type="text" className="admin-studio-input" value={newEdPastNote} onChange={(e) => setNewEdPastNote(e.target.value)} />
+                                  </div>
+                                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                    {["/assets/img/event-1.jpg", "/assets/img/event-2.jpg", "/assets/img/final_photo_1.jpg", "/assets/img/workshop-1.jpg"].map((imgUrl) => {
+                                      const picked = newEdPastImages.includes(imgUrl);
+                                      return (
+                                        <button
+                                          key={imgUrl}
+                                          type="button"
+                                          className={`admin-studio-btn sm ${picked ? "primary" : ""}`}
+                                          onClick={() => setNewEdPastImages(picked ? newEdPastImages.filter((x) => x !== imgUrl) : [...newEdPastImages, imgUrl])}
+                                        >
+                                          {picked ? "✓ " : ""}{imgUrl.split("/").pop()}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">Contact Phone</label>
+                                  <input type="text" className="admin-studio-input" value={newEdContactPhone} onChange={(e) => setNewEdContactPhone(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Contact Email</label>
+                                  <input type="email" className="admin-studio-input" value={newEdContactEmail} onChange={(e) => setNewEdContactEmail(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Collaboration Callout Note</label>
+                                  <input type="text" className="admin-studio-input" value={newEdContactNote} onChange={(e) => setNewEdContactNote(e.target.value)} />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ── SECTION 06: PRICING, TRACKS, DOMAINS & FORM BUILDER ── */}
+                          {studioSection === "registration" && (
+                            <div className="admin-studio-panel ed-tab-fade">
+                              <div className="admin-studio-section-head">
+                                <div>
+                                  <h4 className="admin-studio-section-title">06. Pricing, Squad Rules, Email Note &amp; Custom Fields</h4>
+                                  <p className="admin-studio-section-sub">Control team fees, domain requirements, notifications, and add/remove custom registration inputs.</p>
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-4">
+                                <div>
+                                  <label className="admin-studio-label">Pricing Mode</label>
+                                  <CustomSelect
+                                    compact
+                                    value={newEdPricingMode}
+                                    options={[
+                                      { value: "per_member", label: "Per Member Fee" },
+                                      { value: "flat_team", label: "Flat Squad Fee" },
+                                    ]}
+                                    onChange={(val) => setNewEdPricingMode(val as any)}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Fee (INR ₹)</label>
+                                  <input type="number" min={0} className="admin-studio-input" value={newEdFee} onChange={(e) => setNewEdFee(Number(e.target.value))} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Min Members</label>
+                                  <input type="number" min={1} className="admin-studio-input" value={newEdMinSize} onChange={(e) => setNewEdMinSize(Number(e.target.value))} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Max Members</label>
+                                  <input type="number" min={1} className="admin-studio-input" value={newEdMaxSize} onChange={(e) => setNewEdMaxSize(Number(e.target.value))} />
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-3">
+                                <div>
+                                  <label className="admin-studio-label">WhatsApp Group Link</label>
+                                  <input type="url" className="admin-studio-input" value={newEdWhatsapp} onChange={(e) => setNewEdWhatsapp(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Notification of Registration (Site Alert)</label>
+                                  <input type="text" className="admin-studio-input" placeholder="e.g. Early Bird seats closing soon!" value={newEdRegNotification} onChange={(e) => setNewEdRegNotification(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Reg Mail Custom Note (Sent in Email)</label>
+                                  <input type="text" className="admin-studio-input" placeholder="e.g. Download template from Student Portal." value={newEdRegMailNote} onChange={(e) => setNewEdRegMailNote(e.target.value)} />
+                                </div>
+                              </div>
+
+                              <div className="admin-studio-grid-2">
+                                <div>
+                                  <label className="admin-studio-label">Category / Event Types (Comma-Separated)</label>
+                                  <input type="text" className="admin-studio-input" value={newEdTracksText} onChange={(e) => setNewEdTracksText(e.target.value)} placeholder="e.g. Business Pitch, Innovation Pitch" />
+                                </div>
+                                <div>
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "7px" }}>
+                                    <label className="admin-studio-label" style={{ marginBottom: 0 }}>Domains List</label>
+                                    <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#0f172a", cursor: "pointer" }}>
+                                      <input type="checkbox" checked={newEdRequireDomain} onChange={(e) => setNewEdRequireDomain(e.target.checked)} />
+                                      Require Domain Selection
+                                    </label>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    disabled={!newEdRequireDomain}
+                                    className="admin-studio-input"
+                                    style={{ background: newEdRequireDomain ? "#ffffff" : "#e2e8f0" }}
+                                    value={newEdDomainsText}
+                                    onChange={(e) => setNewEdDomainsText(e.target.value)}
+                                    placeholder="AI, SAAS, FINTECH, EDUTECH..."
+                                  />
+                                </div>
+                              </div>
+
+                              <div style={{ borderTop: "1.5px dashed #cbd5e1", paddingTop: "18px" }}>
+                                <div className="admin-studio-section-head" style={{ marginBottom: "12px" }}>
+                                  <div>
+                                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                                      Custom Registration Fields ({newEdCustomFields.length})
+                                    </h5>
+                                    <p className="admin-studio-section-sub">Standard Team Name, College, Squad Members &amp; Payment are included automatically.</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="admin-studio-btn sm primary"
+                                    onClick={() => setNewEdCustomFields([...newEdCustomFields, { id: `field_${Date.now()}`, label: "", type: "text", required: false, placeholder: "" }])}
+                                  >
+                                    + Add Custom Field
+                                  </button>
+                                </div>
+
+                                {newEdCustomFields.length > 0 && (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                    {newEdCustomFields.map((cf, cfIdx) => (
+                                      <div key={cf.id} style={{ background: "#ffffff", padding: "14px", borderRadius: "14px", border: "1.5px solid #ddd6fe" }}>
+                                        <div className="admin-studio-grid-4" style={{ alignItems: "end" }}>
+                                          <div>
+                                            <label className="admin-studio-label">Field Label</label>
+                                            <input
+                                              type="text"
+                                              className="admin-studio-input"
+                                              placeholder="e.g. GitHub / Pitch Deck Link"
+                                              value={cf.label}
+                                              onChange={(e) => {
+                                                const next = [...newEdCustomFields];
+                                                next[cfIdx] = { ...next[cfIdx], label: e.target.value };
+                                                setNewEdCustomFields(next);
+                                              }}
+                                            />
+                                          </div>
+                                          <div>
+                                            <label className="admin-studio-label">Input Type</label>
+                                            <select
+                                              className="admin-studio-input"
+                                              value={cf.type}
+                                              onChange={(e) => {
+                                                const next = [...newEdCustomFields];
+                                                next[cfIdx] = { ...next[cfIdx], type: e.target.value as CustomFormFieldDef["type"] };
+                                                setNewEdCustomFields(next);
+                                              }}
+                                            >
+                                              <option value="text">Text</option>
+                                              <option value="url">URL</option>
+                                              <option value="tel">Phone</option>
+                                              <option value="email">Email</option>
+                                              <option value="select">Dropdown Select</option>
+                                            </select>
+                                          </div>
+                                          <div>
+                                            <label className="admin-studio-label">{cf.type === "select" ? "Options (Comma-Separated)" : "Placeholder Text"}</label>
+                                            <input
+                                              type="text"
+                                              className="admin-studio-input"
+                                              placeholder={cf.type === "select" ? "Option A, Option B" : "Enter placeholder..."}
+                                              value={cf.type === "select" ? (cf.options || []).join(", ") : cf.placeholder || ""}
+                                              onChange={(e) => {
+                                                const next = [...newEdCustomFields];
+                                                if (cf.type === "select") {
+                                                  next[cfIdx] = { ...next[cfIdx], options: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) };
+                                                } else {
+                                                  next[cfIdx] = { ...next[cfIdx], placeholder: e.target.value };
+                                                }
+                                                setNewEdCustomFields(next);
+                                              }}
+                                            />
+                                          </div>
+                                          <div style={{ display: "flex", gap: "8px", alignItems: "center", height: "44px" }}>
+                                            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#334155", flex: 1 }}>
+                                              <input
+                                                type="checkbox"
+                                                checked={cf.required}
+                                                onChange={(e) => {
+                                                  const next = [...newEdCustomFields];
+                                                  next[cfIdx] = { ...next[cfIdx], required: e.target.checked };
+                                                  setNewEdCustomFields(next);
+                                                }}
+                                              />
+                                              Required
+                                            </label>
+                                            <button
+                                              type="button"
+                                              className="admin-studio-btn sm danger"
+                                              onClick={() => setNewEdCustomFields(newEdCustomFields.filter((_, i) => i !== cfIdx))}
+                                            >
+                                              Remove
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Studio Navigation & Save Footer */}
+                        <div className="admin-studio-footer">
+                          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                            {prevStep && (
+                              <button type="button" className="admin-studio-btn" onClick={() => setStudioSection(prevStep.id)}>
+                                ← {prevStep.num} {prevStep.label}
+                              </button>
+                            )}
+                            {nextStep && (
+                              <button type="button" className="admin-studio-btn" onClick={() => setStudioSection(nextStep.id)} style={{ borderColor: "#7C3AED", color: "#7C3AED" }}>
+                                Next: {nextStep.num} {nextStep.label} →
+                              </button>
+                            )}
+                          </div>
+
+                          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                            <button
+                              type="button"
+                              className="admin-studio-btn"
+                              onClick={() => {
+                                setShowCreateEditionForm(false);
+                                setEditingSlug(null);
+                              }}
+                            >
+                              Cancel
+                            </button>
+                            <button type="submit" disabled={editionSaving} className="admin-studio-btn primary">
+                              {editionSaving
+                                ? "Saving Event..."
+                                : editingSlug
+                                ? "Save Updated Event Details →"
+                                : "Publish Edition to Live Site →"}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    );
+                  })()}
 
                   {/* Editions Cards List */}
                   {shownEditions.length === 0 ? (
@@ -6391,6 +7366,14 @@ export default function MyAdminPage() {
                               </div>
 
                               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                <button
+                                  type="button"
+                                  className="admin-studio-btn sm"
+                                  onClick={() => openEditEditionStudio(ed)}
+                                  style={{ borderColor: "#7C3AED", color: "#7C3AED", background: "#f5f3ff" }}
+                                >
+                                  ✎ Edit Event Details
+                                </button>
                                 {ed.status === "active" && (
                                   <button
                                     type="button"
@@ -6442,12 +7425,15 @@ export default function MyAdminPage() {
                                 )}
                                 <button
                                   type="button"
-                                  className="glacier-btn"
+                                  className="admin-studio-btn sm primary"
                                   onClick={() => {
+                                    setEditingSlug(null);
+                                    setEditingRegistrationClosed(false);
+                                    setStudioSection("identity");
                                     applyEditionSeriesDefaults(ed.series);
                                     setShowCreateEditionForm(true);
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
                                   }}
-                                  style={{ padding: "8px 14px", borderRadius: "8px", border: "1.5px solid transparent", background: LOGO_GRADIENT, color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
                                 >
                                   + Launch Next Edition
                                 </button>
