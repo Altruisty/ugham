@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import Script from "next/script";
 import CustomSelect from "@/components/CustomSelect";
@@ -103,61 +104,41 @@ export default function EventsHubPage() {
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  // Infinite Auto-Scroll + Manual Scroll Refs for Both Showcases
+  // True Zero-Duplicate Circular Right-to-Left Auto-Scroll + Manual Scroll Refs
   const showcaseTrackRef = useRef<HTMLDivElement | null>(null);
   const arenaTrackRef = useRef<HTMLDivElement | null>(null);
   const showcasePausedRef = useRef<boolean>(false);
   const arenaPausedRef = useRef<boolean>(false);
+  const showcasePosRef = useRef<number>(0);
+  const arenaPosRef = useRef<number>(0);
+  const showcaseDirRef = useRef<1 | -1>(1);
+  const arenaDirRef = useRef<1 | -1>(1);
   const showcaseResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const arenaResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showcaseOrder, setShowcaseOrder] = useState<string[]>([]);
+  const [arenaOrder, setArenaOrder] = useState<string[]>([]);
 
   const pauseTrackTemporarily = (which: "showcase" | "arena", ms = 2600) => {
     if (which === "showcase") {
       showcasePausedRef.current = true;
       if (showcaseResumeTimerRef.current) clearTimeout(showcaseResumeTimerRef.current);
       showcaseResumeTimerRef.current = setTimeout(() => {
+        if (showcaseTrackRef.current) {
+          showcasePosRef.current = showcaseTrackRef.current.scrollLeft;
+        }
         showcasePausedRef.current = false;
       }, ms);
     } else {
       arenaPausedRef.current = true;
       if (arenaResumeTimerRef.current) clearTimeout(arenaResumeTimerRef.current);
       arenaResumeTimerRef.current = setTimeout(() => {
+        if (arenaTrackRef.current) {
+          arenaPosRef.current = arenaTrackRef.current.scrollLeft;
+        }
         arenaPausedRef.current = false;
       }, ms);
     }
   };
-
-  useEffect(() => {
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const advanceLoopTrack = (el: HTMLDivElement | null, paused: boolean, dt: number) => {
-      if (!el || paused) return;
-      const halfWidth = el.scrollWidth / 2;
-      if (halfWidth <= el.clientWidth * 0.6) return;
-      el.scrollLeft -= dt * 0.036; // Smooth slow continuous left-to-right motion
-      if (el.scrollLeft <= 2) {
-        el.scrollLeft += halfWidth;
-      } else if (el.scrollLeft >= halfWidth * 2 - el.clientWidth - 2) {
-        el.scrollLeft -= halfWidth;
-      }
-    };
-
-    const tick = (now: number) => {
-      const dt = Math.min(48, now - lastTime);
-      lastTime = now;
-      advanceLoopTrack(showcaseTrackRef.current, showcasePausedRef.current, dt);
-      advanceLoopTrack(arenaTrackRef.current, arenaPausedRef.current, dt);
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafId);
-      if (showcaseResumeTimerRef.current) clearTimeout(showcaseResumeTimerRef.current);
-      if (arenaResumeTimerRef.current) clearTimeout(arenaResumeTimerRef.current);
-    };
-  }, []);
   const [processingStep, setProcessingStep] = useState(0);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [registrationResult, setRegistrationResult] = useState<any>(null);
@@ -219,11 +200,11 @@ export default function EventsHubPage() {
         series: "shepitch_coimbatore" as const,
         editionNumber: 1,
         title: "ShePitch Coimbatore Edition",
-        badgeText: "COIMBATORE CHAPTER • UPCOMING",
+        badgeText: "COIMBATORE EDITION 1",
         tagline: "Women-led innovation challenge • Western TN",
         description:
           "Regional women-led startup & innovation pitch arena serving Coimbatore & Western Tamil Nadu institutions across Business Pitch and Innovation Pitch tracks.",
-        status: "upcoming" as const,
+        status: "active" as const,
         pricingMode: "per_member" as const,
         feeAmount: 99,
         teamSizeMin: 3,
@@ -231,7 +212,7 @@ export default function EventsHubPage() {
         tracks: ["Project Pitch", "Idea Pitch"],
         domains: SHEPITCH_DOMAINS,
         whatsappLink: "https://chat.whatsapp.com/invite/ugham-shepitch-coimbatore",
-        scheduleNote: "Upcoming Soon • Coimbatore Chapter",
+        scheduleNote: "Registrations Open • Coimbatore Chapter",
         rounds: [],
         createdAt: "",
       },
@@ -239,17 +220,118 @@ export default function EventsHubPage() {
   }, [liveEditions, activeEditionsList]);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      if (showcaseTrackRef.current && showcaseTrackRef.current.scrollLeft < 10) {
-        const hw = showcaseTrackRef.current.scrollWidth / 2;
-        if (hw > 100) showcaseTrackRef.current.scrollLeft = hw;
-      }
-      if (arenaTrackRef.current && arenaTrackRef.current.scrollLeft < 10) {
-        const hw = arenaTrackRef.current.scrollWidth / 2;
-        if (hw > 100) arenaTrackRef.current.scrollLeft = hw;
-      }
+    const slugs = showcaseEditionsList.map((e) => e.slug);
+    setShowcaseOrder((prev) => {
+      const preserved = prev.filter((s) => slugs.includes(s));
+      const added = slugs.filter((s) => !preserved.includes(s));
+      return [...preserved, ...added];
     });
-    return () => cancelAnimationFrame(id);
+  }, [showcaseEditionsList]);
+
+  useEffect(() => {
+    const slugs = activeEditionsList.map((e) => e.slug);
+    setArenaOrder((prev) => {
+      const preserved = prev.filter((s) => slugs.includes(s));
+      const added = slugs.filter((s) => !preserved.includes(s));
+      return [...preserved, ...added];
+    });
+  }, [activeEditionsList]);
+
+  const orderedShowcaseEditions = useMemo(() => {
+    if (showcaseOrder.length !== showcaseEditionsList.length) return showcaseEditionsList;
+    return showcaseOrder
+      .map((slug) => showcaseEditionsList.find((e) => e.slug === slug))
+      .filter((e): e is (typeof showcaseEditionsList)[number] => Boolean(e));
+  }, [showcaseOrder, showcaseEditionsList]);
+
+  const orderedArenaEditions = useMemo(() => {
+    if (arenaOrder.length !== activeEditionsList.length) return activeEditionsList;
+    return arenaOrder
+      .map((slug) => activeEditionsList.find((e) => e.slug === slug))
+      .filter((e): e is (typeof activeEditionsList)[number] => Boolean(e));
+  }, [arenaOrder, activeEditionsList]);
+
+  useEffect(() => {
+    showcasePosRef.current = 0;
+    arenaPosRef.current = 0;
+    if (showcaseTrackRef.current) showcaseTrackRef.current.scrollLeft = 0;
+    if (arenaTrackRef.current) arenaTrackRef.current.scrollLeft = 0;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const advanceCircularTrack = (
+      el: HTMLDivElement | null,
+      paused: boolean,
+      posRef: { current: number },
+      dirRef: { current: 1 | -1 },
+      setOrder: React.Dispatch<React.SetStateAction<string[]>>,
+      dt: number
+    ) => {
+      if (!el || paused || el.children.length < 2) return;
+      const firstEl = el.children[0] as HTMLElement;
+      const secondEl = el.children[1] as HTMLElement;
+      const stride = secondEl.offsetLeft - firstEl.offsetLeft;
+      if (stride <= 20) return;
+
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 4) return;
+
+      if (Math.abs(el.scrollLeft - posRef.current) > 3) {
+        posRef.current = el.scrollLeft;
+      }
+
+      const canRotateCleanly = el.scrollWidth - stride >= el.clientWidth - 2;
+      if (canRotateCleanly) {
+        posRef.current += dt * 0.042; // Smooth right-to-left continuous motion
+        while (posRef.current >= stride) {
+          flushSync(() => {
+            setOrder((prev) => (prev.length >= 2 ? [...prev.slice(1), prev[0]] : prev));
+          });
+          posRef.current -= stride;
+        }
+        el.scrollLeft = posRef.current;
+      } else {
+        posRef.current += dirRef.current * dt * 0.036;
+        if (posRef.current >= maxScroll) {
+          posRef.current = maxScroll;
+          dirRef.current = -1;
+        } else if (posRef.current <= 0) {
+          posRef.current = 0;
+          dirRef.current = 1;
+        }
+        el.scrollLeft = posRef.current;
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(48, now - lastTime);
+      lastTime = now;
+      advanceCircularTrack(
+        showcaseTrackRef.current,
+        showcasePausedRef.current,
+        showcasePosRef,
+        showcaseDirRef,
+        setShowcaseOrder,
+        dt
+      );
+      advanceCircularTrack(
+        arenaTrackRef.current,
+        arenaPausedRef.current,
+        arenaPosRef,
+        arenaDirRef,
+        setArenaOrder,
+        dt
+      );
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (showcaseResumeTimerRef.current) clearTimeout(showcaseResumeTimerRef.current);
+      if (arenaResumeTimerRef.current) clearTimeout(arenaResumeTimerRef.current);
+    };
   }, [showcaseEditionsList.length, activeEditionsList.length]);
 
   const currentEdition = useMemo(
@@ -647,14 +729,14 @@ export default function EventsHubPage() {
         </div>
       </section>
 
-      {/* ── 2. FLAGSHIP & UPCOMING EVENTS INFINITE 1.5-BOX HORIZONTAL CAROUSEL ── */}
-      <section id="shepitch-showcase" style={{ padding: "72px 0 84px", background: "#fcfaff", position: "relative" }}>
-        <div className="container" style={{ maxWidth: "1200px" }}>
-          <div style={{ marginBottom: "28px" }}>
+      {/* ── 2. FLAGSHIP & UPCOMING EVENTS RIGHT-TO-LEFT LOOPED CAROUSEL (AVAILABLE EVENTS ONLY) ── */}
+      <section id="shepitch-showcase" style={{ padding: "64px 0 72px", background: "#fcfaff", position: "relative" }}>
+        <div className="container" style={{ maxWidth: "980px" }}>
+          <div style={{ marginBottom: "24px" }}>
             <span className="section-label">FLAGSHIP &amp; UPCOMING EVENTS</span>
             <h2 className="section-title" style={{ marginBottom: "6px" }}>EXPLORE OUR INNOVATION ARENAS</h2>
             <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0 }}>
-              Hover to pause, or swipe horizontally to inspect every challenge edition.
+              Hover to pause, or swipe horizontally to inspect every available edition.
             </p>
           </div>
 
@@ -665,13 +747,15 @@ export default function EventsHubPage() {
               showcasePausedRef.current = true;
             }}
             onMouseLeave={() => {
+              if (showcaseTrackRef.current) {
+                showcasePosRef.current = showcaseTrackRef.current.scrollLeft;
+              }
               showcasePausedRef.current = false;
             }}
             onTouchStart={() => pauseTrackTemporarily("showcase", 3500)}
             onWheel={() => pauseTrackTemporarily("showcase", 2800)}
           >
-            {[0, 1].flatMap((loopIdx) =>
-              showcaseEditionsList.map((ed) => {
+            {orderedShowcaseEditions.map((ed) => {
               const isSpEd = ed.series.includes("shepitch");
               const isCbe = ed.slug === "shepitch_coimbatore";
               const isHp = ed.slug === "hackpick" || ed.series === "hackpick";
@@ -721,127 +805,104 @@ export default function EventsHubPage() {
                   ? "3 Rounds • Top 200 Finale"
                   : `${ed.rounds?.length || 3} Competition Rounds`;
 
+              const rawSchedule = ed.scheduleNote || "";
+              const cleanActiveSchedule =
+                !isUpcoming && !isStopped && rawSchedule.toLowerCase().includes("upcoming")
+                  ? isCbe
+                    ? "Registrations Open • Coimbatore Chapter"
+                    : "Registrations Open"
+                  : rawSchedule;
+
               const regWindowLabel =
                 ed.metadata?.registrationWindow ||
-                ed.scheduleNote ||
-                (isHp ? "Dec 8 – Jan 15, 2027" : "Open Now");
+                (isStopped
+                  ? "Registrations Closed"
+                  : isUpcoming
+                  ? rawSchedule || "Upcoming Soon"
+                  : cleanActiveSchedule || (isHp ? "Dec 8 – Jan 15, 2027" : "Open Now"));
 
               return (
                 <div
-                  key={`${ed.slug}-showcase-${loopIdx}`}
+                  key={`${ed.slug}-showcase`}
                   className="hub-showcase-card"
                   style={{ border: `1.5px solid ${borderCol}` }}
                 >
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
+                    <div className="hub-showcase-head">
                       <img
                         src={logoSrc}
                         alt={ed.title}
+                        className="hub-showcase-logo"
                         style={{
-                          width: "62px",
-                          height: "62px",
-                          borderRadius: "16px",
-                          objectFit: "cover",
                           boxShadow: `0 8px 20px ${accentBg}`,
                           border: `1.5px solid ${borderCol}`,
-                          flexShrink: 0,
                         }}
                       />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", marginBottom: "5px" }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "4px" }}>
                           <span
+                            className="hub-showcase-pill"
                             style={{
-                              fontSize: "10.5px",
-                              fontWeight: 800,
-                              padding: "4px 9px",
-                              borderRadius: "6px",
                               background: accentBg,
                               color: accentMain,
-                              letterSpacing: "0.7px",
-                              textTransform: "uppercase",
                             }}
                           >
                             {ed.badgeText}
                           </span>
                           <span
+                            className="hub-showcase-pill"
                             style={{
-                              fontSize: "10.5px",
-                              fontWeight: 800,
-                              padding: "4px 9px",
-                              borderRadius: "6px",
                               background: isStopped
                                 ? "rgba(239, 68, 68, 0.1)"
                                 : isUpcoming
                                 ? "rgba(245, 158, 11, 0.14)"
                                 : "rgba(16, 185, 129, 0.12)",
                               color: isStopped ? "#dc2626" : isUpcoming ? "#b45309" : "#059669",
-                              textTransform: "uppercase",
                             }}
                           >
                             {statusText}
                           </span>
                         </div>
-                        <h2 style={{ fontSize: "clamp(20px, 2.2vw, 26px)", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.15 }}>
+                        <h2 className="hub-showcase-title">
                           {ed.title}
                         </h2>
                       </div>
                     </div>
 
-                    <p style={{ color: "#475569", fontSize: "14px", lineHeight: 1.65, margin: "0 0 18px 0" }}>
+                    <p className="hub-showcase-desc">
                       {ed.description}
                     </p>
 
                     <div className="hub-showcase-facts">
-                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
-                          Prize Pool
-                        </span>
-                        <strong style={{ fontSize: "14.5px", color: accentMain }}>{prizeSummary}</strong>
+                      <div className="hub-showcase-fact-box">
+                        <span className="hub-showcase-fact-label">Prize Pool</span>
+                        <strong className="hub-showcase-fact-val" style={{ color: accentMain }}>{prizeSummary}</strong>
                       </div>
-                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
-                          Squad Fee &amp; Size
-                        </span>
-                        <strong style={{ fontSize: "14px", color: "#0f172a" }}>
-                          {ed.pricingMode === "flat_team" ? `Flat ₹${ed.feeAmount}` : `₹${ed.feeAmount} / member`} • {ed.teamSizeMin}–{ed.teamSizeMax} Members
+                      <div className="hub-showcase-fact-box">
+                        <span className="hub-showcase-fact-label">Squad Fee &amp; Size</span>
+                        <strong className="hub-showcase-fact-val">
+                          {ed.pricingMode === "flat_team" ? `Flat ₹${ed.feeAmount}` : `₹${ed.feeAmount} / member`} • {ed.teamSizeMin}–{ed.teamSizeMax}
                         </strong>
                       </div>
-                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
-                          Competition Flow
-                        </span>
-                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{flowLabel}</strong>
+                      <div className="hub-showcase-fact-box">
+                        <span className="hub-showcase-fact-label">Competition Flow</span>
+                        <strong className="hub-showcase-fact-val">{flowLabel}</strong>
                       </div>
-                      <div style={{ padding: "11px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                        <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
-                          Registration Window
-                        </span>
-                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{regWindowLabel}</strong>
+                      <div className="hub-showcase-fact-box">
+                        <span className="hub-showcase-fact-label">Window</span>
+                        <strong className="hub-showcase-fact-val">{regWindowLabel}</strong>
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                  <div className="hub-showcase-actions">
                     <button
                       type="button"
                       onClick={() => setDetailsModalEvent(ed.slug)}
-                      className="glacier-btn"
-                      style={{
-                        padding: "12px 20px",
-                        borderRadius: "12px",
-                        fontSize: "13.5px",
-                        fontWeight: 800,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "7px",
-                        border: "1.5px solid #cbd5e1",
-                        color: "#0f172a",
-                        background: "#ffffff",
-                        cursor: "pointer",
-                      }}
+                      className="glacier-btn hub-showcase-btn-sec"
                     >
                       <span>More Details</span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                         <polyline points="9 18 15 12 9 6"></polyline>
                       </svg>
                     </button>
@@ -854,16 +915,9 @@ export default function EventsHubPage() {
                         setCustomTrack(ed.tracks?.[0] || "");
                         document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
                       }}
-                      className="btn-primary"
+                      className="btn-primary hub-showcase-btn-pri"
                       style={{
-                        flex: 1,
-                        justifyContent: "center",
-                        padding: "12px 20px",
-                        borderRadius: "12px",
-                        fontSize: "13.5px",
-                        fontWeight: 800,
                         background: isUpcoming || isStopped ? "#94a3b8" : btnGrad,
-                        border: "none",
                         cursor: isUpcoming || isStopped ? "not-allowed" : "pointer",
                         opacity: isUpcoming || isStopped ? 0.85 : 1,
                       }}
@@ -873,14 +927,13 @@ export default function EventsHubPage() {
                           ? "Registrations Closed"
                           : isUpcoming
                           ? "Launching Soon"
-                          : `Register for ${ed.title} →`}
+                          : "Register"}
                       </span>
                     </button>
                   </div>
                 </div>
               );
-            })
-            )}
+            })}
           </div>
         </div>
       </section>
@@ -915,10 +968,10 @@ export default function EventsHubPage() {
         }}
       />
 
-      {/* ── 3. FLAGSHIP EVENTS COMPARISON CONSOLES (INFINITE 1.5-BOX CAROUSEL) ── */}
-      <section style={{ padding: "70px 0 90px" }}>
-        <div className="container" style={{ maxWidth: "1200px" }}>
-          <div className="text-center" style={{ marginBottom: "38px" }}>
+      {/* ── 3. FLAGSHIP EVENTS COMPARISON CONSOLES (AVAILABLE EVENTS ONLY, CIRCULAR LOOP) ── */}
+      <section style={{ padding: "64px 0 80px" }}>
+        <div className="container" style={{ maxWidth: "980px" }}>
+          <div className="text-center" style={{ marginBottom: "32px" }}>
             <span className="section-label">FLAGSHIP COMPETITIONS</span>
             <h2 className="section-title">CHOOSE YOUR CHALLENGE ARENA</h2>
             <p style={{ color: "var(--muted)", fontSize: "13.5px", marginTop: "8px" }}>
@@ -933,23 +986,22 @@ export default function EventsHubPage() {
               arenaPausedRef.current = true;
             }}
             onMouseLeave={() => {
+              if (arenaTrackRef.current) {
+                arenaPosRef.current = arenaTrackRef.current.scrollLeft;
+              }
               arenaPausedRef.current = false;
             }}
             onTouchStart={() => pauseTrackTemporarily("arena", 3500)}
             onWheel={() => pauseTrackTemporarily("arena", 2800)}
           >
-            {[0, 1].flatMap((loopIdx) =>
-              activeEditionsList.map((ed) => {
-                const isSp = ed.series.includes("shepitch");
-                const isSelected = selectedEvent === ed.slug;
-                return (
-                  <div
-                    key={`${ed.slug}-arena-${loopIdx}`}
-                    className="hub-arena-card"
+            {orderedArenaEditions.map((ed) => {
+              const isSp = ed.series.includes("shepitch");
+              const isSelected = selectedEvent === ed.slug;
+              return (
+                <div
+                  key={`${ed.slug}-arena`}
+                  className="hub-arena-card"
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
                     background: isSp
                       ? "linear-gradient(135deg, #1d0f3a 0%, #29124e 100%)"
                       : "linear-gradient(135deg, #0e172a 0%, #1e1b4b 100%)",
@@ -965,91 +1017,78 @@ export default function EventsHubPage() {
                         ? "0 20px 50px rgba(192,38,211,0.25)"
                         : "0 20px 50px rgba(59,130,246,0.25)"
                       : "0 12px 30px rgba(15, 23, 42, 0.14)",
-                    borderRadius: "28px",
-                    padding: "34px 28px",
-                    color: "white",
                   }}
                 >
                   <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "18px", gap: "12px" }}>
+                    <div className="hub-arena-top-row">
                       <span
+                        className="hub-arena-badge"
                         style={{
                           background: isSp
                             ? "linear-gradient(135deg, #C026D3, #7C3AED)"
                             : "linear-gradient(135deg, #3B82F6, #6366F1)",
-                          padding: "6px 14px",
-                          borderRadius: "100px",
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          letterSpacing: "0.8px",
-                          textTransform: "uppercase",
                         }}
                       >
                         {ed.badgeText}
                       </span>
                       <div style={{ textAlign: "right", flexShrink: 0 }}>
-                        <span style={{ fontSize: "28px", fontWeight: 900, color: isSp ? "#f472b6" : "#60a5fa", lineHeight: 1 }}>
+                        <span className="hub-arena-price" style={{ color: isSp ? "#f472b6" : "#60a5fa" }}>
                           ₹{ed.feeAmount}
                         </span>
-                        <span style={{ fontSize: "11.5px", color: "rgba(255,255,255,0.72)", display: "block", marginTop: "3px" }}>
+                        <span className="hub-arena-price-sub">
                           {ed.pricingMode === "per_member" ? "per member" : "flat per team"}
                         </span>
                       </div>
                     </div>
 
-                    <h3 style={{ fontSize: "24px", fontWeight: 900, marginBottom: "10px", color: "white" }}>
+                    <h3 className="hub-arena-title">
                       {ed.title}
                     </h3>
 
                     {ed.scheduleNote && (
                       <div
+                        className="hub-arena-schedule"
                         style={{
-                          display: "inline-block",
-                          fontSize: "11px",
-                          fontWeight: 800,
                           color: isSp ? "#f5d0fe" : "#bfdbfe",
                           background: isSp ? "rgba(192, 38, 211, 0.22)" : "rgba(59, 130, 246, 0.22)",
                           border: isSp ? "1px solid rgba(240, 171, 252, 0.3)" : "1px solid rgba(147, 197, 253, 0.3)",
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          marginBottom: "14px",
                         }}
                       >
                         {ed.scheduleNote}
                       </div>
                     )}
 
-                    <p style={{ color: "rgba(255,255,255,0.8)", fontSize: "14px", lineHeight: "1.7", marginBottom: "24px" }}>
+                    <p className="hub-arena-desc">
                       {ed.description}
                     </p>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "28px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#e2e8f0", fontSize: "14px" }}>
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <div className="hub-arena-specs">
+                      <div className="hub-arena-spec-box">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                           <circle cx="9" cy="7" r="4"></circle>
                           <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                           <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg>
-                        Squad Size: <strong style={{ color: "white" }}>{ed.teamSizeMin} to {ed.teamSizeMax} Members</strong>
+                        <span>Squad Size: <strong style={{ color: "white" }}>{ed.teamSizeMin}–{ed.teamSizeMax}</strong></span>
                       </div>
                       {ed.tracks && ed.tracks.length > 0 && (
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#e2e8f0", fontSize: "14px" }}>
-                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <div className="hub-arena-spec-box">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                             <polyline points="2 17 12 22 22 17"></polyline>
                             <polyline points="2 12 12 17 22 12"></polyline>
                           </svg>
-                          Tracks: <strong style={{ color: "white" }}>{ed.tracks.join(" & ")}</strong>
+                          <span>Tracks: <strong style={{ color: "white" }}>{ed.tracks.join(" & ")}</strong></span>
                         </div>
                       )}
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#e2e8f0", fontSize: "14px" }}>
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <div className="hub-arena-spec-box">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={isSp ? "#c084fc" : "#60a5fa"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="2" y1="12" x2="22" y2="12"></line>
                           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
                         </svg>
-                        Domains: <strong style={{ color: "white" }}>{ed.domains?.length || 8} High-Growth Sectors</strong>
+                        <span>Domains: <strong style={{ color: "white" }}>{ed.domains?.length || 8} Sectors</strong></span>
                       </div>
                     </div>
                   </div>
@@ -1060,26 +1099,20 @@ export default function EventsHubPage() {
                       setSelectedEvent(ed.slug);
                       document.getElementById("event-registration")?.scrollIntoView({ behavior: "smooth" });
                     }}
-                    className="btn-primary glacier-btn"
+                    className="btn-primary glacier-btn hub-arena-cta"
                     style={{
-                      width: "100%",
-                      justifyContent: "center",
                       background: isSelected
                         ? isSp
                           ? "linear-gradient(135deg, #c026d3, #7c3aed)"
                           : "linear-gradient(135deg, #3B82F6, #7C3AED)"
                         : "rgba(255,255,255,0.15)",
-                      border: "1.5px solid transparent",
-                      padding: "15px",
-                      fontSize: "14px",
                     }}
                   >
-                    {isSelected ? "Currently Selected" : `Select ${ed.title}`}
+                    {isSelected ? "Currently Selected" : "Register"}
                   </button>
                 </div>
               );
-            })
-            )}
+            })}
           </div>
         </div>
       </section>
@@ -1253,12 +1286,12 @@ export default function EventsHubPage() {
                             <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
                           </svg>
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Innovation Pitch</strong>
+                        <div className="hub-track-body">
+                          <div className="hub-track-header">
+                            <strong className="hub-track-title">Innovation Pitch</strong>
                             <span className="hub-track-badge">Project / Working Model</span>
                           </div>
-                          <span style={{ fontSize: "13px", color: "#64748b", display: "block", lineHeight: "1.4" }}>
+                          <span className="hub-track-desc">
                             Technology-driven project, prototype or working model for jury evaluation
                           </span>
                         </div>
@@ -1278,12 +1311,12 @@ export default function EventsHubPage() {
                             <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
                           </svg>
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <strong style={{ fontSize: "15px", color: "#0f172a" }}>Business Pitch</strong>
+                        <div className="hub-track-body">
+                          <div className="hub-track-header">
+                            <strong className="hub-track-title">Business Pitch</strong>
                             <span className="hub-track-badge">Startup / Idea Concept</span>
                           </div>
-                          <span style={{ fontSize: "13px", color: "#64748b", display: "block", lineHeight: "1.4" }}>
+                          <span className="hub-track-desc">
                             Entrepreneurial concept with market opportunity, USP &amp; revenue strategy
                           </span>
                         </div>

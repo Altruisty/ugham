@@ -162,7 +162,7 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
     tagline: "Women-led innovation challenge • Western TN",
     description:
       "Regional women-led startup & prototype challenge serving Coimbatore and Western Tamil Nadu innovation chapters.",
-    status: "upcoming",
+    status: "active",
     pricingMode: "per_member",
     feeAmount: 99,
     teamSizeMin: 3,
@@ -170,7 +170,7 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
     tracks: ["Project Pitch", "Idea Pitch"],
     domains: ["AI", "SAAS", "EDUTECH", "HEALTHCARE", "FINTECH", "AGRITECH", "IOT", "MECHANICAL", "CYBER SECURITY", "OPEN INNOVATION"],
     whatsappLink: "https://chat.whatsapp.com/invite/ugham-shepitch-coimbatore",
-    scheduleNote: "Upcoming Soon • Coimbatore Chapter",
+    scheduleNote: "Registrations Open • Coimbatore Chapter",
     rounds: [
       {
         roundNumber: 1,
@@ -248,11 +248,17 @@ async function initEditionsDb() {
           value TEXT
         );
       `);
-      const coimbatoreMigrated = await client.query(`SELECT value FROM app_meta WHERE key = 'coimbatore_upcoming_v1'`);
-      if (coimbatoreMigrated.rows.length === 0) {
-        await client.query(`UPDATE event_editions SET status = 'upcoming' WHERE slug = 'shepitch_coimbatore'`);
+      const coimbatoreOpened = await client.query(`SELECT value FROM app_meta WHERE key = 'coimbatore_open_v2'`);
+      if (coimbatoreOpened.rows.length === 0) {
         await client.query(
-          `INSERT INTO app_meta (key, value) VALUES ('coimbatore_upcoming_v1', 'true') ON CONFLICT (key) DO NOTHING`
+          `UPDATE event_editions
+           SET status = 'active',
+               schedule_note = 'Registrations Open • Coimbatore Chapter'
+           WHERE slug = 'shepitch_coimbatore'
+             AND (status = 'upcoming' OR schedule_note = 'Upcoming Soon • Coimbatore Chapter')`
+        );
+        await client.query(
+          `INSERT INTO app_meta (key, value) VALUES ('coimbatore_open_v2', 'true') ON CONFLICT (key) DO NOTHING`
         );
       }
       const countRes = await client.query(`SELECT COUNT(*)::int AS cnt FROM event_editions`);

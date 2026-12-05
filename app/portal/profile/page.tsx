@@ -42,7 +42,6 @@ export default function StudentProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusBanner, setStatusBanner] = useState("");
-  const [copiedHandle, setCopiedHandle] = useState(false);
   const [journeyView, setJourneyView] = useState<"active" | "completed">("active");
 
   const getEventTheme = (rawName: string) => {
@@ -315,11 +314,6 @@ export default function StudentProfilePage() {
     .map((s) => s[0]?.toUpperCase() || "")
     .join("");
 
-  const profileSlugHandle = (profile.name || user?.email?.split("@")[0] || "participant")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-
   if (loading || !user) {
     return (
       <div style={{ minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", fontWeight: 700 }}>
@@ -501,47 +495,13 @@ export default function StudentProfilePage() {
               <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "8px" }}>
                 Core Skills
               </div>
-              <div className="unstop-hero-skills" style={{ gap: "8px" }}>
+              <div className="unstop-hero-skills" style={{ gap: "8px", marginBottom: "18px" }}>
                 {profile.skills.map((skill) => (
                   <span key={skill} className="unstop-skill-pill">
                     <span>{skill}</span>
                   </span>
                 ))}
               </div>
-            </div>
-
-            {/* Shareable Profile Link Title */}
-            <div style={{ marginTop: "14px", marginBottom: "16px", textAlign: "left" }}>
-              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>
-                Public Profile Link
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const url = `${window.location.origin}/portal/profile#${profileSlugHandle}`;
-                  navigator.clipboard?.writeText(url);
-                  setCopiedHandle(true);
-                  setTimeout(() => setCopiedHandle(false), 2200);
-                }}
-                style={{
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  color: "#7C3AED",
-                  fontSize: "13.5px",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "7px",
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" style={{ flexShrink: 0 }}>
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-                </svg>
-                <span>ugham.in/u/{profileSlugHandle}</span>
-                {copiedHandle && <span style={{ color: "#7C3AED" }}>• Copied</span>}
-              </button>
             </div>
 
             {/* Clean Action Buttons Row */}

@@ -362,16 +362,49 @@ export default function EventDetailsModal({
   const [focusedRoundIdx, setFocusedRoundIdx] = useState<number | null>(null);
   const [shepitchTrackView, setShepitchTrackView] = useState<"business" | "innovation">("business");
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [railProgress, setRailProgress] = useState<number[]>([]);
   const [scrollDirection, setScrollDirection] = useState<"down" | "up">("down");
+  const modalShellRef = useRef<HTMLDivElement | null>(null);
   const contentCanvasRef = useRef<HTMLDivElement | null>(null);
   const railRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const arrowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const targetProgressRef = useRef<number[]>([]);
+  const currentProgressRef = useRef<number[]>([]);
   const lastScrollTopRef = useRef<number>(0);
 
-  const updateScrollArrows = useCallback(() => {
+  const getActiveScroller = useCallback(() => {
     const canvas = contentCanvasRef.current;
-    if (!canvas) return;
-    const st = canvas.scrollTop;
+    if (canvas && canvas.scrollHeight > canvas.clientHeight + 2) {
+      return canvas;
+    }
+    return modalShellRef.current || canvas;
+  }, []);
+
+  const computeRailTargets = useCallback(() => {
+    const scroller = getActiveScroller();
+    if (!scroller) return;
+    const st = scroller.scrollTop;
+    const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+    if (st <= 2) {
+      targetProgressRef.current = railRefs.current.map(() => 0);
+      return;
+    }
+    const cRect = scroller.getBoundingClientRect();
+    const scrollRatio = Math.min(1, Math.max(0, st / maxScroll));
+    const focusY = cRect.top + cRect.height * (0.24 + scrollRatio * 0.62);
+    targetProgressRef.current = railRefs.current.map((el) => {
+      if (!el) return 0;
+      if (scrollRatio >= 0.985) return 1;
+      const r = el.getBoundingClientRect();
+      const span = Math.max(1, r.height - 26);
+      const raw = (focusY - r.top) / span;
+      return Math.min(1, Math.max(0, raw));
+    });
+  }, [getActiveScroller]);
+
+  const updateScrollArrows = useCallback(() => {
+    const scroller = getActiveScroller();
+    if (!scroller) return;
+    const st = scroller.scrollTop;
     if (st < lastScrollTopRef.current - 1) {
       setScrollDirection("up");
     } else if (st > lastScrollTopRef.current + 1) {
@@ -379,44 +412,61 @@ export default function EventDetailsModal({
     }
     lastScrollTopRef.current = st;
 
-    if (st <= 4) {
-      setRailProgress((prev) => (prev.some((v) => v !== 0) ? prev.map(() => 0) : prev));
+    if (st <= 2) {
       setScrollDirection("down");
-      return;
     }
-    const cRect = canvas.getBoundingClientRect();
-    const atBottom = canvas.scrollTop + canvas.clientHeight >= canvas.scrollHeight - 12;
-    const focusY = cRect.top + cRect.height * 0.45;
-    const nextVals = railRefs.current.map((el) => {
-      if (!el) return 0;
-      if (atBottom) return 1;
-      const r = el.getBoundingClientRect();
-      const span = Math.max(1, r.height - 26);
-      const raw = (focusY - r.top) / span;
-      return Math.min(1, Math.max(0, raw));
-    });
-    setRailProgress(nextVals);
-  }, []);
+    computeRailTargets();
+  }, [computeRailTargets, getActiveScroller]);
 
   useEffect(() => {
     setActiveSection("rounds");
     setFocusedRoundIdx(null);
     setShepitchTrackView("business");
     setMobileMenuOpen(false);
-    setRailProgress([]);
+    targetProgressRef.current = [];
+    currentProgressRef.current = [];
     setScrollDirection("down");
     lastScrollTopRef.current = 0;
   }, [eventKey]);
 
   useEffect(() => {
     railRefs.current = [];
-    setRailProgress([]);
+    arrowRefs.current = [];
+    targetProgressRef.current = [];
+    currentProgressRef.current = [];
     setScrollDirection("down");
     lastScrollTopRef.current = 0;
     if (contentCanvasRef.current) {
       contentCanvasRef.current.scrollTop = 0;
     }
+    if (modalShellRef.current) {
+      modalShellRef.current.scrollTop = 0;
+    }
   }, [shepitchTrackView, focusedRoundIdx, activeSection]);
+
+  useEffect(() => {
+    if (!eventKey || activeSection !== "rounds") return;
+    let rafId = 0;
+    const tick = () => {
+      computeRailTargets();
+      const targets = targetProgressRef.current;
+      for (let i = 0; i < railRefs.current.length; i++) {
+        const railEl = railRefs.current[i];
+        const arrowEl = arrowRefs.current[i];
+        if (!railEl || !arrowEl) continue;
+        const target = targets[i] ?? 0;
+        const curr = currentProgressRef.current[i] ?? 0;
+        const next = curr + (target - curr) * 0.2;
+        const settled = Math.abs(target - next) < 0.0015 ? target : next;
+        currentProgressRef.current[i] = settled;
+        const travel = Math.max(0, railEl.clientHeight - 26);
+        arrowEl.style.transform = `translate3d(-50%, ${(settled * travel).toFixed(2)}px, 0)`;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [eventKey, activeSection, shepitchTrackView, focusedRoundIdx, computeRailTargets]);
 
   if (!eventKey) return null;
 
@@ -520,20 +570,22 @@ export default function EventDetailsModal({
       onClick={onClose}
     >
       <div
+        ref={modalShellRef}
+        onScroll={updateScrollArrows}
         className="modal-animate-in ed-modal-shell hide-scrollbar"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Executive Header */}
-        <div
-          style={{
-            background: isSp
-              ? "linear-gradient(135deg, #1d0f3a 0%, #2e1065 65%, #4c1d95 100%)"
-              : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1e1b4b 100%)",
-            padding: "clamp(20px, 3.5vw, 30px) clamp(20px, 4vw, 34px)",
-            color: "#ffffff",
-            borderBottom: "1px solid rgba(255,255,255,0.12)",
-          }}
-        >
+        {/* Executive Hero Header (Provided ONLY for the 3-Round Structure Section) */}
+        {activeSection === "rounds" ? (
+          <>
+          <div
+            className="ed-exec-header"
+            style={{
+              background: isSp
+                ? "linear-gradient(135deg, #1d0f3a 0%, #2e1065 65%, #4c1d95 100%)"
+                : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1e1b4b 100%)",
+            }}
+          >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "14px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", minWidth: 0 }}>
               <img
@@ -604,19 +656,7 @@ export default function EventDetailsModal({
               type="button"
               onClick={onClose}
               aria-label="Close event details"
-              style={{
-                width: "36px",
-                height: "36px",
-                borderRadius: "10px",
-                border: "1px solid rgba(255,255,255,0.24)",
-                background: "rgba(255,255,255,0.1)",
-                color: "#ffffff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
+              className="ed-hero-desktop-close"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -624,25 +664,6 @@ export default function EventDetailsModal({
               </svg>
             </button>
           </div>
-
-          {/* Mobile Section Drawer Button (Replaces Horizontal Scroll on Small Screens) */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="ed-mobile-menu-trigger"
-          >
-            <span style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
-              <span style={{ padding: "3px 8px", borderRadius: "6px", background: accentGrad, fontSize: "11px", fontWeight: 900 }}>
-                {SECTION_MENU.find((s) => s.id === activeSection)?.num || "01"}
-              </span>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {SECTION_MENU.find((s) => s.id === activeSection)?.label || "Sections Menu"}
-              </span>
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#cbd5e1", flexShrink: 0 }}>
-              Open Menu ▾
-            </span>
-          </button>
 
           {/* Desktop Horizontal Fallback Hidden on Mobile */}
           <div className="ed-mobile-section-bar hide-scrollbar">
@@ -666,6 +687,107 @@ export default function EventDetailsModal({
             })}
           </div>
         </div>
+
+        {/* Sticky Non-Overlapping Mobile Controls Bar (Stays Cleanly at Top While Hero Banner Glides Away) */}
+        <div
+          className="ed-mobile-sticky-bar"
+          style={{
+            background: isSp
+              ? "linear-gradient(135deg, #241046 0%, #3b0764 100%)"
+              : "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="ed-mobile-menu-trigger"
+            style={{ marginTop: 0, flex: 1 }}
+          >
+            <span style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+              <span style={{ padding: "3px 8px", borderRadius: "6px", background: accentGrad, fontSize: "11px", fontWeight: 900 }}>
+                {SECTION_MENU.find((s) => s.id === activeSection)?.num || "01"}
+              </span>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {SECTION_MENU.find((s) => s.id === activeSection)?.label || "Sections Menu"}
+              </span>
+            </span>
+            <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#cbd5e1", flexShrink: 0 }}>
+              Open Menu ▾
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close event details"
+            className="ed-hero-mobile-close"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        </>
+        ) : (
+          /* Remaining Sections (02–08): Slim Utility Strip Instead of Full Banner */
+          <div className="ed-compact-bar">
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+              <span
+                style={{
+                  padding: "4px 9px",
+                  borderRadius: "7px",
+                  background: accentGrad,
+                  color: "#ffffff",
+                  fontSize: "11px",
+                  fontWeight: 900,
+                  flexShrink: 0,
+                }}
+              >
+                {SECTION_MENU.find((s) => s.id === activeSection)?.num}
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {SECTION_MENU.find((s) => s.id === activeSection)?.label}
+                </div>
+                <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {displayTitle}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="ed-compact-menu-btn"
+              >
+                <span>Open Menu ▾</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close event details"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "9px",
+                  border: "1px solid #cbd5e1",
+                  background: "#ffffff",
+                  color: "#0f172a",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Section Menu Modal Box */}
         {mobileMenuOpen && (
@@ -929,10 +1051,13 @@ export default function EventDetailsModal({
                             aria-hidden="true"
                           >
                             <div
+                              ref={(el) => {
+                                arrowRefs.current[idx] = el;
+                              }}
                               className="ed-round-moving-arrow"
                               style={{
                                 background: accentGrad,
-                                top: `calc(${((railProgress[idx] ?? 0) * 100).toFixed(2)}% - ${((railProgress[idx] ?? 0) * 26).toFixed(2)}px)`,
+                                transform: "translate3d(-50%, 0px, 0)",
                               }}
                             >
                               <svg
@@ -946,7 +1071,7 @@ export default function EventDetailsModal({
                                 strokeLinejoin="round"
                                 style={{
                                   transform: `rotate(${scrollDirection === "up" ? 180 : 0}deg)`,
-                                  transition: "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)",
+                                  transition: "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)",
                                 }}
                               >
                                 <polyline points="6 9 12 15 18 9"></polyline>
