@@ -361,7 +361,6 @@ export default function EventDetailsModal({
   const [activeSection, setActiveSection] = useState<ModalSectionId>("rounds");
   const [focusedRoundIdx, setFocusedRoundIdx] = useState<number | null>(null);
   const [shepitchTrackView, setShepitchTrackView] = useState<"business" | "innovation">("business");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [scrollDirection, setScrollDirection] = useState<"down" | "up">("down");
   const modalShellRef = useRef<HTMLDivElement | null>(null);
   const contentCanvasRef = useRef<HTMLDivElement | null>(null);
@@ -389,11 +388,11 @@ export default function EventDetailsModal({
       return;
     }
     const cRect = scroller.getBoundingClientRect();
-    const scrollRatio = Math.min(1, Math.max(0, st / maxScroll));
-    const focusY = cRect.top + cRect.height * (0.24 + scrollRatio * 0.62);
+    const scrollRatio = Math.min(1, Math.max(0, st / Math.min(maxScroll, 1400)));
+    const focusY = cRect.top + cRect.height * (0.25 + scrollRatio * 0.58);
     targetProgressRef.current = railRefs.current.map((el) => {
       if (!el) return 0;
-      if (scrollRatio >= 0.985) return 1;
+      if (st >= maxScroll - 8) return 1;
       const r = el.getBoundingClientRect();
       const span = Math.max(1, r.height - 26);
       const raw = (focusY - r.top) / span;
@@ -422,7 +421,6 @@ export default function EventDetailsModal({
     setActiveSection("rounds");
     setFocusedRoundIdx(null);
     setShepitchTrackView("business");
-    setMobileMenuOpen(false);
     targetProgressRef.current = [];
     currentProgressRef.current = [];
     setScrollDirection("down");
@@ -575,17 +573,30 @@ export default function EventDetailsModal({
         className="modal-animate-in ed-modal-shell hide-scrollbar"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Executive Hero Header (Provided ONLY for the 3-Round Structure Section) */}
-        {activeSection === "rounds" ? (
-          <>
-          <div
-            className="ed-exec-header"
-            style={{
-              background: isSp
-                ? "linear-gradient(135deg, #1d0f3a 0%, #2e1065 65%, #4c1d95 100%)"
-                : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1e1b4b 100%)",
-            }}
+        {/* Mobile Sticky Floating Close Button (Zero-Footprint Corner Pin) */}
+        <div className="ed-mobile-close-float-wrap">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close event details"
+            className="ed-mobile-close-float-btn"
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        {/* Executive Hero Header (Desktop: Shown on Rounds Tab; Mobile: Smoothly Scrolls With Content) */}
+        <div
+          className={`ed-exec-header ${activeSection !== "rounds" ? "ed-exec-mobile-only" : ""}`}
+          style={{
+            background: isSp
+              ? "linear-gradient(135deg, #1d0f3a 0%, #2e1065 65%, #4c1d95 100%)"
+              : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1e1b4b 100%)",
+          }}
+        >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "14px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", minWidth: 0 }}>
               <img
@@ -688,49 +699,9 @@ export default function EventDetailsModal({
           </div>
         </div>
 
-        {/* Sticky Non-Overlapping Mobile Controls Bar (Stays Cleanly at Top While Hero Banner Glides Away) */}
-        <div
-          className="ed-mobile-sticky-bar"
-          style={{
-            background: isSp
-              ? "linear-gradient(135deg, #241046 0%, #3b0764 100%)"
-              : "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="ed-mobile-menu-trigger"
-            style={{ marginTop: 0, flex: 1 }}
-          >
-            <span style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
-              <span style={{ padding: "3px 8px", borderRadius: "6px", background: accentGrad, fontSize: "11px", fontWeight: 900 }}>
-                {SECTION_MENU.find((s) => s.id === activeSection)?.num || "01"}
-              </span>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {SECTION_MENU.find((s) => s.id === activeSection)?.label || "Sections Menu"}
-              </span>
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#cbd5e1", flexShrink: 0 }}>
-              Open Menu ▾
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close event details"
-            className="ed-hero-mobile-close"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-        </>
-        ) : (
-          /* Remaining Sections (02–08): Slim Utility Strip Instead of Full Banner */
-          <div className="ed-compact-bar">
+        {/* Desktop Compact Bar for Sections 02–08 */}
+        {activeSection !== "rounds" && (
+          <div className="ed-compact-bar ed-desktop-only-bar">
             <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
               <span
                 style={{
@@ -757,13 +728,6 @@ export default function EventDetailsModal({
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="ed-compact-menu-btn"
-              >
-                <span>Open Menu ▾</span>
-              </button>
-              <button
-                type="button"
                 onClick={onClose}
                 aria-label="Close event details"
                 style={{
@@ -785,73 +749,6 @@ export default function EventDetailsModal({
                   <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* Mobile Section Menu Modal Box */}
-        {mobileMenuOpen && (
-          <div className="section-picker-backdrop" onClick={() => setMobileMenuOpen(false)}>
-            <div className="section-picker-dialog" onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-                <div>
-                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
-                    EXPLORE SECTIONS
-                  </span>
-                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "2px 0 0" }}>
-                    Select Section to View
-                  </h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ width: "32px", height: "32px", borderRadius: "9px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", fontWeight: 800, cursor: "pointer" }}
-                >
-                  ✕
-                </button>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "65vh", overflowY: "auto" }} className="hide-scrollbar">
-                {SECTION_MENU.map((sec, idx) => {
-                  const isAct = activeSection === sec.id;
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveSection(sec.id);
-                        setMobileMenuOpen(false);
-                      }}
-                      className="section-picker-item"
-                      style={{
-                        animationDelay: `${idx * 70}ms`,
-                        ...(isAct
-                          ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" }
-                          : {}),
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: "26px",
-                          height: "26px",
-                          borderRadius: "7px",
-                          background: isAct ? "rgba(255,255,255,0.22)" : "#e2e8f0",
-                          color: isAct ? "#ffffff" : "#475569",
-                          fontFamily: "'Outfit', sans-serif",
-                          fontSize: "11px",
-                          fontWeight: 900,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {sec.num}
-                      </span>
-                      <span style={{ flex: 1, textAlign: "left" }}>{sec.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
         )}
@@ -937,8 +834,7 @@ export default function EventDetailsModal({
             className="ed-content-canvas hide-scrollbar"
           >
             {/* ── SECTION 01: UNIQUE 3-ROUND COMPETITION STRUCTURE ── */}
-            {activeSection === "rounds" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "rounds" ? "is-active" : ""}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
                   <div>
                     <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
@@ -1267,11 +1163,9 @@ export default function EventDetailsModal({
                   })}
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 02: ABOUT & QUICK HIGHLIGHTS ── */}
-            {activeSection === "overview" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "overview" ? "is-active" : ""}`}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
                     {isCustomBuilt && customEdition
@@ -1356,11 +1250,9 @@ export default function EventDetailsModal({
                   </div>
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 03: HOW COMPETITION WORKS ── */}
-            {activeSection === "how-it-works" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "how-it-works" ? "is-active" : ""}`}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
                     END-TO-END PARTICIPANT JOURNEY
@@ -1414,11 +1306,9 @@ export default function EventDetailsModal({
                   ))}
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 04: CATEGORIES & TRACK SCOPE ── */}
-            {activeSection === "categories" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "categories" ? "is-active" : ""}`}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
                     {isCustomBuilt ? "CATEGORIES & DOMAINS" : isSp ? "COMPETITION PITCH TRACKS" : "INDUSTRY TRACKS & DOMAINS"}
@@ -1564,11 +1454,9 @@ export default function EventDetailsModal({
                   </div>
                 )}
               </div>
-            )}
 
             {/* ── SECTION 05: EVALUATION CRITERIA ── */}
-            {activeSection === "criteria" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "criteria" ? "is-active" : ""}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
                   <div>
                     <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
@@ -1654,11 +1542,9 @@ export default function EventDetailsModal({
                   The evaluation panel assesses participants at different stages according to each round&apos;s requirements.
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 06: PRIZES, INTERNSHIPS & WHY JOIN ── */}
-            {activeSection === "prizes" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "prizes" ? "is-active" : ""}`}>
                 <div
                   style={{
                     padding: "22px 24px",
@@ -1777,11 +1663,9 @@ export default function EventDetailsModal({
                   </div>
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 07: EVENT TIMELINE & REGISTRATION ── */}
-            {activeSection === "timeline" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "timeline" ? "is-active" : ""}`}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
                     EVENT SCHEDULE &amp; REGISTRATION
@@ -1851,11 +1735,9 @@ export default function EventDetailsModal({
                   </button>
                 </div>
               </div>
-            )}
 
             {/* ── SECTION 08: PARTNERS, ORGANISER, PAST HIGHLIGHTS GALLERY & CONTACT ── */}
-            {activeSection === "contact" && (
-              <div className="ed-tab-fade" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "contact" ? "is-active" : ""}`}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
                     ECOSYSTEM, ORGANISER &amp; SUPPORT
@@ -2024,7 +1906,6 @@ export default function EventDetailsModal({
                   </button>
                 </div>
               </div>
-            )}
           </div>
         </div>
       </div>
