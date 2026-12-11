@@ -4352,11 +4352,11 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 .btn-login-glide {
   position: relative;
   width: 100%;
-  height: 52px;
-  border-radius: 12px;
+  height: 58px;
+  border-radius: 14px;
   font-family: 'Outfit', sans-serif;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
   letter-spacing: 0.4px;
   display: flex;
   align-items: center;
@@ -4421,18 +4421,20 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
 .login-card-container {
   width: 100%;
-  max-width: 460px;
+  max-width: 560px;
   position: relative;
   z-index: 2;
   box-sizing: border-box;
 }
 
 .login-premium-card {
-  background: #ffffff;
-  border-radius: 24px;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(124, 58, 237, 0.03);
-  padding: 38px 34px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 28px;
+  border: 1.5px solid rgba(124, 58, 237, 0.14);
+  box-shadow: 0 28px 75px -16px rgba(124, 58, 237, 0.16), 0 10px 30px -10px rgba(15, 23, 42, 0.06);
+  padding: 44px 42px;
   box-sizing: border-box;
   width: 100%;
   transition: box-shadow 0.3s ease;
@@ -4440,19 +4442,19 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
 @media (max-width: 480px) {
   .login-premium-card {
-    padding: 30px 20px;
-    border-radius: 20px;
+    padding: 32px 22px;
+    border-radius: 22px;
   }
 }
 
 .login-field-input {
   width: 100%;
-  height: 50px;
-  padding: 12px 16px 12px 44px;
-  border-radius: 12px;
+  height: 56px;
+  padding: 14px 18px 14px 46px;
+  border-radius: 14px;
   border: 1.5px solid #cbd5e1;
   background: #ffffff;
-  font-size: 14px;
+  font-size: 15px;
   outline: none;
   color: #0f172a;
   box-sizing: border-box;
@@ -4997,11 +4999,70 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   }
 }
 
-/* ── NAVBAR PROFILE ICON, RIGHT-SIDE PROFILE DRAWER & PORTAL HOME HERO ── */
+/* ── NAVBAR PROFILE ICON, DROPDOWN MENU & PORTAL HERO ── */
 .nav-student-actions {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.nav-profile-dropdown-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-profile-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 230px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1.5px solid #e2e8f0;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.16);
+  padding: 8px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nav-profile-dropdown-item {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nav-profile-dropdown-item:hover {
+  background: rgba(124, 58, 237, 0.08);
+  color: #7C3AED;
+}
+
+.nav-profile-dropdown-item.active {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.12) 0%, rgba(192, 38, 211, 0.12) 100%);
+  color: #7C3AED;
+  font-weight: 600;
+}
+
+@media (max-width: 991px) {
+  .nav-profile-dropdown-menu {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 235px;
+  }
 }
 
 .nav-profile-icon-btn {

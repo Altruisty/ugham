@@ -8,8 +8,11 @@ import CustomSelect from "@/components/CustomSelect";
 import AnimatedCheckbox from "@/components/AnimatedCheckbox";
 import type { EventEditionRecord, CustomFormFieldDef, EventRoundTemplate } from "@/lib/editions";
 import type { SupportQueryRecord } from "@/lib/support";
+import AdminEventWorkspace, { matchesEventSeries } from "@/components/AdminEventWorkspace";
+import type { JuryCredentialRecord } from "@/lib/juries";
 
-const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)";
+const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)";
+const HACKPICK_BLUE_GRADIENT = "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)";
 
 const ROUND_STATUS_OPTIONS = [
   { value: "Round 1 (PPT & Video Submission)", label: "Round 1: PPT & Video Submission" },
@@ -172,7 +175,9 @@ export default function MyAdminPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterEvent, setFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
-  const [activeTab, setActiveTab] = useState<"overview" | "registrations" | "payments" | "colleges" | "teams" | "editions" | "support-queries" | "warning" | "brevo-db" | "emails-sent">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "shepitch" | "hackpick" | "support-queries" | "brevo-db" | "warning">("overview");
+  const [shepitchEditionTab, setShepitchEditionTab] = useState<"shepitch_chennai" | "shepitch_coimbatore">("shepitch_chennai");
+  const [juries, setJuries] = useState<JuryCredentialRecord[]>([]);
   const [paymentsFilterEvent, setPaymentsFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
   const [paymentsSearchQuery, setPaymentsSearchQuery] = useState("");
   const [resendingId, setResendingId] = useState<string | null>(null);
@@ -221,7 +226,7 @@ export default function MyAdminPage() {
   const [newEdMaxSize, setNewEdMaxSize] = useState<number>(4);
   const [newEdWhatsapp, setNewEdWhatsapp] = useState<string>("https://chat.whatsapp.com/invite/ugham-shepitch-chennai-e3");
   const [newEdSchedule, setNewEdSchedule] = useState<string>("Registrations Open • Chennai Finale");
-  const [newEdStatus, setNewEdStatus] = useState<"active" | "upcoming" | "past">("active");
+  const [newEdStatus, setNewEdStatus] = useState<"draft" | "active" | "upcoming" | "past">("active");
   const [editionSaving, setEditionSaving] = useState<boolean>(false);
   const [editionMsg, setEditionMsg] = useState<string>("");
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -317,6 +322,7 @@ export default function MyAdminPage() {
   // Support Queries Management
   const [supportQueries, setSupportQueries] = useState<SupportQueryRecord[]>([]);
   const [supportSubTab, setSupportSubTab] = useState<"open" | "solved">("open");
+  const [supportEventTab, setSupportEventTab] = useState<string>("all");
   const [updatingTicketId, setUpdatingTicketId] = useState<string | null>(null);
   const openSupportCount = useMemo(
     () => supportQueries.filter((q) => q.status === "open").length,
@@ -518,6 +524,19 @@ export default function MyAdminPage() {
     }
   };
 
+  // Fetch Juries Credentials
+  const fetchJuries = async () => {
+    try {
+      const res = await fetch("/api/admin/juries");
+      const data = await res.json();
+      if (data.success && Array.isArray(data.juries)) {
+        setJuries(data.juries);
+      }
+    } catch (err) {
+      console.error("Error fetching juries:", err);
+    }
+  };
+
   // Fetch Student Support Queries
   const fetchSupportQueries = async () => {
     try {
@@ -580,16 +599,16 @@ export default function MyAdminPage() {
       setNewEdWhatsapp(`https://chat.whatsapp.com/invite/ugham-shepitch-coimbatore-e${nextNum}`);
       setNewEdSchedule("Registrations Open • Coimbatore Chapter");
     } else {
-      setNewEdTitle(`HackPick Edition ${nextNum}`);
-      setNewEdBadge(`EDITION ${nextNum} • DEEP-TECH SPRINT`);
-      setNewEdTagline(`Rapid engineering marathon • Flat ₹199/squad`);
-      setNewEdDesc("36-hour engineering sprint tackling deep-tech software, AI, cloud & hardware tracks.");
+      setNewEdTitle(`HackPick Chennai Edition ${nextNum}`);
+      setNewEdBadge(`CHENNAI EDITION ${nextNum} • NATIONAL HACKATHON`);
+      setNewEdTagline(`IDEATE. DESIGN. BUILD. GET HIRED.`);
+      setNewEdDesc("National-level industry problem-solving hackathon bridging academic knowledge and real-world prototypes.");
       setNewEdPricingMode("flat_team");
-      setNewEdFee(199);
+      setNewEdFee(299);
       setNewEdMinSize(2);
       setNewEdMaxSize(3);
       setNewEdWhatsapp(`https://chat.whatsapp.com/invite/ugham-hackpick-e${nextNum}`);
-      setNewEdSchedule("Registrations Open • 36-Hour Sprint");
+      setNewEdSchedule("Dec 8, 2026 – Jan 15, 2027 • Grand Finale Feb 27, 2027");
     }
   };
 
@@ -736,7 +755,7 @@ export default function MyAdminPage() {
     setEditionSaving(true);
     try {
       const parsedHighlights = newEdHighlights
-        .split(/\n|,/)
+        .split(/\n/)
         .map((s) => s.trim())
         .filter(Boolean);
       const parsedEvaluation = newEdEvaluationText
@@ -843,7 +862,7 @@ export default function MyAdminPage() {
     }
   };
 
-  const handleUpdateEditionStatus = async (slug: string, status: "active" | "upcoming" | "past") => {
+  const handleUpdateEditionStatus = async (slug: string, status: "draft" | "active" | "upcoming" | "past") => {
     try {
       const res = await fetch("/api/events/editions", {
         method: "PATCH",
@@ -858,6 +877,86 @@ export default function MyAdminPage() {
       }
     } catch (err) {
       console.error("Error updating edition status:", err);
+    }
+  };
+
+  const handleLaunchNextEditionForSeries = (series: "shepitch_chennai" | "shepitch_coimbatore" | "hackpick") => {
+    setEditingSlug(null);
+    setEditingRegistrationClosed(false);
+    setStudioSection("identity");
+    applyEditionSeriesDefaults(series);
+    setShowCreateEditionForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleBulkResendEventEmails = async (scope: string, onlyUnsent: boolean) => {
+    try {
+      const res = await fetch("/api/admin/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "resendPendingEventEmails",
+          eventSlug: scope,
+          onlyUnsent,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEmailSendSuccessMsg(
+          data.sentCount > 0
+            ? `Dispatched ${data.sentCount} credential email(s) for ${scope.replace(/_/g, " ")}.`
+            : `All team emails for this event edition are already up to date.`
+        );
+        await fetchRegistrations();
+        setTimeout(() => setEmailSendSuccessMsg(""), 4500);
+      } else {
+        alert(data.error || "Bulk resend failed.");
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to connect for bulk resend.");
+    }
+  };
+
+  const handleAddCollegeDirect = async (name: string) => {
+    if (!name.trim()) return;
+    try {
+      const res = await fetch("/api/admin/colleges", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.colleges)) {
+        setColleges(data.colleges);
+        setCollegeMessage(`"${name.trim()}" added to colleges directory.`);
+        setTimeout(() => setCollegeMessage(""), 3500);
+      }
+    } catch (err) {
+      console.error("Failed to add college:", err);
+    }
+  };
+
+  const handleSaveCollegeCredentialDirect = async (payload: {
+    collegeName: string;
+    username: string;
+    password: string;
+  }) => {
+    try {
+      const res = await fetch("/api/admin/colleges/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.credentials)) {
+        setCollegeCredentials(data.credentials);
+        setManualCredMsg(`Portal credentials saved for ${payload.collegeName}.`);
+        setTimeout(() => setManualCredMsg(""), 3500);
+      } else {
+        alert(data.error || "Failed to save college credentials");
+      }
+    } catch (err) {
+      console.error("Error saving college credentials:", err);
     }
   };
 
@@ -1023,19 +1122,23 @@ export default function MyAdminPage() {
 
   const refreshAllData = async () => {
     try {
-      const [regRes, colRes, credRes, smtpRes, edRes] = await Promise.all([
+      const [regRes, colRes, credRes, smtpRes, edRes, juryRes, supRes] = await Promise.all([
         fetch("/api/admin/registrations"),
         fetch("/api/admin/colleges"),
         fetch("/api/admin/colleges/credentials"),
         fetch("/api/admin/test-email"),
         fetch("/api/events/editions"),
+        fetch("/api/admin/juries"),
+        fetch("/api/support-queries"),
       ]);
-      const [regData, colData, credData, smtpData, edData] = await Promise.all([
+      const [regData, colData, credData, smtpData, edData, juryData, supData] = await Promise.all([
         regRes.json().catch(() => null),
         colRes.json().catch(() => null),
         credRes.json().catch(() => null),
         smtpRes.json().catch(() => null),
         edRes.json().catch(() => null),
+        juryRes.json().catch(() => null),
+        supRes.json().catch(() => null),
       ]);
       if (regData?.registrations) setRegistrations(regData.registrations);
       if (regData?.databaseStatus) setDbStatus(regData.databaseStatus);
@@ -1043,6 +1146,8 @@ export default function MyAdminPage() {
       if (credData?.success && Array.isArray(credData.credentials)) setCollegeCredentials(credData.credentials);
       if (smtpData) setSmtpInfo(smtpData);
       if (edData?.success && Array.isArray(edData.editions)) setEditions(edData.editions);
+      if (juryData?.success && Array.isArray(juryData.juries)) setJuries(juryData.juries);
+      if (supData?.success && Array.isArray(supData.queries)) setSupportQueries(supData.queries);
     } catch {
       // background refresh error ignored
     }
@@ -1059,6 +1164,7 @@ export default function MyAdminPage() {
     fetchSmtpStatus();
     fetchEditions();
     fetchSupportQueries();
+    fetchJuries();
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -1137,7 +1243,7 @@ export default function MyAdminPage() {
     if (matched) return matched.title;
     if (raw === "shepitch_coimbatore") return "ShePitch Coimbatore Edition";
     if (raw === "shepitch_chennai" || raw === "shepitch") return "ShePitch Chennai Edition 2";
-    if (raw === "hackpick") return "HackPick 2026";
+    if (raw === "hackpick") return "HackPick Chennai Edition";
     if (raw.startsWith("shepitch_chennai_edition_")) {
       return `ShePitch Chennai Edition ${raw.replace("shepitch_chennai_edition_", "")}`;
     }
@@ -1145,10 +1251,28 @@ export default function MyAdminPage() {
       return `ShePitch Coimbatore Edition ${raw.replace("shepitch_coimbatore_edition_", "")}`;
     }
     if (raw.startsWith("hackpick_edition_")) {
-      return `HackPick Edition ${raw.replace("hackpick_edition_", "")}`;
+      return `HackPick Chennai Edition ${raw.replace("hackpick_edition_", "")}`;
     }
     return raw.replace(/_/g, " ");
   };
+
+  const getSeriesDisplayTitle = (series: "shepitch_chennai" | "shepitch_coimbatore" | "hackpick") => {
+    const matched = editions
+      .filter((e) => e.series === series || matchesEventSeries(e.slug, series))
+      .sort((a, b) => (b.editionNumber || 0) - (a.editionNumber || 0));
+    const best =
+      matched.find((e) => e.status === "active") ||
+      matched.find((e) => e.status === "draft" || e.status === "upcoming") ||
+      matched[0];
+    if (best) return best.title;
+    if (series === "hackpick") return "HackPick Chennai Edition";
+    if (series === "shepitch_chennai") return "ShePitch Chennai Edition 2";
+    return "ShePitch Coimbatore Edition";
+  };
+
+  const currentHackPickTitle = getSeriesDisplayTitle("hackpick");
+  const currentShePitchChennaiTitle = getSeriesDisplayTitle("shepitch_chennai");
+  const currentShePitchCoimbatoreTitle = getSeriesDisplayTitle("shepitch_coimbatore");
 
   // Isolate testing sandbox registrations (UGH-TEST-*) when toggled OFF
   const testingCount = useMemo(
@@ -1766,7 +1890,15 @@ export default function MyAdminPage() {
                   ADMIN DESK
                 </div>
                 <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>
-                  {activeTab === "brevo-db" ? "Brevo & Database" : activeTab.toUpperCase()}
+                  {activeTab === "brevo-db"
+                    ? "Brevo & Database"
+                    : activeTab === "support-queries"
+                    ? "SUPPORT DESK"
+                    : activeTab === "shepitch"
+                    ? "SHEPITCH EVENT"
+                    : activeTab === "hackpick"
+                    ? currentHackPickTitle.toUpperCase()
+                    : activeTab.toUpperCase()}
                 </div>
               </div>
             </div>
@@ -1790,96 +1922,74 @@ export default function MyAdminPage() {
                 </div>
               </button>
 
-              {/* Menu 2: Registrations */}
+              {/* Menu 2: ShePitch Event Workspace (Chennai & Coimbatore Editions) */}
               <button
                 type="button"
-                onClick={() => setActiveTab("registrations")}
-                className={`admin-nav-item ${activeTab === "registrations" ? "active" : ""}`}
+                onClick={() => setActiveTab("shepitch")}
+                className={`admin-nav-item ${activeTab === "shepitch" ? "active" : ""}`}
+                style={
+                  activeTab === "shepitch"
+                    ? { background: "linear-gradient(135deg, rgba(124,58,237,0.12), rgba(236,72,153,0.12))", color: "#9333EA", borderColor: "rgba(192,38,211,0.35)" }
+                    : undefined
+                }
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                    <path d="M2 17l10 5 10-5"></path>
+                    <path d="M2 12l10 5 10-5"></path>
                   </svg>
-                  <span>Registrations</span>
+                  <span>ShePitch Event</span>
                 </div>
                 <span className="admin-nav-badge">
-                  {totalRegistrations}
+                  {visibleRegistrations.filter(
+                    (r) =>
+                      matchesEventSeries(r.event_name, "shepitch_chennai") ||
+                      matchesEventSeries(r.event_name, "shepitch_coimbatore")
+                  ).length}
                 </span>
               </button>
 
-              {/* Menu 3: Payments */}
+              {/* Menu 3: HackPick Current Edition Workspace */}
               <button
                 type="button"
-                onClick={() => setActiveTab("payments")}
-                className={`admin-nav-item ${activeTab === "payments" ? "active" : ""}`}
+                onClick={() => setActiveTab("hackpick")}
+                className={`admin-nav-item ${activeTab === "hackpick" ? "active" : ""}`}
+                style={
+                  activeTab === "hackpick"
+                    ? { background: "rgba(37, 99, 235, 0.1)", color: "#2563EB", borderColor: "rgba(37, 99, 235, 0.35)" }
+                    : undefined
+                }
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
-                    <line x1="1" y1="10" x2="23" y2="10"></line>
+                    <polyline points="16 18 22 12 16 6"></polyline>
+                    <polyline points="8 6 2 12 8 18"></polyline>
                   </svg>
-                  <span>Payments</span>
+                  <span>{currentHackPickTitle}</span>
                 </div>
                 <span className="admin-nav-badge">
-                  ₹{totalRevenue}
+                  {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
                 </span>
               </button>
 
-              {/* Menu 4: College Directory */}
+              {/* Menu 4: Support Desk (Per-Event Ticketing) */}
               <button
                 type="button"
-                onClick={() => setActiveTab("colleges")}
-                className={`admin-nav-item ${activeTab === "colleges" ? "active" : ""}`}
+                onClick={() => {
+                  setActiveTab("support-queries");
+                  fetchSupportQueries();
+                }}
+                className={`admin-nav-item ${activeTab === "support-queries" ? "active" : ""}`}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path>
-                    <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path>
-                    <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path>
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                   </svg>
-                  <span>Colleges</span>
+                  <span>Support Desk</span>
                 </div>
                 <span className="admin-nav-badge">
-                  {participatingColleges.length}
-                </span>
-              </button>
-
-              {/* Menu 5: Teams (Round Updates & Collected Links per Event) */}
-              <button
-                type="button"
-                onClick={() => setActiveTab("teams")}
-                className={`admin-nav-item ${activeTab === "teams" ? "active" : ""}`}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                  </svg>
-                  <span>Teams &amp; Rounds</span>
-                </div>
-                <span className="admin-nav-badge">
-                  {totalRegistrations}
-                </span>
-              </button>
-
-              {/* Menu 6: Event Editions & Archives */}
-              <button
-                type="button"
-                onClick={() => setActiveTab("editions")}
-                className={`admin-nav-item ${activeTab === "editions" ? "active" : ""}`}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                    <polyline points="2 17 12 22 22 17"></polyline>
-                    <polyline points="2 12 12 17 22 12"></polyline>
-                  </svg>
-                  <span>Event Editions</span>
-                </div>
-                <span className="admin-nav-badge">
-                  {editions.length || 3}
+                  {openSupportCount}
                 </span>
               </button>
 
@@ -1905,45 +2015,7 @@ export default function MyAdminPage() {
                 </span>
               </button>
 
-              {/* Menu 6: Emails Sent Monitor */}
-              <button
-                type="button"
-                onClick={() => setActiveTab("emails-sent")}
-                className={`admin-nav-item ${activeTab === "emails-sent" ? "active" : ""}`}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                  </svg>
-                  <span>Emails Sent</span>
-                </div>
-                <span className="admin-nav-badge">
-                  {totalSentEmails}/{totalProcessedEmails}
-                </span>
-              </button>
-
-              {/* Menu 6B: Support Query Desk */}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("support-queries");
-                  fetchSupportQueries();
-                }}
-                className={`admin-nav-item ${activeTab === "support-queries" ? "active" : ""}`}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  <span>Support Query</span>
-                </div>
-                <span className="admin-nav-badge">
-                  {openSupportCount}
-                </span>
-              </button>
-
-              {/* Menu 7: Warning (Protected Deletion Zone) */}
+              {/* Menu 6: Warning (Protected Deletion Zone) */}
               <button
                 type="button"
                 onClick={() => {
@@ -2031,7 +2103,7 @@ export default function MyAdminPage() {
                   type="button"
                   onClick={() => { setActiveTab("overview"); setMobileMenuOpen(false); }}
                   className={`admin-speed-dial-pill ${activeTab === "overview" ? "active" : ""}`}
-                  style={{ animationDelay: "0.24s" }}
+                  style={{ animationDelay: "0.22s" }}
                 >
                   <span className="speed-dial-label">Overview &amp; Metrics</span>
                   <span className="speed-dial-icon">
@@ -2039,73 +2111,49 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
-                {/* 2. Registrations */}
+                {/* 2. ShePitch Event */}
                 <button
                   type="button"
-                  onClick={() => { setActiveTab("registrations"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "registrations" ? "active" : ""}`}
-                  style={{ animationDelay: "0.21s" }}
+                  onClick={() => { setActiveTab("shepitch"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "shepitch" ? "active" : ""}`}
+                  style={{ animationDelay: "0.19s" }}
                 >
-                  <span className="speed-dial-label">Registrations</span>
-                  <span className="speed-dial-badge">{totalRegistrations}</span>
+                  <span className="speed-dial-label">ShePitch Event</span>
+                  <span className="speed-dial-badge">
+                    {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai") || matchesEventSeries(r.event_name, "shepitch_coimbatore")).length}
+                  </span>
                   <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
                   </span>
                 </button>
 
-                {/* 3. Payments */}
+                {/* 3. HackPick Event */}
                 <button
                   type="button"
-                  onClick={() => { setActiveTab("payments"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "payments" ? "active" : ""}`}
-                  style={{ animationDelay: "0.18s" }}
+                  onClick={() => { setActiveTab("hackpick"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "hackpick" ? "active" : ""}`}
+                  style={{ animationDelay: "0.16s" }}
                 >
-                  <span className="speed-dial-label">Payments</span>
-                  <span className="speed-dial-badge">₹{totalRevenue}</span>
+                  <span className="speed-dial-label">{currentHackPickTitle}</span>
+                  <span className="speed-dial-badge">
+                    {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
+                  </span>
                   <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
                   </span>
                 </button>
 
-                {/* 4. College Directory */}
+                {/* 4. Support Desk */}
                 <button
                   type="button"
-                  onClick={() => { setActiveTab("colleges"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "colleges" ? "active" : ""}`}
-                  style={{ animationDelay: "0.15s" }}
-                >
-                  <span className="speed-dial-label">Colleges</span>
-                  <span className="speed-dial-badge">{participatingColleges.length}</span>
-                  <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path></svg>
-                  </span>
-                </button>
-
-                {/* 5. Teams & Rounds */}
-                <button
-                  type="button"
-                  onClick={() => { setActiveTab("teams"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "teams" ? "active" : ""}`}
+                  onClick={() => { setActiveTab("support-queries"); fetchSupportQueries(); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "support-queries" ? "active" : ""}`}
                   style={{ animationDelay: "0.13s" }}
                 >
-                  <span className="speed-dial-label">Teams &amp; Rounds</span>
-                  <span className="speed-dial-badge">{totalRegistrations}</span>
+                  <span className="speed-dial-label">Support Desk</span>
+                  <span className="speed-dial-badge">{openSupportCount}</span>
                   <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                  </span>
-                </button>
-
-                {/* 6. Event Editions */}
-                <button
-                  type="button"
-                  onClick={() => { setActiveTab("editions"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "editions" ? "active" : ""}`}
-                  style={{ animationDelay: "0.11s" }}
-                >
-                  <span className="speed-dial-label">Event Editions</span>
-                  <span className="speed-dial-badge">{editions.length || 3}</span>
-                  <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                   </span>
                 </button>
 
@@ -2114,7 +2162,7 @@ export default function MyAdminPage() {
                   type="button"
                   onClick={() => { setActiveTab("brevo-db"); setMobileMenuOpen(false); fetchSmtpStatus(); }}
                   className={`admin-speed-dial-pill ${activeTab === "brevo-db" ? "active" : ""}`}
-                  style={{ animationDelay: "0.12s" }}
+                  style={{ animationDelay: "0.10s" }}
                 >
                   <span className="speed-dial-label">Brevo Mail &amp; Database</span>
                   <span className="speed-dial-badge">{smtpInfo?.connected ? "Live" : "Brevo"}</span>
@@ -2123,40 +2171,12 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
-                {/* 6. Emails Sent */}
-                <button
-                  type="button"
-                  onClick={() => { setActiveTab("emails-sent"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "emails-sent" ? "active" : ""}`}
-                  style={{ animationDelay: "0.09s" }}
-                >
-                  <span className="speed-dial-label">Emails Sent</span>
-                  <span className="speed-dial-badge">{totalSentEmails}/{totalProcessedEmails}</span>
-                  <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-                  </span>
-                </button>
-
-                {/* 6B. Support Query */}
-                <button
-                  type="button"
-                  onClick={() => { setActiveTab("support-queries"); fetchSupportQueries(); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "support-queries" ? "active" : ""}`}
-                  style={{ animationDelay: "0.08s" }}
-                >
-                  <span className="speed-dial-label">Support Query</span>
-                  <span className="speed-dial-badge">{openSupportCount}</span>
-                  <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                  </span>
-                </button>
-
-                {/* 7. Warning Zone */}
+                {/* 6. Warning Zone */}
                 <button
                   type="button"
                   onClick={() => { setActiveTab("warning"); setWarningSelectedIds([]); setMobileMenuOpen(false); }}
                   className={`admin-speed-dial-pill ${activeTab === "warning" ? "active" : ""}`}
-                  style={{ animationDelay: "0.07s" }}
+                  style={{ animationDelay: "0.08s" }}
                 >
                   <span className="speed-dial-label" style={{ color: activeTab === "warning" ? "#ffffff" : "#dc2626" }}>Warning</span>
                   <span className="speed-dial-icon" style={{ color: activeTab === "warning" ? "#ffffff" : "#dc2626" }}>
@@ -2170,7 +2190,7 @@ export default function MyAdminPage() {
                   onClick={() => { handleExportExcel(); setMobileMenuOpen(false); }}
                   disabled={visibleRegistrations.length === 0}
                   className="admin-speed-dial-pill"
-                  style={{ animationDelay: "0.06s", opacity: visibleRegistrations.length === 0 ? 0.6 : 1 }}
+                  style={{ animationDelay: "0.05s", opacity: visibleRegistrations.length === 0 ? 0.6 : 1 }}
                 >
                   <span className="speed-dial-label">Export Excel Sheet</span>
                   <span className="speed-dial-icon">
@@ -2183,7 +2203,7 @@ export default function MyAdminPage() {
                   type="button"
                   onClick={handleLogout}
                   className="admin-speed-dial-pill"
-                  style={{ animationDelay: "0.01s" }}
+                  style={{ animationDelay: "0.02s" }}
                 >
                   <span className="speed-dial-label">Log Out of Desk</span>
                   <span className="speed-dial-icon">
@@ -2210,32 +2230,27 @@ export default function MyAdminPage() {
               <div>
                 <h1 style={{ fontSize: "28px", fontWeight: 900, color: "#0f172a", margin: "4px 0" }}>
                   {activeTab === "overview" && "Executive Overview & Metrics"}
-                  {activeTab === "registrations" && "Squad Registrations Desk"}
-                  {activeTab === "payments" && "Event Payments & Financial Ledger"}
-                  {activeTab === "colleges" && "Colleges & Institutional Portals"}
-                  {activeTab === "teams" && "Teams Round Control & Collected Links"}
-                  {activeTab === "editions" && "Event Editions & Version Lifecycle"}
-                  {activeTab === "support-queries" && "Support Query Desk & Ticket Resolution"}
+                  {activeTab === "shepitch" &&
+                    (shepitchEditionTab === "shepitch_chennai"
+                      ? currentShePitchChennaiTitle
+                      : currentShePitchCoimbatoreTitle)}
+                  {activeTab === "hackpick" && currentHackPickTitle}
+                  {activeTab === "support-queries" && "Support Desk & Event Ticketing"}
                   {activeTab === "warning" && "Warning: Record Deletion Center"}
                   {activeTab === "brevo-db" && "Brevo Mail & Database Infrastructure"}
-                  {activeTab === "emails-sent" && "Outgoing Emails Dispatch Monitor"}
                 </h1>
                 <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
                   {activeTab === "overview" && "Live registration metrics, revenue counters, and WhatsApp community links."}
-                  {activeTab === "registrations" && "Participant database records, member rosters, and Excel spreadsheet export."}
-                  {activeTab === "payments" && "Razorpay online collections, event-wise fee breakdown, and transaction status."}
-                  {activeTab === "colleges" && "College-wise registered teams, student rosters, college payments, and manual portal credentials."}
-                  {activeTab === "teams" && "Update round-wise team statuses live per event and review all round link submissions."}
-                  {activeTab === "editions" && "Launch upcoming ShePitch & HackPick editions live to students and browse stored past versions."}
-                  {activeTab === "support-queries" && "Review participant support tickets one by one and mark resolved queries as Solved."}
+                  {activeTab === "shepitch" && "Unified Chennai & Coimbatore edition management for teams, payments, colleges, emails, juries, and edition launches."}
+                  {activeTab === "hackpick" && `Complete ${currentHackPickTitle} management for teams, payments, colleges, emails, juries, and edition launches.`}
+                  {activeTab === "support-queries" && "Inspect event-wise participant support tickets and mark resolved queries as Solved."}
                   {activeTab === "warning" && "Selectively delete registered teams, colleges, or email transmission logs with authorization verification."}
                   {activeTab === "brevo-db" && "Brevo relay health, custom domain transmission status, and PostgreSQL sync."}
-                  {activeTab === "emails-sent" && "Track outgoing member credential emails, delivery states, and instant resend retry."}
                 </p>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                {/* Dedicated Per-Menu Report Download Button (Except Brevo & Database) */}
+                {/* Dedicated Overview Report Download Button */}
                 {activeTab === "overview" && (
                   <button
                     type="button"
@@ -2265,132 +2280,9 @@ export default function MyAdminPage() {
                   </button>
                 )}
 
-                {activeTab === "registrations" && (
-                  <button
-                    type="button"
-                    onClick={handleExportRegistrationsReport}
-                    disabled={visibleRegistrations.length === 0}
-                    className="glacier-btn"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 16px",
-                      borderRadius: "8px",
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                      background: "rgba(16, 185, 129, 0.08)",
-                      color: "#059669",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: visibleRegistrations.length === 0 ? "not-allowed" : "pointer",
-                      opacity: visibleRegistrations.length === 0 ? 0.5 : 1,
-                    }}
-                    title="Download Registrations Roster Excel Sheet"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Download Registrations (.xlsx)</span>
-                  </button>
-                )}
-
-                {activeTab === "payments" && (
-                  <button
-                    type="button"
-                    onClick={handleExportPaymentsReport}
-                    disabled={visibleRegistrations.length === 0}
-                    className="glacier-btn"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 16px",
-                      borderRadius: "8px",
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                      background: "rgba(16, 185, 129, 0.08)",
-                      color: "#059669",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: visibleRegistrations.length === 0 ? "not-allowed" : "pointer",
-                      opacity: visibleRegistrations.length === 0 ? 0.5 : 1,
-                    }}
-                    title="Download Payments & Collections Ledger Excel Sheet"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Download Payments Ledger (.xlsx)</span>
-                  </button>
-                )}
-
-                {(activeTab === "colleges" || activeTab === "teams") && (
-                  <button
-                    type="button"
-                    onClick={handleExportCollegesReport}
-                    disabled={participatingColleges.length === 0}
-                    className="glacier-btn"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 16px",
-                      borderRadius: "8px",
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                      background: "rgba(16, 185, 129, 0.08)",
-                      color: "#059669",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: participatingColleges.length === 0 ? "not-allowed" : "pointer",
-                      opacity: participatingColleges.length === 0 ? 0.5 : 1,
-                    }}
-                    title="Download Colleges & Institutional Report Excel Sheet"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Download Report (.xlsx)</span>
-                  </button>
-                )}
-
-                {activeTab === "emails-sent" && (
-                  <button
-                    type="button"
-                    onClick={handleExportEmailsReport}
-                    disabled={allDispatchedEmails.length === 0}
-                    className="glacier-btn"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 16px",
-                      borderRadius: "8px",
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                      background: "rgba(16, 185, 129, 0.08)",
-                      color: "#059669",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: allDispatchedEmails.length === 0 ? "not-allowed" : "pointer",
-                      opacity: allDispatchedEmails.length === 0 ? 0.5 : 1,
-                    }}
-                    title="Download Email Transmission Logs Excel Sheet"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Download Email Logs (.xlsx)</span>
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={fetchRegistrations}
+                  onClick={refreshAllData}
                   className="glacier-btn"
                   style={{
                     display: "inline-flex",
@@ -3355,26 +3247,26 @@ export default function MyAdminPage() {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                       <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
-                        Squad Registrations Desk
+                        ShePitch Event Console
                       </h3>
                       <span style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.08)", padding: "3px 10px", borderRadius: "6px" }}>
-                        {totalRegistrations} Teams
+                        {shepitchChennaiCount + shepitchCoimbatoreCount} Teams
                       </span>
                     </div>
                     <p style={{ fontSize: "13.5px", color: "#64748b", margin: "0 0 18px 0", lineHeight: "1.6" }}>
-                      Review team compositions, inspect registered college records, and download comprehensive Excel sheets.
+                      Manage Chennai &amp; Coimbatore editions: registrations, payments, colleges, emails, juries, and launches.
                     </p>
                     <button
                       type="button"
-                      onClick={() => setActiveTab("registrations")}
+                      onClick={() => setActiveTab("shepitch")}
                       className="btn-primary"
                       style={{ padding: "10px 18px", borderRadius: "10px", fontSize: "13px" }}
                     >
-                      Open Registrations Desk &rarr;
+                      Open ShePitch Console &rarr;
                     </button>
                   </div>
 
-                  {/* Card 2: Outgoing Email Dispatches */}
+                  {/* Card 2: HackPick Console */}
                   <div
                     style={{
                       background: "#ffffff",
@@ -3386,2989 +3278,49 @@ export default function MyAdminPage() {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                       <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
-                        Email Dispatch Monitor
+                        {currentHackPickTitle}
                       </h3>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669", background: "rgba(16, 185, 129, 0.08)", padding: "3px 10px", borderRadius: "6px" }}>
-                        {totalSentEmails} Delivered
+                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "3px 10px", borderRadius: "6px" }}>
+                        {hackpickCount} Teams
                       </span>
                     </div>
                     <p style={{ fontSize: "13.5px", color: "#64748b", margin: "0 0 18px 0", lineHeight: "1.6" }}>
-                      Inspect outgoing credential deliveries for all student team members with instant reload resend capability.
+                      Manage HackPick registrations, payments, colleges, email resends, jury logins, and edition lifecycle.
                     </p>
                     <button
                       type="button"
-                      onClick={() => setActiveTab("emails-sent")}
+                      onClick={() => setActiveTab("hackpick")}
                       style={{
                         padding: "10px 18px",
                         borderRadius: "10px",
                         fontSize: "13px",
                         fontWeight: 700,
-                        border: "1px solid rgba(124, 58, 237, 0.3)",
+                        border: "1px solid rgba(37, 99, 235, 0.3)",
                         background: "#ffffff",
-                        color: "#7C3AED",
+                        color: "#2563eb",
                         cursor: "pointer",
                       }}
                     >
-                      Open Email Monitor &rarr;
+                      Open HackPick Console &rarr;
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* ── TAB 2: REGISTRATIONS VIEW ── */}
-            {activeTab === "registrations" && (
-              <div
-                style={{
-                  background: "#ffffff",
-                  borderRadius: "24px",
-                  border: "1.5px solid #e2e8f0",
-                  boxShadow: "0 4px 20px rgba(0,0,0,0.03)",
-                  overflow: "hidden",
-                }}
-              >
-                {/* Table Control Bar */}
-                <div
-                  style={{
-                    padding: "20px 24px",
-                    borderBottom: "1.5px solid #f1f5f9",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "14px",
-                  }}
-                >
-                  {/* Event Filter Capsules */}
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setFilterEvent("all");
-                        setRegistrationsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        background: filterEvent === "all" ? LOGO_GRADIENT : "#f1f5f9",
-                        color: filterEvent === "all" ? "#ffffff" : "#475569",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      All Events ({totalRegistrations})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setFilterEvent("shepitch_chennai");
-                        setRegistrationsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        background: filterEvent === "shepitch_chennai" ? LOGO_GRADIENT : "#f1f5f9",
-                        color: filterEvent === "shepitch_chennai" ? "#ffffff" : "#475569",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      ShePitch Chennai ({shepitchChennaiCount})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setFilterEvent("shepitch_coimbatore");
-                        setRegistrationsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        background: filterEvent === "shepitch_coimbatore" ? LOGO_GRADIENT : "#f1f5f9",
-                        color: filterEvent === "shepitch_coimbatore" ? "#ffffff" : "#475569",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      ShePitch Coimbatore ({shepitchCoimbatoreCount})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setFilterEvent("hackpick");
-                        setRegistrationsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        background: filterEvent === "hackpick" ? LOGO_GRADIENT : "#f1f5f9",
-                        color: filterEvent === "hackpick" ? "#ffffff" : "#475569",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      HackPick ({hackpickCount})
-                    </button>
-                  </div>
-
-                  {/* Search Bar */}
-                  <div style={{ position: "relative", width: "300px" }}>
-                    <span
-                      style={{
-                        position: "absolute",
-                        left: "14px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "#94a3b8",
-                        display: "flex",
-                        alignItems: "center",
-                      }}
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                      </svg>
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Search squad, leader, email, college..."
-                      value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        setRegistrationsPage(1);
-                      }}
-                      style={{
-                        width: "100%",
-                        height: "40px",
-                        padding: "8px 14px 8px 38px",
-                        borderRadius: "12px",
-                        border: "1.5px solid #e2e8f0",
-                        fontSize: "13px",
-                        outline: "none",
-                        color: "#0f172a",
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Table or Empty State (NO DUMMY DETAILS) */}
-                {filteredList.length === 0 ? (
-                  <div style={{ padding: "60px 24px", textAlign: "center" }}>
-                    <div
-                      style={{
-                        width: "64px",
-                        height: "64px",
-                        borderRadius: "50%",
-                        background: "rgba(124, 58, 237, 0.08)",
-                        color: "#7C3AED",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        margin: "0 auto 16px",
-                      }}
-                    >
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="16" y1="13" x2="8" y2="13"></line>
-                        <line x1="16" y1="17" x2="8" y2="17"></line>
-                        <polyline points="10 9 9 9 8 9"></polyline>
-                      </svg>
-                    </div>
-                    <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#1e1b4b", marginBottom: "6px" }}>
-                      No Squad Registrations Recorded Yet
-                    </h3>
-                    <p style={{ color: "#64748b", fontSize: "14px", maxWidth: "480px", margin: "0 auto 20px" }}>
-                      Incoming registrations from the Events Hub form will appear here in real-time with full squad composition, payment confirmation, and credential dispatch status.
-                    </p>
-                    <Link href="/events-hub" className="btn-primary" style={{ padding: "12px 24px", fontSize: "13px" }}>
-                      Open Events Hub Registration Form
-                    </Link>
-                  </div>
-                ) : (
-                  <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-                    <table style={{ width: "100%", minWidth: "780px", borderCollapse: "collapse", textAlign: "left", fontSize: "13.5px" }}>
-                      <thead>
-                        <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0" }}>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>REG ID &amp; EVENT</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>SQUAD DETAILS</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>LEADER CONTACT</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>PARTICIPANT SQUAD &amp; EMAILS</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>PAID</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569" }}>DISPATCH</th>
-                          <th style={{ padding: "14px 18px", fontWeight: 800, color: "#475569", textAlign: "center" }}>ACTIONS</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paginatedRegistrations.map((reg) => (
-                          <tr key={reg.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <span style={{ fontFamily: "monospace", fontWeight: 800, color: "#7C3AED", fontSize: "13px" }}>
-                                {reg.id}
-                              </span>
-                              <div style={{ marginTop: "6px" }}>
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    padding: "3px 10px",
-                                    borderRadius: "6px",
-                                    fontSize: "11px",
-                                    fontWeight: 800,
-                                    textTransform: "uppercase",
-                                    background:
-                                      reg.event_name === "shepitch_coimbatore"
-                                        ? "rgba(147, 51, 234, 0.12)"
-                                        : reg.event_name === "shepitch_chennai" || reg.event_name === "shepitch"
-                                        ? "rgba(192, 38, 211, 0.12)"
-                                        : "rgba(37, 99, 235, 0.12)",
-                                    color:
-                                      reg.event_name === "shepitch_coimbatore"
-                                        ? "#9333EA"
-                                        : reg.event_name === "shepitch_chennai" || reg.event_name === "shepitch"
-                                        ? "#C026D3"
-                                        : "#2563EB",
-                                  }}
-                                >
-                                  {formatEventName(reg.event_name)}
-                                </span>
-                              </div>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <strong style={{ display: "block", color: "#0f172a", fontSize: "14px" }}>
-                                {reg.team_name}
-                              </strong>
-                              <span style={{ color: "#64748b", fontSize: "12px", display: "block", marginTop: "2px" }}>
-                                {reg.college_name}
-                              </span>
-                              <span style={{ color: "#94a3b8", fontSize: "11.5px" }}>
-                                {reg.year_of_study} • {reg.department}
-                              </span>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <strong style={{ display: "block", color: "#0f172a" }}>
-                                {reg.leader_name}
-                              </strong>
-                              <span style={{ color: "#2563EB", fontSize: "12px", display: "block" }}>
-                                {reg.leader_email}
-                              </span>
-                              <span style={{ color: "#64748b", fontSize: "12px" }}>
-                                {reg.mobile}
-                              </span>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                                {reg.members?.map((m, mIdx) => (
-                                  <div key={mIdx} style={{ fontSize: "12px", color: "#334155" }}>
-                                    <strong style={{ color: "#0f172a" }}>{m.name}</strong>:{" "}
-                                    <span style={{ color: "#64748b" }}>{m.email}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <strong style={{ fontSize: "15px", color: "#059669" }}>
-                                ₹{reg.amount_paid}
-                              </strong>
-                              <span style={{ display: "block", fontSize: "11px", color: "#94a3b8", fontFamily: "monospace" }}>
-                                {reg.payment_id}
-                              </span>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top" }}>
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "5px",
-                                  padding: "4px 10px",
-                                  borderRadius: "6px",
-                                  fontSize: "11.5px",
-                                  fontWeight: 700,
-                                  background: reg.email_status === "sent" ? "rgba(16, 185, 129, 0.12)" : "rgba(245, 158, 11, 0.12)",
-                                  color: reg.email_status === "sent" ? "#059669" : "#d97706",
-                                }}
-                              >
-                                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "currentColor" }}></span>
-                                {reg.email_status?.toUpperCase()}
-                              </span>
-                            </td>
-
-                            <td style={{ padding: "16px 18px", verticalAlign: "top", textAlign: "center" }}>
-                              <button
-                                type="button"
-                                disabled={resendingId === reg.id}
-                                onClick={() => handleResendEmail(reg.id)}
-                                style={{
-                                  padding: "6px 12px",
-                                  borderRadius: "8px",
-                                  border: "1px solid #e2e8f0",
-                                  background: "#ffffff",
-                                  color: "#334155",
-                                  fontSize: "12px",
-                                  fontWeight: 700,
-                                  cursor: resendingId === reg.id ? "wait" : "pointer",
-                                }}
-                              >
-                                {resendingId === reg.id ? "Sending..." : "Resend"}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <TablePagination
-                      currentPage={registrationsPage}
-                      totalItems={filteredList.length}
-                      pageSize={PAGE_SIZE}
-                      onPageChange={setRegistrationsPage}
-                      itemName="registered squads"
-                    />
-                  </div>
-                )}
+            {/* ── SHARED EVENT EDITION CREATE / MODIFY STUDIO ── */}
+            {(activeTab === "shepitch" || activeTab === "hackpick") && editionMsg && (
+              <div style={{ padding: "12px 18px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #86efac", color: "#15803d", fontSize: "13.5px", fontWeight: 700, marginBottom: "18px" }}>
+                ✓ {editionMsg}
               </div>
             )}
-
-            {/* ── TAB 3: PAYMENTS & FINANCIAL LEDGER ── */}
-            {activeTab === "payments" && (
-              <div
-                style={{
-                  background: "#ffffff",
-                  borderRadius: "24px",
-                  border: "1.5px solid #e2e8f0",
-                  boxShadow: "0 4px 20px rgba(0,0,0,0.03)",
-                  padding: "32px",
-                }}
-              >
-                {/* Header */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "flex-start",
-                    flexWrap: "wrap",
-                    gap: "16px",
-                    marginBottom: "28px",
-                  }}
-                >
-                  <div>
-                    <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
-                      Event Payments &amp; Revenue Ledger
-                    </h3>
-                    <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
-                      Real-time fee collections, event revenue split, and verified Razorpay transaction references.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleExportPaymentsReport}
-                    disabled={visibleRegistrations.length === 0}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 18px",
-                      borderRadius: "8px",
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                      background: "rgba(16, 185, 129, 0.08)",
-                      color: "#059669",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: visibleRegistrations.length === 0 ? "not-allowed" : "pointer",
-                      opacity: visibleRegistrations.length === 0 ? 0.5 : 1,
-                    }}
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Export Payments (.xlsx)</span>
-                  </button>
-                </div>
-
-                {/* Top Payments Revenue Cards (Per-Event Revenue Split & Gateway Status) */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "18px",
-                    marginBottom: "28px",
-                  }}
-                >
-                  {/* Card 2: ShePitch Chennai Revenue */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "22px",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#C026D3", textTransform: "uppercase", letterSpacing: "1px", display: "block", marginBottom: "8px" }}>
-                      SHEPITCH CHENNAI EDITION 2
-                    </span>
-                    <div style={{ fontSize: "30px", fontWeight: 900, color: "#C026D3", letterSpacing: "-0.5px", marginBottom: "4px" }}>
-                      ₹{shepitchChennaiRevenue}
-                    </div>
-                    <span style={{ fontSize: "12.5px", color: "#64748b" }}>
-                      {shepitchChennaiCount} Squads (@ ₹99 / member)
-                    </span>
-                  </div>
-
-                  {/* Card 3: ShePitch Coimbatore Revenue */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "22px",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#9333EA", textTransform: "uppercase", letterSpacing: "1px", display: "block", marginBottom: "8px" }}>
-                      SHEPITCH COIMBATORE EDITION
-                    </span>
-                    <div style={{ fontSize: "30px", fontWeight: 900, color: "#9333EA", letterSpacing: "-0.5px", marginBottom: "4px" }}>
-                      ₹{shepitchCoimbatoreRevenue}
-                    </div>
-                    <span style={{ fontSize: "12.5px", color: "#64748b" }}>
-                      {shepitchCoimbatoreCount} Squads (@ ₹99 / member)
-                    </span>
-                  </div>
-
-                  {/* Card 4: HackPick Revenue */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "22px",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#2563eb", textTransform: "uppercase", letterSpacing: "1px", display: "block", marginBottom: "8px" }}>
-                      HACKPICK 2026 COLLECTIONS
-                    </span>
-                    <div style={{ fontSize: "30px", fontWeight: 900, color: "#2563eb", letterSpacing: "-0.5px", marginBottom: "4px" }}>
-                      ₹{hackpickRevenue}
-                    </div>
-                    <span style={{ fontSize: "12.5px", color: "#64748b" }}>
-                      {hackpickCount} Squads (@ ₹199 flat squad)
-                    </span>
-                  </div>
-
-                  {/* Card 5: Gateway Status */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "22px",
-                    }}
-                  >
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "1px", display: "block", marginBottom: "8px" }}>
-                      GATEWAY SETTLEMENT
-                    </span>
-                    <div style={{ fontSize: "18px", fontWeight: 900, color: "#0f172a", marginBottom: "6px" }}>
-                      Razorpay Online Gateway
-                    </div>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "3px 8px",
-                        borderRadius: "6px",
-                        fontSize: "11px",
-                        fontWeight: 800,
-                        background: "rgba(16, 185, 129, 0.12)",
-                        color: "#059669",
-                      }}
-                    >
-                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981" }}></span>
-                      Active &amp; Verified
-                    </span>
-                  </div>
-                </div>
-
-                {/* Filter Tabs & Search Controls */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "14px",
-                    marginBottom: "20px",
-                  }}
-                >
-                  {/* Event Filter Pills */}
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setPaymentsFilterEvent("all");
-                        setPaymentsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: paymentsFilterEvent === "all" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: paymentsFilterEvent === "all" ? LOGO_GRADIENT : "#ffffff",
-                        color: paymentsFilterEvent === "all" ? "#ffffff" : "#475569",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      All Events ({totalRegistrations})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setPaymentsFilterEvent("shepitch_chennai");
-                        setPaymentsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: paymentsFilterEvent === "shepitch_chennai" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: paymentsFilterEvent === "shepitch_chennai" ? LOGO_GRADIENT : "#ffffff",
-                        color: paymentsFilterEvent === "shepitch_chennai" ? "#ffffff" : "#475569",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      ShePitch Chennai ({shepitchChennaiCount})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setPaymentsFilterEvent("shepitch_coimbatore");
-                        setPaymentsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: paymentsFilterEvent === "shepitch_coimbatore" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: paymentsFilterEvent === "shepitch_coimbatore" ? LOGO_GRADIENT : "#ffffff",
-                        color: paymentsFilterEvent === "shepitch_coimbatore" ? "#ffffff" : "#475569",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      ShePitch Coimbatore ({shepitchCoimbatoreCount})
-                    </button>
-                    <button
-                      type="button"
-                      className="glacier-btn"
-                      onClick={() => {
-                        setPaymentsFilterEvent("hackpick");
-                        setPaymentsPage(1);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: paymentsFilterEvent === "hackpick" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: paymentsFilterEvent === "hackpick" ? LOGO_GRADIENT : "#ffffff",
-                        color: paymentsFilterEvent === "hackpick" ? "#ffffff" : "#475569",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      HackPick ({hackpickCount})
-                    </button>
-                  </div>
-
-                  {/* Search Bar */}
-                  <div style={{ position: "relative", width: "100%", maxWidth: "340px" }}>
-                    <input
-                      type="text"
-                      placeholder="Search team, leader, email, college, or pay ID..."
-                      value={paymentsSearchQuery}
-                      onChange={(e) => {
-                        setPaymentsSearchQuery(e.target.value);
-                        setPaymentsPage(1);
-                      }}
-                      style={{
-                        width: "100%",
-                        height: "40px",
-                        padding: "8px 14px 8px 36px",
-                        borderRadius: "8px",
-                        border: "1.5px solid #e2e8f0",
-                        fontSize: "13px",
-                        outline: "none",
-                        background: "#ffffff",
-                      }}
-                    />
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#94a3b8"
-                      strokeWidth="2.2"
-                      style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }}
-                    >
-                      <circle cx="11" cy="11" r="8"></circle>
-                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Payments Table */}
-                {filteredPayments.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "60px 20px", color: "#64748b" }}>
-                    <div style={{ width: "48px", height: "48px", borderRadius: "12px", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", color: "#94a3b8" }}>
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
-                        <line x1="1" y1="10" x2="23" y2="10"></line>
-                      </svg>
-                    </div>
-                    <h4 style={{ fontSize: "16px", fontWeight: 800, color: "#1e293b", margin: "0 0 4px 0" }}>
-                      No Payment Records Found
-                    </h4>
-                    <p style={{ fontSize: "13px", margin: 0 }}>
-                      {paymentsSearchQuery ? "No transactions match your current search query." : "Incoming squad registrations will appear here with captured Razorpay payment references."}
-                    </p>
-                  </div>
-                ) : (
-                  <div style={{ overflowX: "auto" }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
-                      <thead>
-                        <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0" }}>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Payment Reference ID
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Team &amp; College
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Event &amp; Track
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Team Leader Contact
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Squad Size
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Amount Paid
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Registered Date &amp; Time
-                          </th>
-                          <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paginatedPayments.map((reg) => (
-                          <tr
-                            key={reg.id}
-                            style={{
-                              borderBottom: "1px solid #f1f5f9",
-                              transition: "background 0.2s ease",
-                            }}
-                          >
-                            {/* Payment ID */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <span
-                                style={{
-                                  fontFamily: "monospace",
-                                  fontSize: "12px",
-                                  fontWeight: 800,
-                                  color: "#0f172a",
-                                  background: "#f1f5f9",
-                                  padding: "3px 8px",
-                                  borderRadius: "6px",
-                                  border: "1px solid #e2e8f0",
-                                }}
-                              >
-                                {reg.payment_id}
-                              </span>
-                            </td>
-
-                            {/* Team & College */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <strong style={{ fontSize: "14px", color: "#0f172a", display: "block" }}>
-                                {reg.team_name}
-                              </strong>
-                              <span style={{ fontSize: "12px", color: "#64748b" }}>
-                                {reg.college_name}
-                              </span>
-                            </td>
-
-                            {/* Event & Track */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
-                                <span
-                                  style={{
-                                    padding: "2px 7px",
-                                    borderRadius: "4px",
-                                    fontSize: "11px",
-                                    fontWeight: 800,
-                                    background:
-                                      reg.event_name === "shepitch_coimbatore"
-                                        ? "rgba(147, 51, 234, 0.12)"
-                                        : reg.event_name === "shepitch_chennai" || reg.event_name === "shepitch"
-                                        ? "rgba(192, 38, 211, 0.12)"
-                                        : "rgba(37, 99, 235, 0.12)",
-                                    color:
-                                      reg.event_name === "shepitch_coimbatore"
-                                        ? "#9333EA"
-                                        : reg.event_name === "shepitch_chennai" || reg.event_name === "shepitch"
-                                        ? "#C026D3"
-                                        : "#2563eb",
-                                  }}
-                                >
-                                  {formatEventName(reg.event_name)}
-                                </span>
-                                {reg.track && (
-                                  <span style={{ fontSize: "11.5px", color: "#475569", fontWeight: 600 }}>
-                                    {reg.track}
-                                  </span>
-                                )}
-                              </div>
-                              <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-                                Domain: {reg.domain}
-                              </span>
-                            </td>
-
-                            {/* Leader Contact */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>
-                                {reg.leader_name}
-                              </div>
-                              <div style={{ fontSize: "12px", color: "#64748b" }}>
-                                {reg.leader_email}
-                              </div>
-                              <div style={{ fontSize: "11.5px", color: "#94a3b8" }}>
-                                {reg.mobile}
-                              </div>
-                            </td>
-
-                            {/* Squad Size */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle", fontSize: "13px", color: "#334155" }}>
-                              <strong>{reg.team_size}</strong> Members
-                            </td>
-
-                            {/* Amount Paid */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <span style={{ fontSize: "16px", fontWeight: 900, color: "#059669" }}>
-                                ₹{reg.amount_paid}
-                              </span>
-                              <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>
-                                {reg.event_name === "hackpick" ? "Flat ₹199" : `@ ₹99 × ${reg.team_size}`}
-                              </span>
-                            </td>
-
-                            {/* Date Registered */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle", fontSize: "12.5px", color: "#475569", whiteSpace: "nowrap" }}>
-                              {new Date(reg.created_at).toLocaleDateString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </td>
-
-                            {/* Status */}
-                            <td style={{ padding: "14px 16px", verticalAlign: "middle" }}>
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "5px",
-                                  padding: "3px 8px",
-                                  borderRadius: "6px",
-                                  fontSize: "11px",
-                                  fontWeight: 800,
-                                  background: "rgba(16, 185, 129, 0.12)",
-                                  color: "#059669",
-                                }}
-                              >
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                                  <polyline points="20 6 9 17 4 12"></polyline>
-                                </svg>
-                                Captured
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-
-                    {/* Table Subtotal Summary Footer */}
-                    <div
-                      style={{
-                        padding: "14px 18px",
-                        borderTop: "1.5px solid #e2e8f0",
-                        background: "#f8fafc",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        fontSize: "13px",
-                        color: "#475569",
-                      }}
-                    >
-                      <span>
-                        Showing <strong>{filteredPayments.length}</strong> transactions
-                      </span>
-                      <span>
-                        Subtotal Amount: <strong style={{ color: "#059669", fontSize: "15px" }}>₹{filteredPaymentsRevenue}</strong>
-                      </span>
-                    </div>
-
-                    <TablePagination
-                      currentPage={paymentsPage}
-                      totalItems={filteredPayments.length}
-                      pageSize={PAGE_SIZE}
-                      onPageChange={setPaymentsPage}
-                      itemName="payment transactions"
-                    />
-                  </div>
-                )}
+            {(activeTab === "shepitch" || activeTab === "hackpick") && emailSendSuccessMsg && (
+              <div style={{ padding: "12px 18px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #86efac", color: "#15803d", fontSize: "13.5px", fontWeight: 700, marginBottom: "18px" }}>
+                ✓ {emailSendSuccessMsg}
               </div>
             )}
-
-            {/* ── TAB 4: COLLEGES & INSTITUTIONAL PORTALS ── */}
-            {activeTab === "colleges" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                {/* Top Two Sub-Menu Switcher Bar (Ugham Logo Gradient Theme + Glacier Hover) */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    borderRadius: "20px",
-                    border: "1.5px solid #e2e8f0",
-                    boxShadow: "0 4px 20px rgba(15, 23, 42, 0.03)",
-                    padding: "16px 24px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "14px",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={() => setCollegeSubTab("colleges")}
-                      className="glacier-btn"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "11px 20px",
-                        borderRadius: "12px",
-                        border: collegeSubTab === "colleges" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: collegeSubTab === "colleges" ? LOGO_GRADIENT : "#f8fafc",
-                        color: collegeSubTab === "colleges" ? "#ffffff" : "#334155",
-                        fontSize: "13.5px",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                        <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path>
-                        <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path>
-                        <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path>
-                      </svg>
-                      <span>Registered Colleges &amp; Teams</span>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: "6px",
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          background: collegeSubTab === "colleges" ? "rgba(255,255,255,0.22)" : "#e2e8f0",
-                          color: collegeSubTab === "colleges" ? "#ffffff" : "#334155",
-                        }}
-                      >
-                        {participatingColleges.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setCollegeSubTab("credentials")}
-                      className="glacier-btn"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "11px 20px",
-                        borderRadius: "12px",
-                        border: collegeSubTab === "credentials" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                        background: collegeSubTab === "credentials" ? LOGO_GRADIENT : "#f8fafc",
-                        color: collegeSubTab === "credentials" ? "#ffffff" : "#334155",
-                        fontSize: "13.5px",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                      </svg>
-                      <span>Credentials (College Logins)</span>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: "6px",
-                          fontSize: "11px",
-                          fontWeight: 800,
-                          background: collegeSubTab === "credentials" ? "rgba(255,255,255,0.22)" : "#e2e8f0",
-                          color: collegeSubTab === "credentials" ? "#ffffff" : "#334155",
-                        }}
-                      >
-                        {collegeCredentials.length}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <Link
-                      href="/college-login"
-                      target="_blank"
-                      className="glacier-btn"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "10px 16px",
-                        borderRadius: "10px",
-                        border: "1.5px solid #cbd5e1",
-                        background: "#ffffff",
-                        color: "#0f172a",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        textDecoration: "none",
-                      }}
-                    >
-                      <span>College Login Endpoint (/college-login)</span>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <line x1="7" y1="17" x2="17" y2="7"></line>
-                        <polyline points="7 7 17 7 17 17"></polyline>
-                      </svg>
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={handleExportCollegesReport}
-                      disabled={participatingColleges.length === 0}
-                      className="glacier-btn"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "10px 16px",
-                        borderRadius: "10px",
-                        border: "1.5px solid transparent",
-                        background: LOGO_GRADIENT,
-                        color: "#ffffff",
-                        fontSize: "13px",
-                        fontWeight: 800,
-                        cursor: participatingColleges.length === 0 ? "not-allowed" : "pointer",
-                        opacity: participatingColleges.length === 0 ? 0.5 : 1,
-                      }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                      </svg>
-                      <span>Export Colleges Report (.xlsx)</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* ── SUB-MENU 2: MANUAL COLLEGE CREDENTIALS MANAGEMENT ── */}
-                {collegeSubTab === "credentials" && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                    {/* Manual Create / Update Form */}
-                    <div
-                      className="glacier-card"
-                      style={{
-                        background: "#ffffff",
-                        borderRadius: "24px",
-                        border: "1.5px solid #e2e8f0",
-                        boxShadow: "0 4px 20px rgba(15, 23, 42, 0.03)",
-                        padding: "28px 32px",
-                        overflow: "visible",
-                      }}
-                    >
-                      <div style={{ marginBottom: "20px" }}>
-                        <h3 style={{ fontSize: "19px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
-                          Create / Assign College Portal Credentials
-                        </h3>
-                        <p style={{ color: "#64748b", fontSize: "13.5px", margin: 0 }}>
-                          Select an institution (or enter a custom college name) and assign a dedicated portal username and password for access at <code>/college-login</code>.
-                        </p>
-                      </div>
-
-                      {manualCredMsg && (
-                        <div
-                          style={{
-                            padding: "12px 16px",
-                            borderRadius: "10px",
-                            background: "#f1f5f9",
-                            border: "1px solid #cbd5e1",
-                            color: "#0f172a",
-                            fontSize: "13.5px",
-                            fontWeight: 700,
-                            marginBottom: "18px",
-                          }}
-                        >
-                          ✓ {manualCredMsg}
-                        </div>
-                      )}
-
-                      {/* Quick Pills for Registered Colleges Missing Credentials */}
-                      {participatingColleges.some(
-                        (pc) => !collegeCredentials.some((cc) => cc.collegeName.toLowerCase() === pc.collegeName.toLowerCase())
-                      ) && (
-                        <div
-                          style={{
-                            padding: "14px 16px",
-                            borderRadius: "12px",
-                            background: "#f8fafc",
-                            border: "1px solid #e2e8f0",
-                            marginBottom: "20px",
-                          }}
-                        >
-                          <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", display: "block", marginBottom: "8px" }}>
-                            Registered Colleges Pending Credentials (Click to Prefill):
-                          </span>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                            {participatingColleges
-                              .filter(
-                                (pc) =>
-                                  !collegeCredentials.some(
-                                    (cc) => cc.collegeName.toLowerCase() === pc.collegeName.toLowerCase()
-                                  )
-                              )
-                              .map((pc) => (
-                                <button
-                                  key={pc.collegeName}
-                                  type="button"
-                                  className="glacier-btn"
-                                  onClick={() => {
-                                    setManualCollegeSelect(pc.collegeName);
-                                    const slug =
-                                      pc.collegeName
-                                        .toLowerCase()
-                                        .replace(/[^a-z0-9]+/g, "-")
-                                        .replace(/^-|-$/g, "")
-                                        .slice(0, 18) || "college";
-                                    setManualUsername(slug);
-                                    setManualPassword("UGH@2026");
-                                  }}
-                                  style={{
-                                    padding: "6px 12px",
-                                    borderRadius: "8px",
-                                    border: "1px solid #cbd5e1",
-                                    background: "#ffffff",
-                                    color: "#0f172a",
-                                    fontSize: "12px",
-                                    fontWeight: 700,
-                                    cursor: "pointer",
-                                  }}
-                                >
-                                  + {pc.collegeName} ({pc.teams.length} squads)
-                                </button>
-                              ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <form onSubmit={handleManualSaveCredential} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
-                          <div>
-                            <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
-                              Select Available College *
-                            </label>
-                            <CustomSelect
-                              compact
-                              searchable
-                              placeholder="-- Choose an Institution --"
-                              value={manualCollegeSelect}
-                              options={[
-                                ...availableCollegeOptions.map((cName) => ({ value: cName, label: cName })),
-                                { value: "__custom__", label: "+ Enter Custom College Name Manually..." },
-                              ]}
-                              onChange={(val) => {
-                                setManualCollegeSelect(val);
-                                if (val && val !== "__custom__") {
-                                  const existing = collegeCredentials.find(
-                                    (c) => c.collegeName.toLowerCase() === val.toLowerCase()
-                                  );
-                                  if (existing) {
-                                    setManualUsername(existing.username);
-                                    setManualPassword(existing.password);
-                                  } else {
-                                    const slug =
-                                      val
-                                        .toLowerCase()
-                                        .replace(/[^a-z0-9]+/g, "-")
-                                        .replace(/^-|-$/g, "")
-                                        .slice(0, 18) || "college";
-                                    setManualUsername(slug);
-                                    setManualPassword("UGH@2026");
-                                  }
-                                }
-                              }}
-                            />
-                          </div>
-
-                          {manualCollegeSelect === "__custom__" && (
-                            <div>
-                              <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
-                                Custom College / University Name *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                placeholder="Type full college or university name..."
-                                value={manualCustomCollege}
-                                onChange={(e) => setManualCustomCollege(e.target.value)}
-                                style={{
-                                  width: "100%",
-                                  height: "40px",
-                                  padding: "8px 14px",
-                                  borderRadius: "10px",
-                                  border: "1.5px solid #cbd5e1",
-                                  fontSize: "13.5px",
-                                  outline: "none",
-                                }}
-                              />
-                            </div>
-                          )}
-
-                          <div>
-                            <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
-                              College Login Username *
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. iit-madras"
-                              value={manualUsername}
-                              onChange={(e) => setManualUsername(e.target.value)}
-                              style={{
-                                width: "100%",
-                                height: "40px",
-                                padding: "8px 14px",
-                                borderRadius: "10px",
-                                border: "1.5px solid #cbd5e1",
-                                fontSize: "13.5px",
-                                fontFamily: "monospace",
-                                outline: "none",
-                              }}
-                            />
-                          </div>
-
-                          <div>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                              <label style={{ fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase" }}>
-                                Access Password *
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => setManualPassword(`UGH@${Math.floor(1000 + Math.random() * 9000)}`)}
-                                style={{ background: "none", border: "none", color: "#334155", fontSize: "11px", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}
-                              >
-                                Generate Password
-                              </button>
-                            </div>
-                            <input
-                              type="text"
-                              required
-                              placeholder="Enter password..."
-                              value={manualPassword}
-                              onChange={(e) => setManualPassword(e.target.value)}
-                              style={{
-                                width: "100%",
-                                height: "40px",
-                                padding: "8px 14px",
-                                borderRadius: "10px",
-                                border: "1.5px solid #cbd5e1",
-                                fontSize: "13.5px",
-                                fontFamily: "monospace",
-                                outline: "none",
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-                          <button
-                            type="submit"
-                            className="glacier-btn"
-                            style={{
-                              padding: "11px 24px",
-                              borderRadius: "10px",
-                              fontSize: "13.5px",
-                              fontWeight: 800,
-                              background: LOGO_GRADIENT,
-                              color: "#ffffff",
-                              border: "1.5px solid transparent",
-                              cursor: "pointer",
-                              boxShadow: "0 6px 18px rgba(124, 58, 237, 0.25)",
-                            }}
-                          >
-                            + Save &amp; Activate College Login
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-
-                    {/* Configured College Credentials List (5 per page) */}
-                    <div
-                      className="glacier-card"
-                      style={{
-                        background: "#ffffff",
-                        borderRadius: "24px",
-                        border: "1.5px solid #e2e8f0",
-                        boxShadow: "0 4px 20px rgba(15, 23, 42, 0.03)",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        style={{
-                          padding: "20px 24px",
-                          borderBottom: "1.5px solid #f1f5f9",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                          gap: "12px",
-                        }}
-                      >
-                        <div>
-                          <h4 style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                            Active College Login Accounts ({filteredCredentials.length})
-                          </h4>
-                          <span style={{ fontSize: "12.5px", color: "#64748b" }}>
-                            Colleges can sign in at <code>/college-login</code> using their assigned <strong>Username</strong> and <strong>Password</strong>.
-                          </span>
-                        </div>
-
-                        <input
-                          type="text"
-                          placeholder="Search college or username..."
-                          value={credSearchQuery}
-                          onChange={(e) => {
-                            setCredSearchQuery(e.target.value);
-                            setCredentialsPage(1);
-                          }}
-                          style={{
-                            width: "280px",
-                            height: "38px",
-                            padding: "6px 14px",
-                            borderRadius: "10px",
-                            border: "1.5px solid #e2e8f0",
-                            fontSize: "13px",
-                            outline: "none",
-                          }}
-                        />
-                      </div>
-
-                      {filteredCredentials.length === 0 ? (
-                        <div style={{ padding: "50px 24px", textAlign: "center", color: "#64748b" }}>
-                          No configured college credentials match your query. Use the form above to create one.
-                        </div>
-                      ) : (
-                        <div style={{ overflowX: "auto" }}>
-                          <table style={{ width: "100%", minWidth: "740px", borderCollapse: "collapse", textAlign: "left", fontSize: "13px" }}>
-                            <thead>
-                              <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0", color: "#64748b", fontSize: "11px", fontWeight: 800, textTransform: "uppercase" }}>
-                                <th style={{ padding: "14px 18px" }}>College / Institution</th>
-                                <th style={{ padding: "14px 18px" }}>Enrolled Squads</th>
-                                <th style={{ padding: "14px 18px" }}>Portal Username</th>
-                                <th style={{ padding: "14px 18px" }}>Password</th>
-                                <th style={{ padding: "14px 18px", textAlign: "right" }}>Actions</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {paginatedCredentials.map((cred) => {
-                                const stats = participatingColleges.find(
-                                  (pc) => pc.collegeName.toLowerCase() === cred.collegeName.toLowerCase()
-                                );
-                                const isShown = !!revealedPasswords[cred.collegeName];
-                                return (
-                                  <tr key={cred.collegeName} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                                    <td style={{ padding: "16px 18px", verticalAlign: "middle" }}>
-                                      <strong style={{ fontSize: "14px", color: "#0f172a", display: "block" }}>
-                                        {cred.collegeName}
-                                      </strong>
-                                      <span style={{ fontSize: "11.5px", color: "#475569", fontWeight: 700 }}>
-                                        ● Active Portal Access
-                                      </span>
-                                    </td>
-                                    <td style={{ padding: "16px 18px", verticalAlign: "middle" }}>
-                                      {stats ? (
-                                        <div>
-                                          <strong style={{ color: "#0f172a" }}>{stats.teams.length} Teams</strong>
-                                          <span style={{ fontSize: "12px", color: "#64748b", display: "block" }}>
-                                            {stats.studentsCount} Students • ₹{stats.revenue}
-                                          </span>
-                                        </div>
-                                      ) : (
-                                        <span style={{ fontSize: "12px", color: "#94a3b8" }}>0 Teams yet</span>
-                                      )}
-                                    </td>
-                                    <td style={{ padding: "16px 18px", verticalAlign: "middle" }}>
-                                      <div style={{ fontFamily: "monospace", fontWeight: 800, color: "#0f172a" }}>
-                                        {cred.username}
-                                      </div>
-                                    </td>
-                                    <td style={{ padding: "16px 18px", verticalAlign: "middle" }}>
-                                      <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                                        <code style={{ background: "#f1f5f9", padding: "4px 8px", borderRadius: "6px", fontWeight: 800, color: "#0f172a" }}>
-                                          {isShown ? cred.password : "••••••••"}
-                                        </code>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setRevealedPasswords((prev) => ({
-                                              ...prev,
-                                              [cred.collegeName]: !prev[cred.collegeName],
-                                            }))
-                                          }
-                                          style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", fontSize: "12px", fontWeight: 700 }}
-                                        >
-                                          {isShown ? "Hide" : "Show"}
-                                        </button>
-                                      </div>
-                                    </td>
-                                    <td style={{ padding: "16px 18px", verticalAlign: "middle", textAlign: "right" }}>
-                                      <div style={{ display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                                        <button
-                                          type="button"
-                                          className="glacier-btn"
-                                          onClick={() => {
-                                            const text = `College: ${cred.collegeName}\nPortal URL: ${window.location.origin}/college-login\nUsername: ${cred.username}\nPassword: ${cred.password}`;
-                                            navigator.clipboard.writeText(text);
-                                            setCopiedCredCollege(cred.collegeName);
-                                            setTimeout(() => setCopiedCredCollege(null), 2000);
-                                          }}
-                                          style={{
-                                            padding: "6px 10px",
-                                            borderRadius: "8px",
-                                            border: "1px solid #cbd5e1",
-                                            background: "#ffffff",
-                                            color: "#334155",
-                                            fontSize: "12px",
-                                            fontWeight: 700,
-                                            cursor: "pointer",
-                                          }}
-                                        >
-                                          {copiedCredCollege === cred.collegeName ? "✓ Copied" : "Copy"}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="glacier-btn"
-                                          onClick={() => {
-                                            setSelectedCollegeForCred(cred.collegeName);
-                                            setEditingUsername(cred.username);
-                                            setEditingPassword(cred.password);
-                                          }}
-                                          style={{
-                                            padding: "6px 10px",
-                                            borderRadius: "8px",
-                                            border: "1px solid #cbd5e1",
-                                            background: "#f8fafc",
-                                            color: "#0f172a",
-                                            fontSize: "12px",
-                                            fontWeight: 700,
-                                            cursor: "pointer",
-                                          }}
-                                        >
-                                          Edit
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="glacier-btn"
-                                          onClick={() => handleDeleteCollegeCred(cred.collegeName)}
-                                          style={{
-                                            padding: "6px 10px",
-                                            borderRadius: "8px",
-                                            border: "1px solid rgba(220, 38, 38, 0.25)",
-                                            background: "#fef2f2",
-                                            color: "#b91c1c",
-                                            fontSize: "12px",
-                                            fontWeight: 700,
-                                            cursor: "pointer",
-                                          }}
-                                        >
-                                          Revoke
-                                        </button>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-
-                      <TablePagination
-                        currentPage={credentialsPage}
-                        totalItems={filteredCredentials.length}
-                        pageSize={PAGE_SIZE}
-                        onPageChange={setCredentialsPage}
-                        itemName="college credentials"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* ── SUB-MENU 1: REGISTERED COLLEGES, TEAMS, STUDENT DROPDOWNS & PAYMENTS ── */}
-                {collegeSubTab === "colleges" && (
-                  <>
-                {/* KPI Summary Strip (Executive Neutral Monochrome Palette) */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "16px",
-                  }}
-                >
-                  <div
-                    className="glacier-card"
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "20px 22px",
-                      boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                      TOTAL ENROLLED COLLEGES
-                    </div>
-                    <div style={{ fontSize: "32px", fontWeight: 900, color: "#0f172a", marginTop: "4px" }}>
-                      {participatingColleges.length}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                      Represented in Student Registrations
-                    </div>
-                  </div>
-
-                  <div
-                    className="glacier-card"
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "20px 22px",
-                      boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                      TOTAL STUDENT PARTICIPANTS
-                    </div>
-                    <div style={{ fontSize: "32px", fontWeight: 900, color: "#0f172a", marginTop: "4px" }}>
-                      {totalParticipants}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                      Across All Colleges &amp; Arenas
-                    </div>
-                  </div>
-
-                  <div
-                    className="glacier-card"
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "20px 22px",
-                      boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                      REGISTERED SQUADS / TEAMS
-                    </div>
-                    <div style={{ fontSize: "32px", fontWeight: 900, color: "#0f172a", marginTop: "4px" }}>
-                      {totalRegistrations}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                      Competing Across Flagship Arenas
-                    </div>
-                  </div>
-
-                  <div
-                    className="glacier-card"
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "16px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "20px 22px",
-                      boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                      COLLECTED COLLEGE PAYMENTS
-                    </div>
-                    <div style={{ fontSize: "32px", fontWeight: 900, color: "#0f172a", marginTop: "4px" }}>
-                      ₹{totalRevenue}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, marginTop: "2px" }}>
-                      Across {participatingColleges.length} Institutions
-                    </div>
-                  </div>
-                </div>
-
-                {/* Event Filter Pills & Search */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    {[
-                      { id: "all", label: "All Arenas" },
-                      { id: "shepitch_chennai", label: "ShePitch Chennai 2" },
-                      { id: "shepitch_coimbatore", label: "ShePitch Coimbatore" },
-                      { id: "hackpick", label: "HackPick 2026" },
-                    ].map((pill) => (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        className="glacier-btn"
-                        onClick={() => {
-                          setCollegeFilterEvent(pill.id as any);
-                          setCollegesPage(1);
-                        }}
-                        style={{
-                          padding: "8px 14px",
-                          borderRadius: "10px",
-                          border: collegeFilterEvent === pill.id ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                          background: collegeFilterEvent === pill.id ? LOGO_GRADIENT : "#ffffff",
-                          color: collegeFilterEvent === pill.id ? "#ffffff" : "#334155",
-                          fontSize: "12.5px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Search Bar */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                  }}
-                >
-                  <div style={{ position: "relative", width: "100%", maxWidth: "420px" }}>
-                    <input
-                      type="text"
-                      placeholder="Search participating colleges by institution name..."
-                      value={collegeSearch}
-                      onChange={(e) => {
-                        setCollegeSearch(e.target.value);
-                        setCollegesPage(1);
-                      }}
-                      style={{
-                        width: "100%",
-                        height: "44px",
-                        padding: "10px 16px 10px 40px",
-                        borderRadius: "12px",
-                        border: "1.5px solid #e2e8f0",
-                        fontSize: "13.5px",
-                        outline: "none",
-                        background: "#ffffff",
-                      }}
-                    />
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#94a3b8"
-                      strokeWidth="2.2"
-                      style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)" }}
-                    >
-                      <circle cx="11" cy="11" r="8"></circle>
-                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                  </div>
-
-                  <span style={{ fontSize: "13px", color: "#64748b", fontWeight: 600 }}>
-                    Showing <strong>{filteredParticipatingColleges.length}</strong> registered institutions
-                  </span>
-                </div>
-
-                {/* Colleges Cards Listing */}
-                {filteredParticipatingColleges.length === 0 ? (
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "20px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "60px 24px",
-                      textAlign: "center",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: "60px",
-                        height: "60px",
-                        borderRadius: "16px",
-                        background: "#f1f5f9",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        margin: "0 auto 16px",
-                        color: "#94a3b8",
-                      }}
-                    >
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                      </svg>
-                    </div>
-                    <h4 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
-                      No Participating Colleges Recorded Yet
-                    </h4>
-                    <p style={{ color: "#64748b", fontSize: "13.5px", margin: 0, maxWidth: "460px", marginLeft: "auto", marginRight: "auto" }}>
-                      {collegeSearch
-                        ? "No participating institutions match your search query."
-                        : "As soon as students submit team registrations from their universities or colleges, their institutions will automatically appear here with full roster controls and login credential management."}
-                    </p>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                    {paginatedColleges.map((col, colIdx) => {
-                      const cred = collegeCredentials.find(
-                        (c) => c.collegeName.toLowerCase() === col.collegeName.toLowerCase()
-                      );
-                      const isExpanded = expandedCollegeTeams === col.collegeName;
-                      const collegeOrderNum = (collegesPage - 1) * PAGE_SIZE + colIdx + 1;
-
-                      return (
-                        <div
-                          key={col.collegeName}
-                          className="glacier-card admin-college-card"
-                          style={{
-                            background: "#ffffff",
-                            borderRadius: "20px",
-                            border: "1.5px solid #e2e8f0",
-                            boxShadow: "0 2px 10px rgba(15, 23, 42, 0.02)",
-                            padding: "24px",
-                            transition: "all 0.2s ease",
-                            overflow: "visible",
-                          }}
-                        >
-                          {/* Top Row: Premium Round Number + College Name & Neutral Event Badges */}
-                          <div
-                            className="admin-college-card-top"
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "flex-start",
-                              flexWrap: "wrap",
-                              gap: "14px",
-                              marginBottom: "16px",
-                            }}
-                          >
-                            <div style={{ display: "flex", alignItems: "flex-start", gap: "14px", minWidth: 0, flex: "1 1 280px" }}>
-                              <div
-                                style={{
-                                  width: "40px",
-                                  height: "40px",
-                                  borderRadius: "50%",
-                                  background: LOGO_GRADIENT,
-                                  color: "#ffffff",
-                                  fontSize: "13px",
-                                  fontWeight: 900,
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  flexShrink: 0,
-                                  boxShadow: "0 6px 16px rgba(124, 58, 237, 0.25)",
-                                }}
-                              >
-                                {String(collegeOrderNum).padStart(2, "0")}
-                              </div>
-                              <div>
-                                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                                  <h4 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                                    {col.collegeName}
-                                  </h4>
-                                  <span
-                                    style={{
-                                      fontSize: "11px",
-                                      fontWeight: 800,
-                                      padding: "3px 9px",
-                                      borderRadius: "6px",
-                                      background: "#f1f5f9",
-                                      color: "#334155",
-                                      border: "1px solid #e2e8f0",
-                                    }}
-                                  >
-                                    {col.teams.length} Squads
-                                  </span>
-                                </div>
-
-                              {/* Participating Event Badges */}
-                              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-                                {(col.events.has("shepitch_chennai") || col.events.has("shepitch")) && (
-                                  <span
-                                    style={{
-                                      fontSize: "11px",
-                                      fontWeight: 700,
-                                      padding: "3px 9px",
-                                      borderRadius: "6px",
-                                      background: "#f8fafc",
-                                      border: "1px solid #cbd5e1",
-                                      color: "#334155",
-                                    }}
-                                  >
-                                    ShePitch Chennai Edition 2
-                                  </span>
-                                )}
-                                {col.events.has("shepitch_coimbatore") && (
-                                  <span
-                                    style={{
-                                      fontSize: "11px",
-                                      fontWeight: 700,
-                                      padding: "3px 9px",
-                                      borderRadius: "6px",
-                                      background: "#f8fafc",
-                                      border: "1px solid #cbd5e1",
-                                      color: "#334155",
-                                    }}
-                                  >
-                                    ShePitch Coimbatore Edition
-                                  </span>
-                                )}
-                                {col.events.has("hackpick") && (
-                                  <span
-                                    style={{
-                                      fontSize: "11px",
-                                      fontWeight: 700,
-                                      padding: "3px 9px",
-                                      borderRadius: "6px",
-                                      background: "#f8fafc",
-                                      border: "1px solid #cbd5e1",
-                                      color: "#334155",
-                                    }}
-                                  >
-                                    HackPick 2026
-                                  </span>
-                                )}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Metrics Pills */}
-                            <div className="admin-college-metrics" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                              <div
-                                className="admin-college-metric-box"
-                                style={{
-                                  padding: "8px 14px",
-                                  borderRadius: "10px",
-                                  background: "#f8fafc",
-                                  border: "1px solid #e2e8f0",
-                                  textAlign: "right",
-                                }}
-                              >
-                                <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>
-                                  Enrolled Students
-                                </span>
-                                <strong style={{ fontSize: "15px", color: "#0f172a" }}>
-                                  {col.studentsCount} Students
-                                </strong>
-                              </div>
-                              <div
-                                className="admin-college-metric-box"
-                                style={{
-                                  padding: "8px 14px",
-                                  borderRadius: "10px",
-                                  background: "#f8fafc",
-                                  border: "1px solid #cbd5e1",
-                                  textAlign: "right",
-                                }}
-                              >
-                                <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#475569", textTransform: "uppercase", display: "block" }}>
-                                  Collected Amount
-                                </span>
-                                <strong style={{ fontSize: "15px", color: "#0f172a" }}>
-                                  ₹{col.revenue}
-                                </strong>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Portal Login Status + Quick Payments Summary Strip */}
-                          <div
-                            className="admin-college-login-strip"
-                            style={{
-                              padding: "14px 18px",
-                              borderRadius: "12px",
-                              background: "#f8fafc",
-                              border: "1px solid #e2e8f0",
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              flexWrap: "wrap",
-                              gap: "12px",
-                              marginBottom: "16px",
-                            }}
-                          >
-                            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-                              {cred ? (
-                                <span
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "6px",
-                                    padding: "4px 10px",
-                                    borderRadius: "6px",
-                                    background: "#ffffff",
-                                    border: "1px solid #cbd5e1",
-                                    color: "#0f172a",
-                                    fontSize: "12px",
-                                    fontWeight: 800,
-                                  }}
-                                >
-                                  ● Portal Login Active ({cred.username})
-                                </span>
-                              ) : (
-                                <span
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "6px",
-                                    padding: "4px 10px",
-                                    borderRadius: "6px",
-                                    background: "#ffffff",
-                                    border: "1px solid #e2e8f0",
-                                    color: "#64748b",
-                                    fontSize: "12px",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  ○ No Portal Login Configured Yet
-                                </span>
-                              )}
-                              <span style={{ fontSize: "12.5px", color: "#475569", fontWeight: 600 }}>
-                                {col.teams.length} Payment{col.teams.length === 1 ? "" : "s"} Settled (Total <strong style={{ color: "#0f172a" }}>₹{col.revenue}</strong>)
-                              </span>
-                            </div>
-
-                            <button
-                              type="button"
-                              className="glacier-btn admin-college-cred-btn"
-                              onClick={() => {
-                                setCollegeSubTab("credentials");
-                                setManualCollegeSelect(col.collegeName);
-                                if (cred) {
-                                  setManualUsername(cred.username);
-                                  setManualPassword(cred.password);
-                                } else {
-                                  const slug =
-                                    col.collegeName
-                                      .toLowerCase()
-                                      .replace(/[^a-z0-9]+/g, "-")
-                                      .replace(/^-|-$/g, "")
-                                      .slice(0, 18) || "college";
-                                  setManualUsername(slug);
-                                  setManualPassword("UGH@2026");
-                                }
-                              }}
-                              style={{
-                                padding: "8px 14px",
-                                borderRadius: "8px",
-                                border: "1.5px solid transparent",
-                                background: LOGO_GRADIENT,
-                                color: "#ffffff",
-                                fontSize: "12px",
-                                fontWeight: 800,
-                                cursor: "pointer",
-                              }}
-                            >
-                              {cred ? "Manage Credentials →" : "+ Create Login Credentials →"}
-                            </button>
-                          </div>
-
-                          {/* College-Wise Teams & Payments List (Each Team with Dropdown for Student Details) */}
-                          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                            <div
-                              className="admin-college-teams-header"
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                flexWrap: "wrap",
-                                gap: "4px 12px",
-                                marginBottom: "2px",
-                              }}
-                            >
-                              <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", lineHeight: 1.45 }}>
-                                Registered Teams &amp; Payments from {col.collegeName} ({col.teams.length})
-                              </span>
-                              <span style={{ fontSize: "11.5px", color: "#94a3b8", fontWeight: 600 }}>
-                                Click any team to view students &amp; round controls
-                              </span>
-                            </div>
-
-                            {col.teams.map((team) => {
-                              const isTeamOpen = expandedTeamId === team.id;
-                              return (
-                                <div
-                                  key={team.id}
-                                  style={{
-                                    border: isTeamOpen ? "1.5px solid #0f172a" : "1px solid #e2e8f0",
-                                    borderRadius: "14px",
-                                    background: "#ffffff",
-                                    overflow: "visible",
-                                  }}
-                                >
-                                  {/* Team Dropdown Header Row */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setExpandedTeamId(isTeamOpen ? null : team.id)}
-                                    style={{
-                                      width: "100%",
-                                      padding: "14px 18px",
-                                      background: isTeamOpen ? "#f8fafc" : "#ffffff",
-                                      border: "none",
-                                      borderRadius: isTeamOpen ? "12px 12px 0 0" : "12px",
-                                      cursor: "pointer",
-                                      display: "flex",
-                                      justifyContent: "space-between",
-                                      alignItems: "center",
-                                      flexWrap: "wrap",
-                                      gap: "12px",
-                                      textAlign: "left",
-                                    }}
-                                  >
-                                    <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                                      <strong style={{ fontSize: "14.5px", color: "#0f172a" }}>
-                                        {team.team_name}
-                                      </strong>
-                                      <span
-                                        style={{
-                                          fontSize: "11px",
-                                          fontWeight: 700,
-                                          padding: "2px 8px",
-                                          borderRadius: "6px",
-                                          background: "#f1f5f9",
-                                          color: "#334155",
-                                          border: "1px solid #e2e8f0",
-                                        }}
-                                      >
-                                        {formatEventName(team.event_name)}
-                                      </span>
-                                      <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
-                                        {team.team_size} Students
-                                      </span>
-                                      {team.internship_selected && (
-                                        <span style={{ fontSize: "11px", fontWeight: 800, color: "#0f172a", background: "#f1f5f9", border: "1px solid #cbd5e1", padding: "2px 7px", borderRadius: "4px" }}>
-                                          ★ Internship Selected
-                                        </span>
-                                      )}
-                                      {team.certificate_issued && (
-                                        <span style={{ fontSize: "11px", fontWeight: 800, color: "#0f172a", background: "#f1f5f9", border: "1px solid #cbd5e1", padding: "2px 7px", borderRadius: "4px" }}>
-                                          ✓ Certificate Sent
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    <div className="admin-college-team-meta" style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
-                                      <div className="admin-college-team-amount" style={{ textAlign: "right" }}>
-                                        <span style={{ fontSize: "13.5px", fontWeight: 900, color: "#0f172a" }}>
-                                          ₹{team.amount_paid}
-                                        </span>
-                                        <span style={{ fontSize: "11px", color: "#94a3b8", display: "block", fontFamily: "monospace" }}>
-                                          {team.payment_id}
-                                        </span>
-                                      </div>
-
-                                      <span
-                                        className="glacier-btn"
-                                        style={{
-                                          fontSize: "12px",
-                                          fontWeight: 700,
-                                          color: "#0f172a",
-                                          padding: "5px 10px",
-                                          borderRadius: "8px",
-                                          background: "#f8fafc",
-                                          border: "1px solid #e2e8f0",
-                                        }}
-                                      >
-                                        {isTeamOpen ? "Hide Students ▲" : "Student Details ▾"}
-                                      </span>
-                                    </div>
-                                  </button>
-
-                                  {/* Expanded Team Dropdown Body */}
-                                  {isTeamOpen && (
-                                    <div style={{ padding: "18px", borderTop: "1px solid #e2e8f0", background: "#fcfcfd", borderRadius: "0 0 14px 14px" }}>
-                                      {/* Team Payment & Info Bar */}
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          justifyContent: "space-between",
-                                          alignItems: "center",
-                                          flexWrap: "wrap",
-                                          gap: "12px",
-                                          padding: "10px 14px",
-                                          borderRadius: "10px",
-                                          background: "#ffffff",
-                                          border: "1px solid #e2e8f0",
-                                          marginBottom: "14px",
-                                          fontSize: "12.5px",
-                                          color: "#475569",
-                                        }}
-                                      >
-                                        <div>
-                                          Track: <strong>{team.track || "Sprint"}</strong> • Domain: <strong>{team.domain}</strong> • {team.department} ({team.year_of_study})
-                                        </div>
-                                        <div>
-                                          Payment ID: <code style={{ fontWeight: 700, color: "#0f172a" }}>{team.payment_id}</code> • Paid:{" "}
-                                          <strong style={{ color: "#0f172a" }}>₹{team.amount_paid}</strong> on{" "}
-                                          {new Date(team.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                                        </div>
-                                      </div>
-
-                                      {/* Complete Student Details Table */}
-                                      <div style={{ overflowX: "auto", marginBottom: "16px", borderRadius: "10px", border: "1px solid #e2e8f0", background: "#ffffff" }}>
-                                        <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "12.5px" }}>
-                                          <thead>
-                                            <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#64748b", fontSize: "11px", fontWeight: 800, textTransform: "uppercase" }}>
-                                              <th style={{ padding: "10px 14px" }}>#</th>
-                                              <th style={{ padding: "10px 14px" }}>Student Name</th>
-                                              <th style={{ padding: "10px 14px" }}>Role</th>
-                                              <th style={{ padding: "10px 14px" }}>Email (Portal Username)</th>
-                                              <th style={{ padding: "10px 14px" }}>Department &amp; Year</th>
-                                              <th style={{ padding: "10px 14px" }}>Contact</th>
-                                            </tr>
-                                          </thead>
-                                          <tbody>
-                                            {(team.members || []).map((m, mIdx) => (
-                                              <tr key={mIdx} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                                                <td style={{ padding: "10px 14px", color: "#64748b", fontWeight: 700 }}>{mIdx + 1}</td>
-                                                <td style={{ padding: "10px 14px", fontWeight: 700, color: "#0f172a" }}>{m.name}</td>
-                                                <td style={{ padding: "10px 14px" }}>
-                                                  <span
-                                                    style={{
-                                                      fontSize: "11px",
-                                                      fontWeight: 800,
-                                                      padding: "2px 7px",
-                                                      borderRadius: "4px",
-                                                      background: m.role === "Leader" ? "#0f172a" : "#f1f5f9",
-                                                      color: m.role === "Leader" ? "#ffffff" : "#475569",
-                                                    }}
-                                                  >
-                                                    {m.role || "Member"}
-                                                  </span>
-                                                </td>
-                                                <td style={{ padding: "10px 14px", fontFamily: "monospace", color: "#334155" }}>{m.email}</td>
-                                                <td style={{ padding: "10px 14px", color: "#475569" }}>
-                                                  {team.department} • {team.year_of_study}
-                                                </td>
-                                                <td style={{ padding: "10px 14px", color: "#475569" }}>
-                                                  {m.phone || (m.role === "Leader" ? team.mobile : "Via Leader")}
-                                                </td>
-                                              </tr>
-                                            ))}
-                                          </tbody>
-                                        </table>
-                                      </div>
-
-                                      {/* Round Status, Jury Feedback, Certificate Title & Animated Tick Checkboxes */}
-                                      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                                        <div
-                                          style={{
-                                            display: "grid",
-                                            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                                            gap: "12px",
-                                            alignItems: "flex-end",
-                                          }}
-                                        >
-                                          <div>
-                                            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                              Round Evaluation Status
-                                            </label>
-                                            <CustomSelect
-                                              compact
-                                              options={ROUND_STATUS_OPTIONS}
-                                              value={team.round_status || "Round 1 (PPT & Video Submission)"}
-                                              onChange={(val) =>
-                                                handleUpdateTeamStatus(team.id, { round_status: val })
-                                              }
-                                              disabled={updatingTeamId === team.id}
-                                              placeholder="Select evaluation stage..."
-                                            />
-                                          </div>
-
-                                          <div>
-                                            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                              Jury Feedback (Visible in College Portal)
-                                            </label>
-                                            <input
-                                              type="text"
-                                              placeholder="Enter feedback for team / college..."
-                                              defaultValue={team.jury_feedback || ""}
-                                              onBlur={(e) => {
-                                                const val = e.target.value.trim();
-                                                if (val !== (team.jury_feedback || "")) {
-                                                  handleUpdateTeamStatus(team.id, { jury_feedback: val });
-                                                }
-                                              }}
-                                              style={{
-                                                width: "100%",
-                                                height: "40px",
-                                                padding: "6px 12px",
-                                                borderRadius: "10px",
-                                                border: "1.5px solid #cbd5e1",
-                                                background: "#ffffff",
-                                                fontSize: "12.5px",
-                                                color: "#0f172a",
-                                                outline: "none",
-                                              }}
-                                            />
-                                          </div>
-
-                                          <div>
-                                            <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                              Internship Purpose / Reason (Selected or Not)
-                                            </label>
-                                            <input
-                                              type="text"
-                                              placeholder="Why selected / not selected for internship..."
-                                              defaultValue={team.internship_reason || ""}
-                                              onBlur={(e) => {
-                                                const val = e.target.value.trim();
-                                                if (val !== (team.internship_reason || "")) {
-                                                  handleUpdateTeamStatus(team.id, { internship_reason: val });
-                                                }
-                                              }}
-                                              style={{
-                                                width: "100%",
-                                                height: "40px",
-                                                padding: "6px 12px",
-                                                borderRadius: "10px",
-                                                border: "1.5px solid #cbd5e1",
-                                                background: "#ffffff",
-                                                fontSize: "12.5px",
-                                                color: "#0f172a",
-                                                outline: "none",
-                                              }}
-                                            />
-                                          </div>
-                                        </div>
-
-                                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "10px" }}>
-                                          <AnimatedCheckbox
-                                            checked={!!team.internship_selected}
-                                            disabled={updatingTeamId === team.id}
-                                            onChange={() => {
-                                              void handleUpdateTeamStatus(team.id, {
-                                                internship_selected: !team.internship_selected,
-                                              });
-                                            }}
-                                            label="Internship Selected"
-                                            subLabel="Visible in College & Student Dashboard"
-                                          />
-
-                                          <AnimatedCheckbox
-                                            checked={!!team.certificate_issued || !!team.is_past_event}
-                                            disabled={updatingTeamId === team.id}
-                                            onChange={() => {
-                                              const nextChecked = !(!!team.certificate_issued || !!team.is_past_event);
-                                              void handleUpdateTeamStatus(team.id, {
-                                                certificate_issued: nextChecked,
-                                                is_past_event: nextChecked,
-                                                certificate_title:
-                                                  team.certificate_title ||
-                                                  `${formatEventName(team.event_name)} — Official Certificate`,
-                                                certificate_issued_at: nextChecked ? new Date().toISOString() : "",
-                                              });
-                                            }}
-                                            label="Issue Certificate & Mark Past Event"
-                                            subLabel="Moves event to Past Events & unlocks Certificates"
-                                          />
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Pagination (5 colleges per page) */}
-                <TablePagination
-                  currentPage={collegesPage}
-                  totalItems={filteredParticipatingColleges.length}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setCollegesPage}
-                  itemName="participating colleges"
-                />
-                  </>
-                )}
-
-                {/* College Credentials Modal */}
-                {selectedCollegeForCred && (
-                  <div
-                    style={{
-                      position: "fixed",
-                      inset: 0,
-                      background: "rgba(15, 23, 42, 0.56)",
-                      backdropFilter: "blur(12px)",
-                      WebkitBackdropFilter: "blur(12px)",
-                      zIndex: 9999,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: "20px",
-                    }}
-                    onClick={() => setSelectedCollegeForCred(null)}
-                  >
-                    <div
-                      className="modal-animate-in"
-                      style={{
-                        background: "#ffffff",
-                        borderRadius: "24px",
-                        padding: "32px",
-                        maxWidth: "480px",
-                        width: "100%",
-                        boxShadow: "0 28px 70px rgba(15, 23, 42, 0.25)",
-                        border: "1.5px solid #e2e8f0",
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 800, background: "#0f172a", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", textTransform: "uppercase", letterSpacing: "0.4px" }}>
-                          College Portal Gateway
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCollegeForCred(null)}
-                          style={{ background: "transparent", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}
-                        >
-                          ✕
-                        </button>
-                      </div>
-
-                      <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
-                        Portal Credentials for College
-                      </h3>
-                      <p style={{ color: "#64748b", fontSize: "13.5px", margin: "0 0 20px 0" }}>
-                        <strong>{selectedCollegeForCred}</strong>
-                      </p>
-
-                      {credSaveMsg && (
-                        <div
-                          style={{
-                            padding: "12px 16px",
-                            borderRadius: "10px",
-                            background: "#f1f5f9",
-                            border: "1px solid #cbd5e1",
-                            color: "#0f172a",
-                            fontWeight: 700,
-                            fontSize: "13px",
-                            marginBottom: "16px",
-                          }}
-                        >
-                          ✓ {credSaveMsg}
-                        </div>
-                      )}
-
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleSaveCollegeCred(selectedCollegeForCred);
-                        }}
-                        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
-                      >
-                        <div>
-                          <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
-                            Portal Username *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. iitmadras"
-                            value={editingUsername}
-                            onChange={(e) => setEditingUsername(e.target.value)}
-                            style={{
-                              width: "100%",
-                              height: "44px",
-                              padding: "10px 14px",
-                              borderRadius: "10px",
-                              border: "1.5px solid #cbd5e1",
-                              fontSize: "13.5px",
-                              outline: "none",
-                              fontFamily: "monospace",
-                            }}
-                          />
-                        </div>
-
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                            <label style={{ fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase" }}>
-                              Portal Password *
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => setEditingPassword("UGH@2026")}
-                              style={{ background: "none", border: "none", color: "#334155", fontSize: "11.5px", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}
-                            >
-                              Reset to UGH@2026
-                            </button>
-                          </div>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. UGH@2026"
-                            value={editingPassword}
-                            onChange={(e) => setEditingPassword(e.target.value)}
-                            style={{
-                              width: "100%",
-                              height: "44px",
-                              padding: "10px 14px",
-                              borderRadius: "10px",
-                              border: "1.5px solid #cbd5e1",
-                              fontSize: "13.5px",
-                              outline: "none",
-                              fontFamily: "monospace",
-                            }}
-                          />
-                        </div>
-
-                        <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-                          <button
-                            type="submit"
-                            className="glacier-btn"
-                            style={{
-                              flex: 1,
-                              height: "46px",
-                              borderRadius: "10px",
-                              background: LOGO_GRADIENT,
-                              color: "#ffffff",
-                              border: "1.5px solid transparent",
-                              fontSize: "13.5px",
-                              fontWeight: 800,
-                              cursor: "pointer",
-                            }}
-                          >
-                            Save &amp; Activate Credentials
-                          </button>
-                          <button
-                            type="button"
-                            className="glacier-btn"
-                            onClick={() => setSelectedCollegeForCred(null)}
-                            style={{
-                              padding: "0 18px",
-                              height: "46px",
-                              borderRadius: "10px",
-                              border: "1.5px solid #cbd5e1",
-                              background: "#ffffff",
-                              color: "#475569",
-                              fontSize: "13px",
-                              fontWeight: 700,
-                              cursor: "pointer",
-                            }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── TAB 5: TEAMS ROUND CONTROL & COLLECTED ROUND LINKS ── */}
-            {activeTab === "teams" && (() => {
-              const editionTabs =
-                editions.length > 0
-                  ? editions.map((ed) => ({ slug: ed.slug, label: ed.title }))
-                  : [
-                      { slug: "shepitch_chennai", label: "ShePitch Chennai Edition 2" },
-                      { slug: "hackpick", label: "HackPick 2026" },
-                      { slug: "shepitch_coimbatore", label: "ShePitch Coimbatore Edition" },
-                    ];
-
-              const filteredTeamsForEvent = visibleRegistrations.filter((r) => {
-                const matchesEv =
-                  teamsEventFilter === "all" ||
-                  r.event_name === teamsEventFilter ||
-                  (teamsEventFilter === "shepitch_chennai" && r.event_name === "shepitch");
-                if (!matchesEv) return false;
-                const q = teamsSearchQuery.trim().toLowerCase();
-                if (!q) return true;
-                return (
-                  r.team_name.toLowerCase().includes(q) ||
-                  r.college_name.toLowerCase().includes(q) ||
-                  r.leader_name.toLowerCase().includes(q) ||
-                  r.domain.toLowerCase().includes(q) ||
-                  r.id.toLowerCase().includes(q)
-                );
-              });
-
-              const activeTeamsList = filteredTeamsForEvent.slice(
-                (teamsPage - 1) * PAGE_SIZE,
-                teamsPage * PAGE_SIZE
-              );
-
-              const activeLinksList = filteredTeamsForEvent.slice(
-                (linksPage - 1) * PAGE_SIZE,
-                linksPage * PAGE_SIZE
-              );
-
-              return (
-                <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                  {/* Top Sub-Tab Bar: Round Status Updates vs Collected Round Links */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "20px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "16px 22px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "12px",
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className="glacier-btn"
-                        onClick={() => setTeamsSubTab("statuses")}
-                        style={{
-                          padding: "10px 18px",
-                          borderRadius: "10px",
-                          border: teamsSubTab === "statuses" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                          background: teamsSubTab === "statuses" ? LOGO_GRADIENT : "#f8fafc",
-                          color: teamsSubTab === "statuses" ? "#ffffff" : "#334155",
-                          fontSize: "13px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Round Status Management
-                      </button>
-                      <button
-                        type="button"
-                        className="glacier-btn"
-                        onClick={() => setTeamsSubTab("links")}
-                        style={{
-                          padding: "10px 18px",
-                          borderRadius: "10px",
-                          border: teamsSubTab === "links" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                          background: teamsSubTab === "links" ? LOGO_GRADIENT : "#f8fafc",
-                          color: teamsSubTab === "links" ? "#ffffff" : "#334155",
-                          fontSize: "13px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Collected Round Links
-                      </button>
-                    </div>
-
-                    <input
-                      type="text"
-                      placeholder="Search team, college, ID, or domain..."
-                      value={teamsSearchQuery}
-                      onChange={(e) => {
-                        setTeamsSearchQuery(e.target.value);
-                        setTeamsPage(1);
-                        setLinksPage(1);
-                      }}
-                      style={{
-                        width: "100%",
-                        maxWidth: "300px",
-                        height: "40px",
-                        padding: "0 14px",
-                        borderRadius: "10px",
-                        border: "1.5px solid #cbd5e1",
-                        fontSize: "13px",
-                        outline: "none",
-                      }}
-                    />
-                  </div>
-
-                  {/* Separate Event Tabs (ShePitch Chennai Edition 2, HackPick 2026, & Dynamic Editions) */}
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    {[...editionTabs, { slug: "all", label: "All Competitions" }].map((ev) => {
-                      const isSel = teamsEventFilter === ev.slug;
-                      return (
-                        <button
-                          key={ev.slug}
-                          type="button"
-                          className="glacier-btn"
-                          onClick={() => {
-                            setTeamsEventFilter(ev.slug);
-                            setTeamsPage(1);
-                            setLinksPage(1);
-                          }}
-                          style={{
-                            padding: "9px 16px",
-                            borderRadius: "10px",
-                            border: isSel ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                            background: isSel ? LOGO_GRADIENT : "#ffffff",
-                            color: isSel ? "#ffffff" : "#334155",
-                            fontSize: "12.5px",
-                            fontWeight: 800,
-                            cursor: "pointer",
-                          }}
-                        >
-                          {ev.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Sub-Tab 1: Update Team Round Statuses (Reflects Live in Team Members' Portal) */}
-                  {teamsSubTab === "statuses" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                      {activeTeamsList.length === 0 ? (
-                        <div style={{ background: "#ffffff", borderRadius: "20px", border: "1.5px solid #e2e8f0", padding: "50px 24px", textAlign: "center", color: "#64748b" }}>
-                          No squads enrolled for this competition filter yet.
-                        </div>
-                      ) : (
-                        activeTeamsList.map((team, tIdx) => {
-                          const teamOrderNum = (teamsPage - 1) * PAGE_SIZE + tIdx + 1;
-                          return (
-                            <div
-                              key={team.id}
-                              className="glacier-card"
-                              style={{
-                                background: "#ffffff",
-                                borderRadius: "20px",
-                                border: "1.5px solid #e2e8f0",
-                                padding: "22px 24px",
-                                overflow: "visible",
-                              }}
-                            >
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "14px" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                                  <div
-                                    style={{
-                                      width: "36px",
-                                      height: "36px",
-                                      borderRadius: "50%",
-                                      background: LOGO_GRADIENT,
-                                      color: "#ffffff",
-                                      fontSize: "12px",
-                                      fontWeight: 900,
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      flexShrink: 0,
-                                    }}
-                                  >
-                                    {String(teamOrderNum).padStart(2, "0")}
-                                  </div>
-                                  <div>
-                                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                      <h4 style={{ fontSize: "16.5px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
-                                        {team.team_name}
-                                      </h4>
-                                      <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px", background: "#f1f5f9", color: "#475569" }}>
-                                        {team.id}
-                                      </span>
-                                    </div>
-                                    <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "2px" }}>
-                                      {team.college_name} • {team.domain} {team.track ? `• ${team.track}` : ""} • {team.team_size} Members
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <span
-                                  style={{
-                                    padding: "5px 12px",
-                                    borderRadius: "8px",
-                                    background: "#f8fafc",
-                                    border: "1px solid #cbd5e1",
-                                    fontSize: "12px",
-                                    fontWeight: 800,
-                                    color: "#0f172a",
-                                  }}
-                                >
-                                  {team.round_status || "Round 1 (PPT & Video Submission)"}
-                                </span>
-                              </div>
-
-                              {/* Members Chips */}
-                              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "16px" }}>
-                                {(team.members || []).map((m, idx) => (
-                                  <span
-                                    key={idx}
-                                    style={{
-                                      fontSize: "11.5px",
-                                      fontWeight: 600,
-                                      padding: "4px 10px",
-                                      borderRadius: "6px",
-                                      background: "#f8fafc",
-                                      border: "1px solid #e2e8f0",
-                                      color: "#334155",
-                                    }}
-                                  >
-                                    {m.name} ({m.email})
-                                  </span>
-                                ))}
-                              </div>
-
-                              {/* Live Round Controls (Updates All Team Members Immediately) */}
-                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "12px" }}>
-                                <div>
-                                  <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                    Update Round Status (Live in Student Portal)
-                                  </label>
-                                  <CustomSelect
-                                    compact
-                                    options={ROUND_STATUS_OPTIONS}
-                                    value={team.round_status || "Round 1 (PPT & Video Submission)"}
-                                    onChange={(val) => handleUpdateTeamStatus(team.id, { round_status: val })}
-                                    disabled={updatingTeamId === team.id}
-                                    placeholder="Select evaluation stage..."
-                                  />
-                                </div>
-
-                                <div>
-                                  <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                    Jury Feedback
-                                  </label>
-                                  <input
-                                    type="text"
-                                    placeholder="Enter feedback for team members..."
-                                    defaultValue={team.jury_feedback || ""}
-                                    onBlur={(e) => {
-                                      const val = e.target.value.trim();
-                                      if (val !== (team.jury_feedback || "")) {
-                                        handleUpdateTeamStatus(team.id, { jury_feedback: val });
-                                      }
-                                    }}
-                                    style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", fontSize: "12.5px", outline: "none" }}
-                                  />
-                                </div>
-
-                                <div>
-                                  <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "5px" }}>
-                                    Internship Purpose / Reason (Selected or Not)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    placeholder="Why selected / not selected for internship..."
-                                    defaultValue={team.internship_reason || ""}
-                                    onBlur={(e) => {
-                                      const val = e.target.value.trim();
-                                      if (val !== (team.internship_reason || "")) {
-                                        handleUpdateTeamStatus(team.id, { internship_reason: val });
-                                      }
-                                    }}
-                                    style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", fontSize: "12.5px", outline: "none" }}
-                                  />
-                                </div>
-                              </div>
-
-                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
-                                <AnimatedCheckbox
-                                  checked={!!team.internship_selected}
-                                  disabled={updatingTeamId === team.id}
-                                  onChange={() => {
-                                    void handleUpdateTeamStatus(team.id, { internship_selected: !team.internship_selected });
-                                  }}
-                                  label="Internship Selected"
-                                  subLabel="Visible to all team members & college portal"
-                                />
-                                <AnimatedCheckbox
-                                  checked={!!team.certificate_issued || !!team.is_past_event}
-                                  disabled={updatingTeamId === team.id}
-                                  onChange={() => {
-                                    const nextChecked = !(!!team.certificate_issued || !!team.is_past_event);
-                                    void handleUpdateTeamStatus(team.id, {
-                                      certificate_issued: nextChecked,
-                                      is_past_event: nextChecked,
-                                      certificate_title: team.certificate_title || `${formatEventName(team.event_name)} — Official Certificate`,
-                                      certificate_issued_at: nextChecked ? new Date().toISOString() : "",
-                                    });
-                                  }}
-                                  label="Issue Certificate & Mark Past Event"
-                                  subLabel="Sends certificate to all squad members"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-
-                      <TablePagination
-                        currentPage={teamsPage}
-                        totalItems={filteredTeamsForEvent.length}
-                        pageSize={PAGE_SIZE}
-                        onPageChange={setTeamsPage}
-                        itemName="teams"
-                      />
-                    </div>
-                  )}
-
-                  {/* Sub-Tab 2: Collected Round Links (View Per Event & Per Round) */}
-                  {teamsSubTab === "links" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                      {activeLinksList.length === 0 ? (
-                        <div style={{ background: "#ffffff", borderRadius: "20px", border: "1.5px solid #e2e8f0", padding: "50px 24px", textAlign: "center", color: "#64748b" }}>
-                          No squads found under this event.
-                        </div>
-                      ) : (
-                        activeLinksList.map((team) => {
-                          const subs = team.round_submissions || {};
-                          return (
-                            <div
-                              key={team.id}
-                              className="glacier-card"
-                              style={{
-                                background: "#ffffff",
-                                borderRadius: "20px",
-                                border: "1.5px solid #e2e8f0",
-                                padding: "22px 24px",
-                              }}
-                            >
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "16px", paddingBottom: "12px", borderBottom: "1px solid #f1f5f9" }}>
-                                <div>
-                                  <h4 style={{ fontSize: "16.5px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
-                                    {team.team_name} <span style={{ fontSize: "12px", fontWeight: 600, color: "#64748b" }}>({formatEventName(team.event_name)})</span>
-                                  </h4>
-                                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                                    {team.college_name} • Leader: {team.leader_name} ({team.leader_email})
-                                  </div>
-                                </div>
-                                <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.08)", padding: "4px 10px", borderRadius: "6px" }}>
-                                  {team.round_status || "Round 1 Active"}
-                                </span>
-                              </div>
-
-                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
-                                {/* Round 1 Links */}
-                                <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "8px" }}>
-                                    Round 1 • PPT &amp; Video Links
-                                  </div>
-                                  {subs.round1?.pptLink || subs.round1?.videoLink ? (
-                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12.5px" }}>
-                                      {subs.round1.pptLink && (
-                                        <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ color: "#7C3AED", fontWeight: 700, wordBreak: "break-all" }}>
-                                          PPT / Drive Link ↗
-                                        </a>
-                                      )}
-                                      {subs.round1.videoLink && (
-                                        <a href={subs.round1.videoLink} target="_blank" rel="noopener noreferrer" style={{ color: "#2563EB", fontWeight: 700, wordBreak: "break-all" }}>
-                                          Video Link ↗
-                                        </a>
-                                      )}
-                                      {subs.round1.submittedAt && (
-                                        <span style={{ fontSize: "11px", color: "#64748b" }}>
-                                          Submitted {new Date(subs.round1.submittedAt).toLocaleString("en-IN")}
-                                        </span>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span style={{ fontSize: "12px", color: "#94a3b8" }}>No Round 1 links submitted yet</span>
-                                  )}
-                                </div>
-
-                                {/* Round 2 Links */}
-                                <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "8px" }}>
-                                    Round 2 • Prototype &amp; Demo Video
-                                  </div>
-                                  {subs.round2?.prototypeLink || subs.round2?.videoLink ? (
-                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12.5px" }}>
-                                      {subs.round2.prototypeLink && (
-                                        <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ color: "#7C3AED", fontWeight: 700, wordBreak: "break-all" }}>
-                                          Prototype Repo / URL ↗
-                                        </a>
-                                      )}
-                                      {subs.round2.videoLink && (
-                                        <a href={subs.round2.videoLink} target="_blank" rel="noopener noreferrer" style={{ color: "#2563EB", fontWeight: 700, wordBreak: "break-all" }}>
-                                          Explanation Video ↗
-                                        </a>
-                                      )}
-                                      {subs.round2.submittedAt && (
-                                        <span style={{ fontSize: "11px", color: "#64748b" }}>
-                                          Submitted {new Date(subs.round2.submittedAt).toLocaleString("en-IN")}
-                                        </span>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span style={{ fontSize: "12px", color: "#94a3b8" }}>No Round 2 links submitted yet</span>
-                                  )}
-                                </div>
-
-                                {/* Round 3 Links */}
-                                <div style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", marginBottom: "8px" }}>
-                                    Round 3 • Jury Presentation Deck
-                                  </div>
-                                  {subs.round3?.deckLink ? (
-                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12.5px" }}>
-                                      <a href={subs.round3.deckLink} target="_blank" rel="noopener noreferrer" style={{ color: "#7C3AED", fontWeight: 700, wordBreak: "break-all" }}>
-                                        Jury Presentation Deck ↗
-                                      </a>
-                                      {subs.round3.notes && (
-                                        <span style={{ fontSize: "11.5px", color: "#475569" }}>Notes: {subs.round3.notes}</span>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span style={{ fontSize: "12px", color: "#94a3b8" }}>No Round 3 submission yet</span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-
-                      <TablePagination
-                        currentPage={linksPage}
-                        totalItems={filteredTeamsForEvent.length}
-                        pageSize={PAGE_SIZE}
-                        onPageChange={setLinksPage}
-                        itemName="team submissions"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* ── TAB 6: EVENT EDITIONS & VERSION ARCHIVES ── */}
-            {activeTab === "editions" && (() => {
-              const shownEditions = editions.filter((ed) =>
-                editionsSubTab === "past" ? ed.status === "past" : ed.status !== "past"
-              );
-
-              return (
-                <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                  {/* Header Switcher + Create Next Edition Button */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "20px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "16px 24px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "12px",
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className="glacier-btn"
-                        onClick={() => setEditionsSubTab("active")}
-                        style={{
-                          padding: "10px 18px",
-                          borderRadius: "10px",
-                          border: editionsSubTab === "active" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                          background: editionsSubTab === "active" ? LOGO_GRADIENT : "#f8fafc",
-                          color: editionsSubTab === "active" ? "#ffffff" : "#334155",
-                          fontSize: "13px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Active &amp; Upcoming Versions ({editions.filter((e) => e.status !== "past").length})
-                      </button>
-                      <button
-                        type="button"
-                        className="glacier-btn"
-                        onClick={() => setEditionsSubTab("past")}
-                        style={{
-                          padding: "10px 18px",
-                          borderRadius: "10px",
-                          border: editionsSubTab === "past" ? "1.5px solid #7C3AED" : "1.5px solid #e2e8f0",
-                          background: editionsSubTab === "past" ? LOGO_GRADIENT : "#f8fafc",
-                          color: editionsSubTab === "past" ? "#ffffff" : "#334155",
-                          fontSize: "13px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Past Versions Archive ({editions.filter((e) => e.status === "past").length})
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="admin-studio-btn primary"
-                      onClick={() => {
-                        if (showCreateEditionForm) {
-                          setShowCreateEditionForm(false);
-                          setEditingSlug(null);
-                        } else {
-                          setEditingSlug(null);
-                          setEditingRegistrationClosed(false);
-                          setStudioSection("identity");
-                          applyEditionSeriesDefaults("shepitch_chennai");
-                          setShowCreateEditionForm(true);
-                        }
-                      }}
-                    >
-                      {showCreateEditionForm ? "Close Event Studio" : "+ Create Next Event Version"}
-                    </button>
-                  </div>
-
-                  {editionMsg && (
-                    <div style={{ padding: "12px 18px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #86efac", color: "#15803d", fontSize: "13.5px", fontWeight: 700 }}>
-                      ✓ {editionMsg}
-                    </div>
-                  )}
-
+            {(activeTab === "shepitch" || activeTab === "hackpick") && (
+              <div style={{ marginBottom: showCreateEditionForm ? "24px" : 0 }}>
                   {/* Section-Wise Professional Event Creation & Editing Studio */}
                   {showCreateEditionForm && (() => {
                     const STUDIO_STEPS: Array<{
@@ -6494,7 +3446,8 @@ export default function MyAdminPage() {
                                     compact
                                     value={newEdStatus}
                                     options={[
-                                      { value: "active", label: "Active (Open Now)" },
+                                      { value: "draft", label: "Draft (Hidden in Admin Until Launch)" },
+                                      { value: "active", label: "Active (Live on Events Hub)" },
                                       { value: "upcoming", label: "Upcoming (Preview)" },
                                       { value: "past", label: "Past (Archived)" },
                                     ]}
@@ -7296,230 +4249,131 @@ export default function MyAdminPage() {
                     );
                   })()}
 
-                  {/* Editions Cards List */}
-                  {shownEditions.length === 0 ? (
-                    <div style={{ background: "#ffffff", borderRadius: "20px", border: "1.5px solid #e2e8f0", padding: "50px 24px", textAlign: "center", color: "#64748b" }}>
-                      {editionsSubTab === "past"
-                        ? "No past editions archived yet. You can archive any completed edition to preserve all its records here."
-                        : "No active or upcoming editions configured."}
+              </div>
+            )}
+
+            {/* ── TAB 2: SHEPITCH EVENT WORKSPACE (CHENNAI EDITION | COIMBATORE EDITION) ── */}
+            {activeTab === "shepitch" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "18px",
+                    border: "1.5px solid #e2e8f0",
+                    padding: "14px 18px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                      Select ShePitch Edition Workspace
                     </div>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                      {shownEditions.map((ed) => {
-                        const edTeams = visibleRegistrations.filter(
-                          (r) =>
-                            r.event_name === ed.slug ||
-                            (ed.slug === "shepitch_chennai" && r.event_name === "shepitch")
-                        );
-                        const edRevenue = edTeams.reduce((s, r) => s + (r.amount_paid || 0), 0);
-                        const edColleges = new Set(edTeams.map((r) => r.college_name.trim().toLowerCase()).filter(Boolean)).size;
-                        const isInspecting = selectedEditionInspect === ed.slug;
-
-                        return (
-                          <div
-                            key={ed.slug}
-                            className="glacier-card"
-                            style={{
-                              background: "#ffffff",
-                              borderRadius: "22px",
-                              border: "1.5px solid #e2e8f0",
-                              padding: "24px",
-                            }}
-                          >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px", marginBottom: "16px" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                                <div
-                                  style={{
-                                    width: "44px",
-                                    height: "44px",
-                                    borderRadius: "50%",
-                                    background: LOGO_GRADIENT,
-                                    color: "#ffffff",
-                                    fontSize: "14px",
-                                    fontWeight: 900,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  E{ed.editionNumber}
-                                </div>
-                                <div>
-                                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                    <h3 style={{ fontSize: "19px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
-                                      {ed.title}
-                                    </h3>
-                                    <span style={{ fontSize: "11px", fontWeight: 800, padding: "3px 9px", borderRadius: "6px", background: ed.status === "upcoming" ? "#fef3c7" : "#f1f5f9", color: ed.status === "upcoming" ? "#92400e" : "#334155", border: ed.status === "upcoming" ? "1px solid #fcd34d" : "1px solid #cbd5e1", textTransform: "uppercase" }}>
-                                      {ed.status}
-                                    </span>
-                                    {ed.registrationClosed && (
-                                      <span style={{ fontSize: "11px", fontWeight: 800, padding: "3px 9px", borderRadius: "6px", background: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca", textTransform: "uppercase" }}>
-                                        Registration Stopped
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div style={{ fontSize: "13px", color: "#64748b", marginTop: "3px" }}>
-                                    {ed.tagline} • ₹{ed.feeAmount} ({ed.pricingMode === "per_member" ? "per member" : "flat team"}) • {ed.teamSizeMin}–{ed.teamSizeMax} Members
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                                <button
-                                  type="button"
-                                  className="admin-studio-btn sm"
-                                  onClick={() => openEditEditionStudio(ed)}
-                                  style={{ borderColor: "#7C3AED", color: "#7C3AED", background: "#f5f3ff" }}
-                                >
-                                  ✎ Edit Event Details
-                                </button>
-                                {ed.status === "active" && (
-                                  <button
-                                    type="button"
-                                    className="glacier-btn"
-                                    onClick={() => handleToggleEditionRegistration(ed.slug, !ed.registrationClosed)}
-                                    style={{
-                                      padding: "8px 12px",
-                                      borderRadius: "8px",
-                                      border: ed.registrationClosed ? "1px solid #10b981" : "1px solid #fecaca",
-                                      background: ed.registrationClosed ? "#ecfdf5" : "#fef2f2",
-                                      color: ed.registrationClosed ? "#047857" : "#dc2626",
-                                      fontSize: "12px",
-                                      fontWeight: 800,
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    {ed.registrationClosed ? "Reopen Registration" : "Stop Registration"}
-                                  </button>
-                                )}
-                                {ed.status !== "active" && (
-                                  <button
-                                    type="button"
-                                    className="glacier-btn"
-                                    onClick={() => handleUpdateEditionStatus(ed.slug, "active")}
-                                    style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
-                                  >
-                                    Set Active
-                                  </button>
-                                )}
-                                {ed.status === "active" && (
-                                  <button
-                                    type="button"
-                                    className="glacier-btn"
-                                    onClick={() => handleUpdateEditionStatus(ed.slug, "upcoming")}
-                                    style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
-                                  >
-                                    Set Upcoming
-                                  </button>
-                                )}
-                                {ed.status !== "past" && (
-                                  <button
-                                    type="button"
-                                    className="glacier-btn"
-                                    onClick={() => handleUpdateEditionStatus(ed.slug, "past")}
-                                    style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
-                                  >
-                                    Archive as Past Version
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="admin-studio-btn sm primary"
-                                  onClick={() => {
-                                    setEditingSlug(null);
-                                    setEditingRegistrationClosed(false);
-                                    setStudioSection("identity");
-                                    applyEditionSeriesDefaults(ed.series);
-                                    setShowCreateEditionForm(true);
-                                    window.scrollTo({ top: 0, behavior: "smooth" });
-                                  }}
-                                >
-                                  + Launch Next Edition
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Edition Metrics Strip */}
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px", padding: "14px 16px", background: "#f8fafc", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "14px" }}>
-                              <div>
-                                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block" }}>Enrolled Squads</span>
-                                <strong style={{ fontSize: "18px", color: "#0f172a" }}>{edTeams.length} Teams</strong>
-                              </div>
-                              <div>
-                                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block" }}>Revenue Collected</span>
-                                <strong style={{ fontSize: "18px", color: "#059669" }}>₹{edRevenue}</strong>
-                              </div>
-                              <div>
-                                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block" }}>Participating Colleges</span>
-                                <strong style={{ fontSize: "18px", color: "#0f172a" }}>{edColleges} Colleges</strong>
-                              </div>
-                              <div>
-                                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block" }}>Edition Slug</span>
-                                <code style={{ fontSize: "12px", color: "#334155", fontWeight: 700 }}>{ed.slug}</code>
-                              </div>
-                            </div>
-
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                              <span style={{ fontSize: "12.5px", color: "#475569" }}>{ed.description}</span>
-                              <button
-                                type="button"
-                                className="glacier-btn"
-                                onClick={() => setSelectedEditionInspect(isInspecting ? null : ed.slug)}
-                                style={{ padding: "7px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
-                              >
-                                {isInspecting ? "Hide Full Records ▲" : `Inspect All ${edTeams.length} Stored Records ▾`}
-                              </button>
-                            </div>
-
-                            {/* Expanded Stored Records Inspector */}
-                            {isInspecting && (
-                              <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
-                                {edTeams.length === 0 ? (
-                                  <div style={{ fontSize: "13px", color: "#64748b", padding: "14px", background: "#f8fafc", borderRadius: "10px" }}>
-                                    No teams recorded under this edition yet.
-                                  </div>
-                                ) : (
-                                  <div style={{ overflowX: "auto", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
-                                    <table style={{ width: "100%", minWidth: "680px", borderCollapse: "collapse", textAlign: "left", fontSize: "12.5px" }}>
-                                      <thead>
-                                        <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#64748b", fontSize: "11px", fontWeight: 800, textTransform: "uppercase" }}>
-                                          <th style={{ padding: "10px 14px" }}>Team &amp; ID</th>
-                                          <th style={{ padding: "10px 14px" }}>College</th>
-                                          <th style={{ padding: "10px 14px" }}>Round Outcome</th>
-                                          <th style={{ padding: "10px 14px" }}>Internship</th>
-                                          <th style={{ padding: "10px 14px" }}>Amount</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {edTeams.map((t) => (
-                                          <tr key={t.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                                            <td style={{ padding: "10px 14px" }}>
-                                              <strong style={{ color: "#0f172a" }}>{t.team_name}</strong>
-                                              <div style={{ fontSize: "11px", color: "#64748b" }}>{t.id} • {t.domain}</div>
-                                            </td>
-                                            <td style={{ padding: "10px 14px", color: "#334155" }}>{t.college_name}</td>
-                                            <td style={{ padding: "10px 14px", color: "#0f172a", fontWeight: 600 }}>{t.round_status || "Round 1"}</td>
-                                            <td style={{ padding: "10px 14px", color: t.internship_selected ? "#059669" : "#64748b", fontWeight: 700 }}>
-                                              {t.internship_selected ? "Selected" : "—"}
-                                            </td>
-                                            <td style={{ padding: "10px 14px", fontWeight: 800, color: "#0f172a" }}>₹{t.amount_paid}</td>
-                                          </tr>
-                                        ))}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                    <div style={{ fontSize: "13px", color: "#64748b" }}>
+                      Each edition manages its own registrations, payments, colleges, emails, jury logins, and lifecycle.
                     </div>
-                  )}
+                  </div>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => setShepitchEditionTab("shepitch_chennai")}
+                      className="admin-studio-btn"
+                      style={
+                        shepitchEditionTab === "shepitch_chennai"
+                          ? { background: LOGO_GRADIENT, borderColor: "transparent", color: "#ffffff" }
+                          : undefined
+                      }
+                    >
+                      {currentShePitchChennaiTitle} (
+                      {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai")).length}
+                      )
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShepitchEditionTab("shepitch_coimbatore")}
+                      className="admin-studio-btn"
+                      style={
+                        shepitchEditionTab === "shepitch_coimbatore"
+                          ? { background: LOGO_GRADIENT, borderColor: "transparent", color: "#ffffff" }
+                          : undefined
+                      }
+                    >
+                      {currentShePitchCoimbatoreTitle} (
+                      {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_coimbatore")).length}
+                      )
+                    </button>
+                  </div>
                 </div>
-              );
-            })()}
+
+                <AdminEventWorkspace
+                  scope={shepitchEditionTab}
+                  title={shepitchEditionTab === "shepitch_chennai" ? currentShePitchChennaiTitle : currentShePitchCoimbatoreTitle}
+                  subtitle={
+                    shepitchEditionTab === "shepitch_chennai"
+                      ? "Flagship national women-led pitching edition in Chennai."
+                      : "Western Tamil Nadu women-led pitching edition in Coimbatore."
+                  }
+                  accentHex="#9333EA"
+                  accentGrad={LOGO_GRADIENT}
+                  registrations={visibleRegistrations}
+                  editions={editions}
+                  colleges={colleges}
+                  collegeCredentials={collegeCredentials}
+                  juries={juries}
+                  updatingTeamId={updatingTeamId}
+                  resendingEmail={resendingEmail}
+                  onUpdateTeamStatus={handleUpdateTeamStatus}
+                  onResendSingleEmail={handleResendSingleEmail}
+                  onBulkResendEventEmails={handleBulkResendEventEmails}
+                  onRefreshAll={refreshAllData}
+                  onAddCollege={handleAddCollegeDirect}
+                  onDeleteCollege={handleDeleteCollege}
+                  onSaveCollegeCredential={handleSaveCollegeCredentialDirect}
+                  onDeleteCollegeCredential={handleDeleteCollegeCred}
+                  onEditEdition={openEditEditionStudio}
+                  onLaunchNextEdition={handleLaunchNextEditionForSeries}
+                  onUpdateEditionStatus={handleUpdateEditionStatus}
+                  onToggleRegistrationClosed={handleToggleEditionRegistration}
+                  onRefreshJuries={fetchJuries}
+                  editionStudioNode={null}
+                />
+              </div>
+            )}
+
+            {/* ── TAB 3: HACKPICK CURRENT EDITION WORKSPACE ── */}
+            {activeTab === "hackpick" && (
+              <AdminEventWorkspace
+                scope="hackpick"
+                title={currentHackPickTitle}
+                subtitle={`${currentHackPickTitle} — registrations, payments, colleges, students list, emails, juries & edition launches.`}
+                accentHex="#2563EB"
+                accentGrad={HACKPICK_BLUE_GRADIENT}
+                registrations={visibleRegistrations}
+                editions={editions}
+                colleges={colleges}
+                collegeCredentials={collegeCredentials}
+                juries={juries}
+                updatingTeamId={updatingTeamId}
+                resendingEmail={resendingEmail}
+                onUpdateTeamStatus={handleUpdateTeamStatus}
+                onResendSingleEmail={handleResendSingleEmail}
+                onBulkResendEventEmails={handleBulkResendEventEmails}
+                onRefreshAll={refreshAllData}
+                onAddCollege={handleAddCollegeDirect}
+                onDeleteCollege={handleDeleteCollege}
+                onSaveCollegeCredential={handleSaveCollegeCredentialDirect}
+                onDeleteCollegeCredential={handleDeleteCollegeCred}
+                onEditEdition={openEditEditionStudio}
+                onLaunchNextEdition={handleLaunchNextEditionForSeries}
+                onUpdateEditionStatus={handleUpdateEditionStatus}
+                onToggleRegistrationClosed={handleToggleEditionRegistration}
+                onRefreshJuries={fetchJuries}
+                editionStudioNode={null}
+              />
+            )}
 
             {/* ── TAB 4: BREVO MAIL & DATABASE INFRASTRUCTURE ── */}
             {activeTab === "brevo-db" && (
@@ -7998,545 +4852,34 @@ export default function MyAdminPage() {
               </div>
             )}
 
-            {/* ── TAB 5: EMAILS SENT MONITOR ── */}
-            {activeTab === "emails-sent" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                {/* Top KPI Metrics Strip */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "16px",
-                  }}
-                >
-                  {/* Card 1: Total Processed */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: "1.5px solid #e2e8f0",
-                      borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
-                      TOTAL PROCESSED EMAILS
-                    </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#1e1b4b", marginTop: "4px" }}>
-                      {totalProcessedEmails}
-                    </div>
-                    <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px", fontWeight: 500 }}>
-                      All Enrolled Student Participants
-                    </div>
-                  </div>
 
-                  {/* Card 2: Delivered with Checkmark */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: "1.5px solid rgba(16, 185, 129, 0.3)",
-                      borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(16, 185, 129, 0.05)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "11.5px", color: "#059669", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
-                        DELIVERED SUCCESSFULLY
-                      </span>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#059669", marginTop: "4px" }}>
-                      {totalSentEmails}
-                    </div>
-                    <div style={{ fontSize: "12.5px", color: "#10b981", marginTop: "4px", fontWeight: 600 }}>
-                      Custom Domain Delivered (ugham.com)
-                    </div>
-                  </div>
 
-                  {/* Card 3: Pending / In Queue with Animated Loader */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: "1.5px solid rgba(245, 158, 11, 0.3)",
-                      borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(245, 158, 11, 0.05)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "11.5px", color: "#d97706", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
-                        PENDING / IN QUEUE
-                      </span>
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#d97706"
-                        strokeWidth="2.5"
-                        style={{ animation: totalPendingEmails > 0 ? "spin 1.5s linear infinite" : "none" }}
-                      >
-                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-                      </svg>
-                    </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#d97706", marginTop: "4px" }}>
-                      {totalPendingEmails}
-                    </div>
-                    <div style={{ fontSize: "12.5px", color: "#b45309", marginTop: "4px", fontWeight: 500 }}>
-                      Awaiting Dispatch Queue
-                    </div>
-                  </div>
-
-                  {/* Card 4: Failed / Not Sent with Reload Icon */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: totalFailedEmails > 0 ? "1.5px solid rgba(239, 68, 68, 0.3)" : "1.5px solid #e2e8f0",
-                      borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "11.5px", color: totalFailedEmails > 0 ? "#dc2626" : "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
-                        FAILED / NOT SENT
-                      </span>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={totalFailedEmails > 0 ? "#dc2626" : "#64748b"} strokeWidth="2.2">
-                        <polyline points="23 4 23 10 17 10"></polyline>
-                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                      </svg>
-                    </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: totalFailedEmails > 0 ? "#dc2626" : "#64748b", marginTop: "4px" }}>
-                      {totalFailedEmails}
-                    </div>
-                    <div style={{ fontSize: "12.5px", color: totalFailedEmails > 0 ? "#ef4444" : "#64748b", marginTop: "4px", fontWeight: 500 }}>
-                      {totalFailedEmails > 0 ? "Requires Manual Resend" : "Zero Delivery Errors"}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Instant Success Banner */}
-                {emailSendSuccessMsg && (
-                  <div
-                    style={{
-                      background: "rgba(16, 185, 129, 0.12)",
-                      border: "1.5px solid rgba(16, 185, 129, 0.3)",
-                      borderRadius: "14px",
-                      padding: "14px 20px",
-                      color: "#065f46",
-                      fontSize: "14px",
-                      fontWeight: 700,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                    }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <span>{emailSendSuccessMsg}</span>
-                  </div>
-                )}
-
-                {/* Table Card */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    borderRadius: "24px",
-                    border: "1.5px solid #e2e8f0",
-                    boxShadow: "0 4px 20px rgba(0,0,0,0.03)",
-                    overflow: "hidden",
-                  }}
-                >
-                  {/* Table Control Bar */}
-                  <div
-                    style={{
-                      padding: "20px 24px",
-                      borderBottom: "1.5px solid #f1f5f9",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "14px",
-                    }}
-                  >
-                    {/* Status Filter Capsules */}
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailFilterStatus("all");
-                          setEmailsPage(1);
-                        }}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "8px",
-                          border: "none",
-                          background: emailFilterStatus === "all" ? "var(--grad)" : "#f1f5f9",
-                          color: emailFilterStatus === "all" ? "#ffffff" : "#475569",
-                          fontWeight: 700,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        All Emails ({totalProcessedEmails})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailFilterStatus("sent");
-                          setEmailsPage(1);
-                        }}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "8px",
-                          border: "none",
-                          background: emailFilterStatus === "sent" ? "#059669" : "#f1f5f9",
-                          color: emailFilterStatus === "sent" ? "#ffffff" : "#475569",
-                          fontWeight: 700,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Delivered ({totalSentEmails})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailFilterStatus("pending");
-                          setEmailsPage(1);
-                        }}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "8px",
-                          border: "none",
-                          background: emailFilterStatus === "pending" ? "#d97706" : "#f1f5f9",
-                          color: emailFilterStatus === "pending" ? "#ffffff" : "#475569",
-                          fontWeight: 700,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        In Queue ({totalPendingEmails})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmailFilterStatus("failed");
-                          setEmailsPage(1);
-                        }}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "8px",
-                          border: "none",
-                          background: emailFilterStatus === "failed" ? "#dc2626" : "#f1f5f9",
-                          color: emailFilterStatus === "failed" ? "#ffffff" : "#475569",
-                          fontWeight: 700,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Failed ({totalFailedEmails})
-                      </button>
-                    </div>
-
-                    {/* Search Bar */}
-                    <div style={{ position: "relative", width: "280px" }}>
-                      <span
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "#94a3b8",
-                          display: "flex",
-                          alignItems: "center",
-                        }}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                          <circle cx="11" cy="11" r="8"></circle>
-                          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Search student, email, squad..."
-                        value={emailSearchQuery}
-                        onChange={(e) => {
-                          setEmailSearchQuery(e.target.value);
-                          setEmailsPage(1);
-                        }}
-                        style={{
-                          width: "100%",
-                          height: "40px",
-                          padding: "8px 14px 8px 38px",
-                          borderRadius: "12px",
-                          border: "1.5px solid #e2e8f0",
-                          fontSize: "13px",
-                          outline: "none",
-                          color: "#0f172a",
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Emails Table */}
-                  {filteredDispatchedEmails.length === 0 ? (
-                    <div style={{ padding: "60px 24px", textAlign: "center" }}>
-                      <div
-                        style={{
-                          width: "64px",
-                          height: "64px",
-                          borderRadius: "50%",
-                          background: "rgba(124, 58, 237, 0.08)",
-                          color: "#7C3AED",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          margin: "0 auto 16px",
-                        }}
-                      >
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                        </svg>
-                      </div>
-                      <h4 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
-                        No Email Records Dispatched Yet
-                      </h4>
-                      <p style={{ color: "#64748b", fontSize: "14px", margin: 0, maxWidth: "460px", marginLeft: "auto", marginRight: "auto" }}>
-                        When students register squads for ShePitch or HackPick, their official confirmation credentials emails will be tracked here in real time.
-                      </p>
-                    </div>
-                  ) : (
-                    <div style={{ overflowX: "auto" }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "13px" }}>
-                        <thead>
-                          <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0", color: "#64748b", fontWeight: 800, textTransform: "uppercase", fontSize: "11px", letterSpacing: "0.5px" }}>
-                            <th style={{ padding: "16px 20px" }}>Participant Student &amp; Email</th>
-                            <th style={{ padding: "16px 20px" }}>Squad &amp; Role</th>
-                            <th style={{ padding: "16px 20px" }}>Event Track</th>
-                            <th style={{ padding: "16px 20px" }}>Delivery Status</th>
-                            <th style={{ padding: "16px 20px" }}>Registered Date</th>
-                            <th style={{ padding: "16px 20px", textAlign: "center" }}>Instant Action</th>
-                          </tr>
-                        </thead>
-                        <tbody style={{ color: "#1e293b" }}>
-                          {paginatedEmails.map((item, idx) => (
-                            <tr
-                              key={`${item.registrationId}-${item.memberEmail}-${idx}`}
-                              style={{
-                                borderBottom: "1px solid #f1f5f9",
-                                transition: "background 0.15s ease",
-                              }}
-                              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(248, 250, 252, 0.8)")}
-                              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                            >
-                              {/* Participant & Email */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                                <div style={{ fontWeight: 800, fontSize: "14px", color: "#0f172a" }}>
-                                  {item.memberName}
-                                </div>
-                                <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace", marginTop: "2px" }}>
-                                  {item.memberEmail}
-                                </div>
-                              </td>
-
-                              {/* Squad & Role */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                                <div style={{ fontWeight: 700, color: "#1e1b4b" }}>
-                                  {item.teamName}
-                                </div>
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    padding: "2px 8px",
-                                    borderRadius: "6px",
-                                    fontSize: "11px",
-                                    fontWeight: 700,
-                                    marginTop: "4px",
-                                    background: item.role === "Leader" ? "rgba(124, 58, 237, 0.1)" : "rgba(100, 116, 139, 0.1)",
-                                    color: item.role === "Leader" ? "#7C3AED" : "#475569",
-                                  }}
-                                >
-                                  {item.role}
-                                </span>
-                              </td>
-
-                              {/* Event Track */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    padding: "3px 10px",
-                                    borderRadius: "6px",
-                                    fontSize: "11.5px",
-                                    fontWeight: 800,
-                                    background:
-                                      item.eventName === "shepitch_coimbatore"
-                                        ? "rgba(147, 51, 234, 0.12)"
-                                        : item.eventName === "shepitch_chennai" || item.eventName === "shepitch"
-                                        ? "rgba(192, 38, 211, 0.12)"
-                                        : "rgba(37, 99, 235, 0.12)",
-                                    color:
-                                      item.eventName === "shepitch_coimbatore"
-                                        ? "#9333EA"
-                                        : item.eventName === "shepitch_chennai" || item.eventName === "shepitch"
-                                        ? "#C026D3"
-                                        : "#2563EB",
-                                  }}
-                                >
-                                  {formatEventName(item.eventName)}
-                                </span>
-                                {item.track && (
-                                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "3px" }}>
-                                    {item.track}
-                                  </div>
-                                )}
-                              </td>
-
-                              {/* Delivery Status */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                                {item.status === "sent" && (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "6px",
-                                      padding: "4px 10px",
-                                      borderRadius: "6px",
-                                      fontSize: "12px",
-                                      fontWeight: 800,
-                                      background: "rgba(16, 185, 129, 0.12)",
-                                      color: "#059669",
-                                    }}
-                                  >
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                                      <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                    Delivered
-                                  </span>
-                                )}
-
-                                {(item.status === "pending" || item.status === "sending") && (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "6px",
-                                      padding: "4px 10px",
-                                      borderRadius: "6px",
-                                      fontSize: "12px",
-                                      fontWeight: 800,
-                                      background: "rgba(245, 158, 11, 0.12)",
-                                      color: "#d97706",
-                                    }}
-                                  >
-                                    <svg
-                                      width="13"
-                                      height="13"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2.5"
-                                      style={{ animation: "spin 1s linear infinite" }}
-                                    >
-                                      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-                                    </svg>
-                                    In Queue
-                                  </span>
-                                )}
-
-                                {item.status === "failed" && (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "6px",
-                                      padding: "4px 10px",
-                                      borderRadius: "6px",
-                                      fontSize: "12px",
-                                      fontWeight: 800,
-                                      background: "rgba(239, 68, 68, 0.12)",
-                                      color: "#dc2626",
-                                    }}
-                                  >
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                      <circle cx="12" cy="12" r="10"></circle>
-                                      <line x1="12" y1="8" x2="12" y2="12"></line>
-                                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                    </svg>
-                                    Failed / Not Sent
-                                  </span>
-                                )}
-                              </td>
-
-                              {/* Registered Date */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top", color: "#64748b", fontSize: "12.5px" }}>
-                                {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "Just Now"}
-                              </td>
-
-                              {/* Actions */}
-                              <td style={{ padding: "16px 20px", verticalAlign: "top", textAlign: "center" }}>
-                                <button
-                                  type="button"
-                                  disabled={resendingEmail === item.memberEmail}
-                                  onClick={() => handleResendSingleEmail(item.registrationId, item.memberEmail)}
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "6px",
-                                    padding: "7px 13px",
-                                    borderRadius: "10px",
-                                    border: "1px solid #e2e8f0",
-                                    background: "#ffffff",
-                                    color: "#334155",
-                                    fontSize: "12px",
-                                    fontWeight: 700,
-                                    cursor: resendingEmail === item.memberEmail ? "wait" : "pointer",
-                                    transition: "all 0.15s ease",
-                                  }}
-                                  title={`Resend confirmation email to ${item.memberEmail}`}
-                                >
-                                  <svg
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    style={{ animation: resendingEmail === item.memberEmail ? "spin 1s linear infinite" : "none" }}
-                                  >
-                                    <polyline points="23 4 23 10 17 10"></polyline>
-                                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                                  </svg>
-                                  <span>{resendingEmail === item.memberEmail ? "Sending..." : "Resend Email"}</span>
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <TablePagination
-                        currentPage={emailsPage}
-                        totalItems={filteredDispatchedEmails.length}
-                        pageSize={PAGE_SIZE}
-                        onPageChange={setEmailsPage}
-                        itemName="sent credentials & notices"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* ── TAB 7B: SUPPORT QUERY DESK (OPEN & SOLVED TICKETS) ── */}
+            {/* ── SUPPORT DESK (EVENT-WISE TICKETS & RESOLUTION) ── */}
             {activeTab === "support-queries" && (() => {
-              const openTickets = supportQueries.filter((q) => q.status === "open");
-              const solvedTickets = supportQueries.filter((q) => q.status === "solved");
+              const eventMenuTabs: Array<{ key: string; label: string }> = [
+                { key: "all", label: "All Events" },
+                { key: "shepitch_chennai", label: "ShePitch Chennai Edition" },
+                { key: "shepitch_coimbatore", label: "ShePitch Coimbatore Edition" },
+                { key: "hackpick", label: currentHackPickTitle },
+                ...editions
+                  .filter((ed) => ed.slug !== "shepitch_chennai" && ed.slug !== "shepitch_coimbatore" && ed.slug !== "hackpick")
+                  .map((ed) => ({ key: ed.slug, label: ed.title })),
+              ];
+
+              const ticketMatchesEvent = (ticket: SupportQueryRecord, key: string) => {
+                if (key === "all") return true;
+                const slug = (ticket.eventSlug || "").trim();
+                if (!slug) return false;
+                if (slug === key) return true;
+                if (key === "shepitch_chennai" || key === "shepitch_coimbatore" || key === "hackpick") {
+                  return matchesEventSeries(slug, key);
+                }
+                return false;
+              };
+
+              const eventScopedTickets = supportQueries.filter((q) => ticketMatchesEvent(q, supportEventTab));
+              const openTickets = eventScopedTickets.filter((q) => q.status === "open");
+              const solvedTickets = eventScopedTickets.filter((q) => q.status === "solved");
               const activeTicketsList = supportSubTab === "open" ? openTickets : solvedTickets;
               const safeSupportPage = Math.min(supportPage, Math.max(1, Math.ceil(activeTicketsList.length / PAGE_SIZE)));
               const pagedTickets = activeTicketsList.slice(
@@ -8545,7 +4888,39 @@ export default function MyAdminPage() {
               );
 
               return (
-                <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                  {/* Event Menu Filter Strip */}
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      borderRadius: "18px",
+                      border: "1.5px solid #e2e8f0",
+                      padding: "14px 16px",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: "8px",
+                      alignItems: "center",
+                    }}
+                  >
+                    {eventMenuTabs.map((tab) => {
+                      const count = supportQueries.filter((q) => ticketMatchesEvent(q, tab.key)).length;
+                      const isSel = supportEventTab === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => {
+                            setSupportEventTab(tab.key);
+                            setSupportPage(1);
+                          }}
+                          className={`admin-studio-btn sm ${isSel ? "primary" : ""}`}
+                        >
+                          {tab.label} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* Sub-tabs: Open Tickets / Solved Tickets */}
                   <div
                     style={{
@@ -8571,11 +4946,11 @@ export default function MyAdminPage() {
                           background: supportSubTab === "open" ? LOGO_GRADIENT : "#ffffff",
                           color: supportSubTab === "open" ? "#ffffff" : "#334155",
                           fontSize: "13px",
-                          fontWeight: 800,
+                          fontWeight: 700,
                           cursor: "pointer",
                         }}
                       >
-                        Open Queries ({openTickets.length})
+                        Open Tickets ({openTickets.length})
                       </button>
 
                       <button
@@ -8592,7 +4967,7 @@ export default function MyAdminPage() {
                           background: supportSubTab === "solved" ? LOGO_GRADIENT : "#ffffff",
                           color: supportSubTab === "solved" ? "#ffffff" : "#334155",
                           fontSize: "13px",
-                          fontWeight: 800,
+                          fontWeight: 700,
                           cursor: "pointer",
                         }}
                       >
@@ -8633,8 +5008,8 @@ export default function MyAdminPage() {
                       }}
                     >
                       {supportSubTab === "open"
-                        ? "No open participant support queries right now."
-                        : "No solved support tickets archived yet."}
+                        ? "No open participant support tickets for this event right now."
+                        : "No solved support tickets archived for this event yet."}
                     </div>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -8658,6 +5033,9 @@ export default function MyAdminPage() {
                                 <code style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED", background: "#f5f3ff", padding: "3px 8px", borderRadius: "6px" }}>
                                   {ticket.id}
                                 </code>
+                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#1d4ed8", background: "#eff6ff", padding: "3px 9px", borderRadius: "6px", border: "1px solid #bfdbfe" }}>
+                                  {ticket.eventName || formatEventName(ticket.eventSlug || "") || "General Event"}
+                                </span>
                                 <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", background: "#f1f5f9", padding: "3px 9px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
                                   {ticket.category}
                                 </span>

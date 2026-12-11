@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRegistrations } from "@/lib/db";
+import { getStudentProfilesByEmails } from "@/lib/studentProfile";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,15 @@ export async function GET(req: Request) {
     const internshipSelectedTeams = collegeTeams.filter((t) => t.internship_selected);
     const teamsWithFeedback = collegeTeams.filter((t) => !!t.jury_feedback);
 
+    const memberEmails: string[] = [];
+    collegeTeams.forEach((t) => {
+      if (t.leader_email) memberEmails.push(t.leader_email);
+      (t.members || []).forEach((m) => {
+        if (m.email) memberEmails.push(m.email);
+      });
+    });
+    const studentProfiles = await getStudentProfilesByEmails(memberEmails);
+
     return NextResponse.json({
       success: true,
       collegeName,
@@ -41,6 +51,7 @@ export async function GET(req: Request) {
       totalStudents,
       totalAmount,
       teams: collegeTeams,
+      studentProfiles,
       internshipSelectedTeams,
       teamsWithFeedback,
     });

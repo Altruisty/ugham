@@ -74,6 +74,45 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, status: finalStatus });
     }
 
+    if (action === "resendPendingEventEmails" && body.eventSlug) {
+      const targetSlug = String(body.eventSlug).toLowerCase();
+      const onlyUnsent = body.onlyUnsent !== false;
+      const list = await getRegistrations();
+      const matching = list.filter((r) => {
+        if (r.id.startsWith("UGH-TEST-")) return false;
+        const ev = (r.event_name || "").toLowerCase();
+        const matchesEv =
+          targetSlug === "shepitch_chennai"
+            ? ev === "shepitch_chennai" || ev === "shepitch" || ev.startsWith("shepitch_chennai_edition_")
+            : targetSlug === "shepitch_coimbatore"
+            ? ev === "shepitch_coimbatore" || ev.startsWith("shepitch_coimbatore_edition_")
+            : targetSlug === "hackpick"
+            ? ev === "hackpick" || ev.startsWith("hackpick_edition_")
+            : ev === targetSlug;
+        if (!matchesEv) return false;
+        if (!onlyUnsent) return true;
+        return r.email_status !== "sent";
+      });
+
+      let sentCount = 0;
+      let failedCount = 0;
+      for (const record of matching) {
+        const tasks = (record.members || []).map((m) => () => sendMemberWelcomeEmail(record, m));
+        const results = await sendSequentialEmails(tasks, 180);
+        const allOk = results.every((res) => res.success);
+        await updateEmailStatus(record.id, allOk ? "sent" : "failed");
+        if (allOk) sentCount += results.length;
+        else failedCount += results.filter((res) => !res.success).length;
+      }
+
+      return NextResponse.json({
+        success: true,
+        processedTeams: matching.length,
+        sentCount,
+        failedCount,
+      });
+    }
+
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

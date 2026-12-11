@@ -20,16 +20,7 @@ interface RoundInfo {
   venueNote?: string;
 }
 
-interface EventDetailsModalProps {
-  eventKey: DetailsEventKey | null;
-  customEdition?: EventEditionRecord | null;
-  liveFeeAmount?: number;
-  livePricingMode?: "per_member" | "flat_team";
-  onClose: () => void;
-  onProceedToRegister: (slug: DetailsEventKey, domainOverride?: string) => void;
-}
-
-type ModalSectionId =
+export type ModalSectionId =
   | "overview"
   | "how-it-works"
   | "rounds"
@@ -39,10 +30,20 @@ type ModalSectionId =
   | "timeline"
   | "contact";
 
+interface EventDetailsModalProps {
+  eventKey: DetailsEventKey | null;
+  initialSection?: ModalSectionId | null;
+  customEdition?: EventEditionRecord | null;
+  liveFeeAmount?: number;
+  livePricingMode?: "per_member" | "flat_team";
+  onClose: () => void;
+  onProceedToRegister: (slug: DetailsEventKey, domainOverride?: string) => void;
+}
+
 const SECTION_MENU: Array<{ id: ModalSectionId; num: string; label: string }> = [
-  { id: "rounds", num: "01", label: "3-Round Structure" },
-  { id: "overview", num: "02", label: "About & Highlights" },
-  { id: "how-it-works", num: "03", label: "How It Works" },
+  { id: "overview", num: "01", label: "About & Highlights" },
+  { id: "how-it-works", num: "02", label: "How It Works" },
+  { id: "rounds", num: "03", label: "3-Round Structure" },
   { id: "categories", num: "04", label: "Categories & Scope" },
   { id: "criteria", num: "05", label: "Evaluation Criteria" },
   { id: "prizes", num: "06", label: "Prizes & Why Join" },
@@ -352,13 +353,14 @@ const HACKPICK_CATEGORIES = [
 
 export default function EventDetailsModal({
   eventKey,
+  initialSection,
   customEdition,
   liveFeeAmount,
   livePricingMode,
   onClose,
   onProceedToRegister,
 }: EventDetailsModalProps) {
-  const [activeSection, setActiveSection] = useState<ModalSectionId>("rounds");
+  const [activeSection, setActiveSection] = useState<ModalSectionId>(initialSection || "overview");
   const [focusedRoundIdx, setFocusedRoundIdx] = useState<number | null>(null);
   const [shepitchTrackView, setShepitchTrackView] = useState<"business" | "innovation">("business");
   const [scrollDirection, setScrollDirection] = useState<"down" | "up">("down");
@@ -418,14 +420,14 @@ export default function EventDetailsModal({
   }, [computeRailTargets, getActiveScroller]);
 
   useEffect(() => {
-    setActiveSection("rounds");
+    setActiveSection(initialSection || "overview");
     setFocusedRoundIdx(null);
     setShepitchTrackView("business");
     targetProgressRef.current = [];
     currentProgressRef.current = [];
     setScrollDirection("down");
     lastScrollTopRef.current = 0;
-  }, [eventKey]);
+  }, [eventKey, initialSection]);
 
   useEffect(() => {
     railRefs.current = [];
@@ -477,11 +479,11 @@ export default function EventDetailsModal({
   const meta = customEdition?.metadata;
 
   const accentGrad = isSp
-    ? "linear-gradient(135deg, #C026D3 0%, #7C3AED 100%)"
-    : "linear-gradient(135deg, #2563EB 0%, #4F46E5 100%)";
-  const accentHex = isSp ? "#C026D3" : "#2563EB";
+    ? "linear-gradient(135deg, #EC4899 0%, #7C3AED 100%)"
+    : "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)";
+  const accentHex = isSp ? "#9333EA" : "#2563EB";
   const softTint = isSp ? "rgba(192, 38, 211, 0.08)" : "rgba(37, 99, 235, 0.08)";
-  const effectiveFee = customEdition?.feeAmount ?? liveFeeAmount ?? (isSp ? 99 : 199);
+  const effectiveFee = customEdition?.feeAmount ?? liveFeeAmount ?? (isSp ? 99 : 299);
   const effectivePricingMode = customEdition?.pricingMode ?? livePricingMode ?? (isSp ? "per_member" : "flat_team");
   const feeDisplay = `₹${effectiveFee} / ${effectivePricingMode === "flat_team" ? "Team" : "Student"}`;
 
@@ -588,13 +590,13 @@ export default function EventDetailsModal({
           </button>
         </div>
 
-        {/* Executive Hero Header (Desktop: Shown on Rounds Tab; Mobile: Smoothly Scrolls With Content) */}
+        {/* Executive Hero Header (Desktop: Shown on Section 01 Tab; Mobile: Smoothly Scrolls With Content) */}
         <div
-          className={`ed-exec-header ${activeSection !== "rounds" ? "ed-exec-mobile-only" : ""}`}
+          className={`ed-exec-header ${activeSection !== "overview" ? "ed-exec-mobile-only" : ""}`}
           style={{
             background: isSp
-              ? "linear-gradient(135deg, #1d0f3a 0%, #2e1065 65%, #4c1d95 100%)"
-              : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1e1b4b 100%)",
+              ? "linear-gradient(135deg, #1d0f3a 0%, #4c1d95 55%, #831843 100%)"
+              : "linear-gradient(135deg, #0b1120 0%, #172554 65%, #1d4ed8 100%)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "14px" }}>
@@ -700,7 +702,7 @@ export default function EventDetailsModal({
         </div>
 
         {/* Desktop Compact Bar for Sections 02–08 */}
-        {activeSection !== "rounds" && (
+        {activeSection !== "overview" && (
           <div className="ed-compact-bar ed-desktop-only-bar">
             <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
               <span
@@ -833,7 +835,156 @@ export default function EventDetailsModal({
             onScroll={updateScrollArrows}
             className="ed-content-canvas hide-scrollbar"
           >
-            {/* ── SECTION 01: UNIQUE 3-ROUND COMPETITION STRUCTURE ── */}
+            {/* ── SECTION 01: ABOUT & QUICK HIGHLIGHTS ── */}
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "overview" ? "is-active" : ""}`}>
+                <div>
+                  <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
+                    {isCustomBuilt && customEdition
+                      ? `ABOUT ${customEdition.title.toUpperCase()}`
+                      : isSp
+                      ? "ABOUT SHEPITCH"
+                      : "ABOUT HACKPICK"}
+                  </span>
+                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 0" }}>
+                    {isCustomBuilt && customEdition
+                      ? customEdition.tagline
+                      : isSp
+                      ? "Empowering Women Entrepreneurs & Innovators"
+                      : "Bridging Academic Knowledge & Real-World Industry Challenges"}
+                  </h4>
+                </div>
+
+                {meta?.bannerImage && (
+                  <div style={{ borderRadius: "16px", overflow: "hidden", border: "1px solid #e2e8f0", maxHeight: "220px" }}>
+                    <img src={meta.bannerImage} alt={displayTitle} style={{ width: "100%", height: "210px", objectFit: "cover", display: "block" }} />
+                  </div>
+                )}
+
+                <div style={{ padding: "20px", borderRadius: "18px", background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "14px", color: "#334155", lineHeight: 1.75, display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {isCustomBuilt && meta?.aboutText ? (
+                    <p style={{ margin: 0, whiteSpace: "pre-line" }}>{meta.aboutText}</p>
+                  ) : isCustomBuilt && customEdition ? (
+                    <p style={{ margin: 0 }}>{customEdition.description}</p>
+                  ) : isSp ? (
+                    <>
+                      <p style={{ margin: 0 }}>
+                        ShePitch is an initiative by <strong>UGHAM</strong> designed to empower women students by providing a platform to demonstrate their entrepreneurial thinking, creativity, technical knowledge, and innovation capabilities.
+                      </p>
+                      <p style={{ margin: 0 }}>
+                        The competition focuses on two important areas: <strong>Business Pitch</strong> (encouraging women to transform business ideas into viable business models and entrepreneurial ventures) and <strong>Innovation Pitch</strong> (encouraging women to develop creative ideas, innovative projects, and practical technology-driven solutions).
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p style={{ margin: 0 }}>
+                        HACKPICK is an innovation-driven event designed to bridge the gap between academic knowledge and real-world industry challenges.
+                      </p>
+                      <p style={{ margin: 0 }}>
+                        The event provides students with an opportunity to work on practical problem statements, think critically, develop creative solutions, and demonstrate their technical abilities.
+                      </p>
+                      <p style={{ margin: 0 }}>
+                        Unlike conventional competitions that focus only on presenting ideas, HACKPICK follows a structured approach that takes participants through problem identification, solution development, prototype designing, and working model implementation.
+                      </p>
+                      <p style={{ margin: 0 }}>
+                        Our objective is to encourage students to move beyond theoretical knowledge and develop solutions that have practical applications and industry relevance.
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "10px" }}>
+                    Quick Highlights
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "10px" }}>
+                    {(meta?.quickHighlights && meta.quickHighlights.length > 0
+                      ? meta.quickHighlights
+                      : isSp
+                      ? SHEPITCH_HIGHLIGHTS
+                      : HACKPICK_HIGHLIGHTS
+                    ).map((item, idx) => (
+                      <div
+                        key={item}
+                        className="ed-stagger-item"
+                        style={{
+                          animationDelay: `${idx * 75}ms`,
+                          padding: "12px 14px",
+                          borderRadius: "12px",
+                          background: "#ffffff",
+                          border: "1.5px solid #e2e8f0",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          fontSize: "13px",
+                          fontWeight: 700,
+                          color: "#0f172a",
+                        }}
+                      >
+                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: accentHex, flexShrink: 0 }} />
+                        <span>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+            {/* ── SECTION 02: HOW COMPETITION WORKS ── */}
+            <div className={`ed-tab-fade ed-section-pane ${activeSection === "how-it-works" ? "is-active" : ""}`}>
+                <div>
+                  <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
+                    END-TO-END PARTICIPANT JOURNEY
+                  </span>
+                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 0" }}>
+                    How {isCustomBuilt && customEdition ? customEdition.title : isSp ? "ShePitch" : "HACKPICK"} Works
+                  </h4>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
+                  {(meta?.howItWorks && meta.howItWorks.length > 0
+                    ? meta.howItWorks
+                    : isSp
+                    ? SHEPITCH_HOW_IT_WORKS
+                    : HACKPICK_HOW_IT_WORKS
+                  ).map((step, idx) => (
+                    <div
+                      key={`${step.step}-${idx}`}
+                      className="ed-stagger-item glacier-card"
+                      style={{
+                        animationDelay: `${idx * 85}ms`,
+                        padding: "18px",
+                        borderRadius: "16px",
+                        background: "#f8fafc",
+                        border: "1.5px solid #e2e8f0",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          alignSelf: "flex-start",
+                          fontSize: "11px",
+                          fontWeight: 900,
+                          padding: "4px 10px",
+                          borderRadius: "999px",
+                          background: accentGrad,
+                          color: "#ffffff",
+                        }}
+                      >
+                        STEP {step.step}
+                      </span>
+                      <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16px", color: "#0f172a" }}>
+                        {step.title}
+                      </strong>
+                      <p style={{ margin: 0, fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
+                        {step.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            {/* ── SECTION 03: UNIQUE 3-ROUND COMPETITION STRUCTURE ── */}
             <div className={`ed-tab-fade ed-section-pane ${activeSection === "rounds" ? "is-active" : ""}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
                   <div>
@@ -1164,149 +1315,6 @@ export default function EventDetailsModal({
                 </div>
               </div>
 
-            {/* ── SECTION 02: ABOUT & QUICK HIGHLIGHTS ── */}
-            <div className={`ed-tab-fade ed-section-pane ${activeSection === "overview" ? "is-active" : ""}`}>
-                <div>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
-                    {isCustomBuilt && customEdition
-                      ? `ABOUT ${customEdition.title.toUpperCase()}`
-                      : isSp
-                      ? "ABOUT SHEPITCH CHENNAI EDITION - 2"
-                      : "ABOUT HACKPICK CHENNAI EDITION"}
-                  </span>
-                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 0" }}>
-                    {isCustomBuilt && customEdition
-                      ? customEdition.tagline
-                      : isSp
-                      ? "Empowering Women Innovators & Founders"
-                      : "Turn Industry Challenges Into Working Prototypes"}
-                  </h4>
-                </div>
-
-                {meta?.bannerImage && (
-                  <div style={{ borderRadius: "16px", overflow: "hidden", border: "1px solid #e2e8f0", maxHeight: "220px" }}>
-                    <img src={meta.bannerImage} alt={displayTitle} style={{ width: "100%", height: "210px", objectFit: "cover", display: "block" }} />
-                  </div>
-                )}
-
-                <div style={{ padding: "20px", borderRadius: "18px", background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "14px", color: "#334155", lineHeight: 1.75, display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {isCustomBuilt && meta?.aboutText ? (
-                    <p style={{ margin: 0, whiteSpace: "pre-line" }}>{meta.aboutText}</p>
-                  ) : isCustomBuilt && customEdition ? (
-                    <p style={{ margin: 0 }}>{customEdition.description}</p>
-                  ) : isSp ? (
-                    <>
-                      <p style={{ margin: 0 }}>
-                        ShePitch is a national-level women&apos;s pitching competition designed to encourage women students and aspiring innovators to transform their ideas, develop innovative solutions, explore entrepreneurship, and showcase their talents before industry experts, mentors, and investors.
-                      </p>
-                      <p style={{ margin: 0 }}>
-                        An initiative by <strong>UGHAM Innovation OPC Private Limited</strong>, ShePitch focuses on two core areas: <strong>Business Pitch</strong> (viable business models and entrepreneurial ventures) and <strong>Innovation Pitch</strong> (creative ideas, innovative projects, and technology-driven solutions).
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p style={{ margin: 0 }}>
-                        HACKPICK Chennai Edition is a national-level industry problem-solving hackathon bridging academic knowledge and real-world industry challenges. Students identify practical problems, think critically, build functional prototypes, and unlock stipend and project internship opportunities.
-                      </p>
-                      <p style={{ margin: 0 }}>
-                        Unlike conventional idea-only competitions, HACKPICK takes participants step-by-step through problem identification, solution development, prototype designing, and working model implementation — organised by <strong>Altruisty Innovation Private Limited</strong>.
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                <div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "10px" }}>
-                    Quick Highlights
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "10px" }}>
-                    {(meta?.quickHighlights && meta.quickHighlights.length > 0
-                      ? meta.quickHighlights
-                      : isSp
-                      ? SHEPITCH_HIGHLIGHTS
-                      : HACKPICK_HIGHLIGHTS
-                    ).map((item, idx) => (
-                      <div
-                        key={item}
-                        className="ed-stagger-item"
-                        style={{
-                          animationDelay: `${idx * 75}ms`,
-                          padding: "12px 14px",
-                          borderRadius: "12px",
-                          background: "#ffffff",
-                          border: "1.5px solid #e2e8f0",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "10px",
-                          fontSize: "13px",
-                          fontWeight: 700,
-                          color: "#0f172a",
-                        }}
-                      >
-                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: accentHex, flexShrink: 0 }} />
-                        <span>{item}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-            {/* ── SECTION 03: HOW COMPETITION WORKS ── */}
-            <div className={`ed-tab-fade ed-section-pane ${activeSection === "how-it-works" ? "is-active" : ""}`}>
-                <div>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.7px" }}>
-                    END-TO-END PARTICIPANT JOURNEY
-                  </span>
-                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 0" }}>
-                    How {isCustomBuilt && customEdition ? customEdition.title : isSp ? "ShePitch" : "HACKPICK"} Works
-                  </h4>
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
-                  {(meta?.howItWorks && meta.howItWorks.length > 0
-                    ? meta.howItWorks
-                    : isSp
-                    ? SHEPITCH_HOW_IT_WORKS
-                    : HACKPICK_HOW_IT_WORKS
-                  ).map((step, idx) => (
-                    <div
-                      key={`${step.step}-${idx}`}
-                      className="ed-stagger-item glacier-card"
-                      style={{
-                        animationDelay: `${idx * 85}ms`,
-                        padding: "18px",
-                        borderRadius: "16px",
-                        background: "#f8fafc",
-                        border: "1.5px solid #e2e8f0",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "8px",
-                      }}
-                    >
-                      <span
-                        style={{
-                          alignSelf: "flex-start",
-                          fontSize: "11px",
-                          fontWeight: 900,
-                          padding: "4px 10px",
-                          borderRadius: "999px",
-                          background: accentGrad,
-                          color: "#ffffff",
-                        }}
-                      >
-                        STEP {step.step}
-                      </span>
-                      <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16px", color: "#0f172a" }}>
-                        {step.title}
-                      </strong>
-                      <p style={{ margin: 0, fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
-                        {step.desc}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
             {/* ── SECTION 04: CATEGORIES & TRACK SCOPE ── */}
             <div className={`ed-tab-fade ed-section-pane ${activeSection === "categories" ? "is-active" : ""}`}>
                 <div>
@@ -1492,45 +1500,78 @@ export default function EventDetailsModal({
                   )}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
-                  {(meta?.evaluationCriteria && meta.evaluationCriteria.length > 0
-                    ? meta.evaluationCriteria
-                    : isSp && shepitchTrackView === "business"
-                    ? [
+                {isSp ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px" }}>
+                    <div style={{ padding: "18px", borderRadius: "16px", background: "#faf5ff", border: "1.5px solid rgba(192,38,211,0.22)", display: "flex", flexDirection: "column", gap: "10px" }}>
+                      <strong style={{ fontSize: "15px", color: "#7C3AED", fontFamily: "'Outfit', sans-serif" }}>
+                        Business Pitch Evaluation
+                      </strong>
+                      {[
                         { param: "Innovation", detail: "Originality of the business concept" },
                         { param: "Problem Understanding", detail: "Identification of customer needs" },
                         { param: "Market Opportunity", detail: "Target market and demand" },
                         { param: "Business Model", detail: "Revenue and business sustainability" },
                         { param: "Scalability", detail: "Growth and expansion potential" },
                         { param: "Presentation", detail: "Communication and pitching skills" },
-                      ]
-                    : [
-                        { param: "Innovation", detail: isSp ? "Originality and creativity" : "Originality and creativity of the idea" },
-                        { param: "Problem Understanding", detail: isSp ? "Understanding of the identified challenge" : "Understanding of the selected challenge" },
-                        { param: "Technical Feasibility", detail: "Possibility of implementing the solution" },
-                        { param: "Practical Application", detail: "Real-world usefulness" },
-                        { param: "Prototype Quality", detail: isSp ? "Design and functionality" : "Design, functionality and execution" },
-                        { param: "Presentation", detail: "Clarity and communication" },
-                      ]
-                  ).map((row, idx) => (
-                    <div
-                      key={row.param}
-                      className="ed-stagger-item"
-                      style={{
-                        animationDelay: `${idx * 65}ms`,
-                        padding: "16px",
-                        borderRadius: "14px",
-                        background: "#f8fafc",
-                        border: "1.5px solid #e2e8f0",
-                      }}
-                    >
-                      <strong style={{ fontSize: "14px", color: accentHex, display: "block", marginBottom: "4px" }}>
-                        {row.param}
-                      </strong>
-                      <span style={{ fontSize: "13px", color: "#475569", lineHeight: 1.5 }}>{row.detail}</span>
+                      ].map((row) => (
+                        <div key={row.param} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e9d5ff" }}>
+                          <strong style={{ fontSize: "13px", color: accentHex, display: "block" }}>{row.param}</strong>
+                          <span style={{ fontSize: "12.5px", color: "#475569" }}>{row.detail}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+
+                    <div style={{ padding: "18px", borderRadius: "16px", background: "#fdf2f8", border: "1.5px solid rgba(236,72,153,0.22)", display: "flex", flexDirection: "column", gap: "10px" }}>
+                      <strong style={{ fontSize: "15px", color: "#be185d", fontFamily: "'Outfit', sans-serif" }}>
+                        Innovation Pitch Evaluation
+                      </strong>
+                      {[
+                        { param: "Innovation", detail: "Originality and creativity" },
+                        { param: "Problem Understanding", detail: "Understanding of the identified challenge" },
+                        { param: "Technical Feasibility", detail: "Possibility of implementation" },
+                        { param: "Practical Application", detail: "Real-world usefulness" },
+                        { param: "Prototype Quality", detail: "Design and functionality" },
+                        { param: "Presentation", detail: "Clarity and communication" },
+                      ].map((row) => (
+                        <div key={row.param} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #fbcfe8" }}>
+                          <strong style={{ fontSize: "13px", color: "#be185d", display: "block" }}>{row.param}</strong>
+                          <span style={{ fontSize: "12.5px", color: "#475569" }}>{row.detail}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+                    {(meta?.evaluationCriteria && meta.evaluationCriteria.length > 0
+                      ? meta.evaluationCriteria
+                      : [
+                          { param: "Innovation", detail: "Originality and creativity of the idea" },
+                          { param: "Problem Understanding", detail: "Understanding of the selected challenge" },
+                          { param: "Technical Feasibility", detail: "Possibility of implementing the solution" },
+                          { param: "Practical Application", detail: "Real-world usefulness" },
+                          { param: "Prototype Quality", detail: "Design, functionality and execution" },
+                          { param: "Presentation", detail: "Clarity and communication" },
+                        ]
+                    ).map((row, idx) => (
+                      <div
+                        key={row.param}
+                        className="ed-stagger-item"
+                        style={{
+                          animationDelay: `${idx * 65}ms`,
+                          padding: "16px",
+                          borderRadius: "14px",
+                          background: "#f8fafc",
+                          border: "1.5px solid #e2e8f0",
+                        }}
+                      >
+                        <strong style={{ fontSize: "14px", color: accentHex, display: "block", marginBottom: "4px" }}>
+                          {row.param}
+                        </strong>
+                        <span style={{ fontSize: "13px", color: "#475569", lineHeight: 1.5 }}>{row.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {meta?.eligibilityCriteria && (
                   <div style={{ padding: "14px 16px", borderRadius: "12px", background: "#ffffff", border: "1px solid #cbd5e1", fontSize: "13px", color: "#0f172a" }}>
@@ -1538,8 +1579,14 @@ export default function EventDetailsModal({
                   </div>
                 )}
 
-                <div style={{ padding: "14px 16px", borderRadius: "12px", background: softTint, fontSize: "12.5px", fontWeight: 700, color: "#334155" }}>
-                  The evaluation panel assesses participants at different stages according to each round&apos;s requirements.
+                <div style={{ padding: "14px 16px", borderRadius: "12px", background: softTint, fontSize: "12.5px", fontWeight: 700, color: "#334155", lineHeight: 1.6 }}>
+                  <div>Every submission will be evaluated based on the quality of the proposed solution and its potential to address the selected problem.</div>
+                  <div>The evaluation panel will assess participants at different stages according to the requirements of each round.</div>
+                  {!isSp && (
+                    <div style={{ marginTop: "4px", color: accentHex }}>
+                      The organisers will finalize the scoring weights and round-wise judging rubric before evaluation stages.
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1567,15 +1614,29 @@ export default function EventDetailsModal({
                 </div>
 
                 {meta?.prizesList && meta.prizesList.length > 0 ? (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
-                    {meta.prizesList.map((p) => (
-                      <div key={p.label} style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1.5px solid #e2e8f0" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex }}>{p.label}</span>
-                        <div style={{ fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0" }}>{p.amount}</div>
-                        <div style={{ fontSize: "12px", color: "#475569", fontWeight: 600 }}>{p.note}</div>
+                  <>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
+                      {meta.prizesList.map((p) => (
+                        <div key={p.label} style={{ padding: "16px", borderRadius: "14px", background: isSp ? "#faf5ff" : "#eff6ff", border: isSp ? "1.5px solid rgba(192,38,211,0.22)" : "1.5px solid rgba(37,99,235,0.22)" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex }}>{p.label}</span>
+                          <div style={{ fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0" }}>{p.amount}</div>
+                          <div style={{ fontSize: "12px", color: "#475569", fontWeight: 600, lineHeight: 1.45 }}>{p.note}</div>
+                        </div>
+                      ))}
+                    </div>
+                    {!isSp && (
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+                        <div style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                          <strong style={{ fontSize: "13.5px", color: "#0f172a", display: "block", marginBottom: "4px" }}>Top 15 Best Teams</strong>
+                          <span style={{ fontSize: "12.5px", color: "#475569" }}>Cash Prize ₹3,000 + Product Development Internship for all 15 teams + Participation certificates.</span>
+                        </div>
+                        <div style={{ padding: "16px", borderRadius: "14px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
+                          <strong style={{ fontSize: "13.5px", color: "#065f46", display: "block", marginBottom: "4px" }}>Top 80 Team of Excellence (All 82 Remaining Finalists)</strong>
+                          <span style={{ fontSize: "12.5px", color: "#047857" }}>Project Internship for all 82 teams + Participation certificates. Your next opportunity could start here — build something meaningful!</span>
+                        </div>
                       </div>
-                    ))}
-                  </div>
+                    )}
+                  </>
                 ) : isSp ? (
                   <>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "14px" }}>
@@ -1706,14 +1767,16 @@ export default function EventDetailsModal({
                 <div style={{ padding: "18px 20px", borderRadius: "16px", background: softTint, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "14px" }}>
                   <div>
                     <div style={{ fontSize: "12px", fontWeight: 900, color: accentHex, textTransform: "uppercase" }}>
-                      {isSp ? "YOUR IDEA DESERVES A STAGE" : "REGISTRATION DETAILS"}
+                      {isSp ? "YOUR IDEA DESERVES A STAGE." : "REGISTRATION DETAILS"}
                     </div>
                     <div style={{ fontSize: "14.5px", fontWeight: 800, color: "#0f172a", marginTop: "4px" }}>
-                      {feeDisplay} • {meta?.registrationWindow ? meta.registrationWindow : isSp ? "Eligibility: Women Students Only" : "Registration Window: Dec 8, 2026 – Jan 15, 2027"}
+                      {isSp
+                        ? `Registration Fee: ₹${effectiveFee} Per Student • Eligibility: Women Students Only`
+                        : `${feeDisplay} • ${meta?.registrationWindow || "Registration Opens: Dec 8, 2026 • Registration Closes: Jan 15, 2027"}`}
                     </div>
                     <div style={{ fontSize: "12px", color: "#475569", marginTop: "3px" }}>
                       {meta?.calendarDate ? `Event Calendar Date: ${meta.calendarDate} • ` : ""}
-                      Final Venue: Will be revealed to selected finalist teams.
+                      Final Venue: Will be revealed to the selected {isSp ? "finalist teams" : "Top 100 teams"}.
                     </div>
                   </div>
                   <button
@@ -1727,7 +1790,7 @@ export default function EventDetailsModal({
                       border: "none",
                       color: "#ffffff",
                       fontSize: "13px",
-                      fontWeight: 800,
+                      fontWeight: 700,
                       cursor: "pointer",
                     }}
                   >

@@ -19,11 +19,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userName, userEmail, collegeName, category, title, message } = body;
+    const { userName, userEmail, collegeName, eventSlug, eventName, category, title, message } = body;
 
-    if (!userEmail || !title?.trim() || !message?.trim()) {
+    if (!userEmail || !title?.trim() || !message?.trim() || !eventSlug?.trim()) {
       return NextResponse.json(
-        { success: false, error: "Title, query details, and user email are required." },
+        { success: false, error: "Event selection, title, query details, and user email are required." },
         { status: 400 }
       );
     }
@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
       userName: userName || userEmail.split("@")[0] || "Participant",
       userEmail,
       collegeName,
+      eventSlug: eventSlug.trim(),
+      eventName: (eventName || eventSlug).trim(),
       category,
       title,
       message,

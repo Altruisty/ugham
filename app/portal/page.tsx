@@ -49,7 +49,38 @@ interface PortalUser {
   registrations: RegisteredEvent[];
 }
 
-type PortalTab = "dashboard" | "my-events" | "certificates";
+type PortalTab = "dashboard" | "my-events" | "certificates" | "support" | "feedback";
+type ActivityMenuOption =
+  | "my-events"
+  | "my-sessions"
+  | "my-internships"
+  | "my-projects"
+  | "my-trainings"
+  | "my-courses";
+
+const ACTIVITY_DROPDOWN_OPTIONS: Array<{ value: ActivityMenuOption; label: string; subtitle: string }> = [
+  { value: "my-events", label: "My Events", subtitle: "Competitions, pitch rounds & hackathon deliverables" },
+  { value: "my-sessions", label: "My Sessions", subtitle: "Live mentorship rooms, fireside talks & expert workshops" },
+  { value: "my-internships", label: "My Internships", subtitle: "Shortlisted product & venture internship tracks" },
+  { value: "my-projects", label: "My Projects", subtitle: "Team prototypes, GitHub milestones & Jury reviews" },
+  { value: "my-trainings", label: "My Trainings", subtitle: "Hands-on bootcamps & technical build sprints" },
+  { value: "my-courses", label: "My Courses", subtitle: "Curated founder & engineering micro-credentials" },
+];
+
+const SUPPORT_CATEGORY_OPTIONS = [
+  { value: "Event Rounds & Submissions", label: "Event Rounds & Submissions" },
+  { value: "Payment & Registration", label: "Payment & Registration" },
+  { value: "Certificates & Internships", label: "Certificates & Internships" },
+  { value: "Technical Issue", label: "Technical / Portal Issue" },
+  { value: "General Event Query", label: "General Event Query" },
+];
+
+const FEEDBACK_CATEGORY_OPTIONS = [
+  { value: "Event Experience", label: "Overall Event Experience" },
+  { value: "Mentorship & Jury", label: "Mentorship & Jury Evaluation" },
+  { value: "Platform & Portal", label: "Portal & Submission Experience" },
+  { value: "Workshops & Sessions", label: "Workshops & Community Support" },
+];
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)";
 
@@ -81,9 +112,29 @@ export default function ParticipantPortalPage() {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<PortalTab>("dashboard");
+  const [activityMenu, setActivityMenu] = useState<ActivityMenuOption>("my-events");
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [showRoundsPanel, setShowRoundsPanel] = useState(true);
   const [editions, setEditions] = useState<EventEditionRecord[]>([]);
+
+  // Per-event Support Desk states
+  const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [supportEventSlug, setSupportEventSlug] = useState<string>("hackpick");
+  const [supportFilterEvent, setSupportFilterEvent] = useState<string>("all");
+  const [supportCategory, setSupportCategory] = useState<string>("Event Rounds & Submissions");
+  const [supportTitle, setSupportTitle] = useState<string>("");
+  const [supportMessage, setSupportMessage] = useState<string>("");
+  const [submittingTicket, setSubmittingTicket] = useState<boolean>(false);
+  const [supportNotice, setSupportNotice] = useState<string>("");
+
+  // Feedback & Review states
+  const [feedbackList, setFeedbackList] = useState<any[]>([]);
+  const [feedbackEventSlug, setFeedbackEventSlug] = useState<string>("hackpick");
+  const [feedbackCategory, setFeedbackCategory] = useState<string>("Event Experience");
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackComment, setFeedbackComment] = useState<string>("");
+  const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
+  const [feedbackNotice, setFeedbackNotice] = useState<string>("");
 
   // Deliverable submission modal
   const [submissionModal, setSubmissionModal] = useState<{
@@ -106,10 +157,14 @@ export default function ParticipantPortalPage() {
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab") || "dashboard";
-        if (tab === "my-events" || tab === "past-events") {
+        if (tab === "my-events" || tab === "past-events" || tab === "my-activities") {
           setActiveTab("my-events");
         } else if (tab === "certificates") {
           setActiveTab("certificates");
+        } else if (tab === "support") {
+          setActiveTab("support");
+        } else if (tab === "feedback") {
+          setActiveTab("feedback");
         } else {
           setActiveTab("dashboard");
         }
@@ -118,10 +173,14 @@ export default function ParticipantPortalPage() {
     syncTab();
 
     const handleTabEvent = (e: any) => {
-      if (e?.detail === "my-events" || e?.detail === "past-events") {
+      if (e?.detail === "my-events" || e?.detail === "past-events" || e?.detail === "my-activities") {
         setActiveTab("my-events");
       } else if (e?.detail === "certificates") {
         setActiveTab("certificates");
+      } else if (e?.detail === "support") {
+        setActiveTab("support");
+      } else if (e?.detail === "feedback") {
+        setActiveTab("feedback");
       } else if (e?.detail === "dashboard" || e?.detail === "current-events") {
         setActiveTab("dashboard");
       } else {
@@ -143,10 +202,31 @@ export default function ParticipantPortalPage() {
       .then((data) => {
         if (data.success && Array.isArray(data.editions)) {
           setEditions(data.editions);
+          if (data.editions[0]?.slug) {
+            setSupportEventSlug(data.editions[0].slug);
+            setFeedbackEventSlug(data.editions[0].slug);
+          }
         }
       })
       .catch(() => {});
   }, []);
+
+  const loadStudentSupportAndFeedback = async (email: string) => {
+    try {
+      const [supRes, fbRes] = await Promise.all([
+        fetch(`/api/support-queries?email=${encodeURIComponent(email)}`),
+        fetch(`/api/feedback?email=${encodeURIComponent(email)}`),
+      ]);
+      const [supData, fbData] = await Promise.all([
+        supRes.json().catch(() => null),
+        fbRes.json().catch(() => null),
+      ]);
+      if (supData?.success && Array.isArray(supData.queries)) setSupportTickets(supData.queries);
+      if (fbData?.success && Array.isArray(fbData.feedback)) setFeedbackList(fbData.feedback);
+    } catch {
+      // silent
+    }
+  };
 
   useEffect(() => {
     const raw = sessionStorage.getItem("ugham_portal_user");
@@ -160,6 +240,7 @@ export default function ParticipantPortalPage() {
       setUser(parsed);
 
       if (parsed.email) {
+        void loadStudentSupportAndFeedback(parsed.email);
         Promise.all([
           fetch(`/api/portal/registrations?email=${encodeURIComponent(parsed.email)}`).then((r) => r.json()),
           fetch(`/api/portal/profile?email=${encodeURIComponent(parsed.email)}`).then((r) => r.json()),
@@ -386,7 +467,7 @@ export default function ParticipantPortalPage() {
                         boxShadow: "0 8px 24px rgba(124, 58, 237, 0.35)",
                       }}
                     >
-                      View My Events Flow →
+                      View My Activities →
                     </button>
                     <button
                       type="button"
@@ -500,7 +581,7 @@ export default function ParticipantPortalPage() {
                     <strong style={{ fontSize: "15.5px", color: "#ffffff", display: "block", lineHeight: 1.3 }}>
                       Direct Submissions
                     </strong>
-                    <span style={{ fontSize: "12px", color: "#cbd5e1" }}>Manage in My Events</span>
+                    <span style={{ fontSize: "12px", color: "#cbd5e1" }}>Manage in My Activities</span>
                   </div>
                 </div>
               </div>
@@ -614,21 +695,116 @@ export default function ParticipantPortalPage() {
         )}
 
         {/* ═══════════════════════════════════════════════════════════════ */}
-        {/* VIEW 2: MY EVENTS (EVENT BUTTONS + VERTICAL PROCESS STEPPER)   */}
+        {/* VIEW 2: MY ACTIVITIES (DROPDOWN + MY EVENTS / COMING SOON)     */}
         {/* ═══════════════════════════════════════════════════════════════ */}
-        {activeTab === "my-events" && (
+        {activeTab === "my-events" && (() => {
+          const selectedActivityMeta =
+            ACTIVITY_DROPDOWN_OPTIONS.find((opt) => opt.value === activityMenu) || ACTIVITY_DROPDOWN_OPTIONS[0];
+          return (
           <div className="step-animate-in" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: "20px",
+                border: "1.5px solid #e2e8f0",
+                padding: "20px 24px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "16px",
+              }}
+            >
               <div>
-                <h2 style={{ fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
-                  My Registered Events
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
+                  My Activities
                 </h2>
-                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
-                  Select an event below to inspect its step-by-step live evaluation timeline and submit round links.
+                <p style={{ color: "#64748b", fontSize: "13.5px", margin: 0 }}>
+                  {selectedActivityMeta.subtitle}
                 </p>
+              </div>
+              <div style={{ minWidth: "240px", flex: "0 1 280px" }}>
+                <label style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "6px" }}>
+                  Select Activity Category
+                </label>
+                <CustomSelect
+                  compact
+                  options={ACTIVITY_DROPDOWN_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  value={activityMenu}
+                  onChange={(v) => setActivityMenu(v as ActivityMenuOption)}
+                />
               </div>
             </div>
 
+            {activityMenu !== "my-events" ? (
+              <div
+                style={{
+                  background: "linear-gradient(135deg, #ffffff 0%, #faf5ff 55%, #f5f3ff 100%)",
+                  borderRadius: "24px",
+                  border: "1.5px solid rgba(124, 58, 237, 0.22)",
+                  padding: "clamp(42px, 6vw, 72px) 24px",
+                  textAlign: "center",
+                  boxShadow: "0 14px 38px rgba(124, 58, 237, 0.06)",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-block",
+                    padding: "5px 14px",
+                    borderRadius: "999px",
+                    background: LOGO_GRADIENT,
+                    color: "#ffffff",
+                    fontSize: "11px",
+                    fontWeight: 800,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    marginBottom: "16px",
+                  }}
+                >
+                  UPCOMING LEARNING &amp; CAREER MODULE
+                </span>
+                <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(26px, 4vw, 34px)", fontWeight: 900, color: "#0f172a", margin: "0 0 10px 0" }}>
+                  {selectedActivityMeta.label} — Coming Soon
+                </h3>
+                <p style={{ fontSize: "15px", color: "#475569", maxWidth: "520px", margin: "0 auto 24px", lineHeight: 1.65 }}>
+                  We are crafting an extraordinary experience for <strong>{selectedActivityMeta.label}</strong> inside your Ugham Student Workspace. Stay tuned as new tracks unlock alongside upcoming editions.
+                </p>
+                <div style={{ display: "inline-flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => setActivityMenu("my-events")}
+                    className="glacier-btn"
+                    style={{
+                      padding: "11px 22px",
+                      borderRadius: "10px",
+                      border: "none",
+                      background: LOGO_GRADIENT,
+                      color: "#ffffff",
+                      fontSize: "13px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Return to My Events →
+                  </button>
+                  <Link
+                    href="/events-hub"
+                    className="glacier-btn"
+                    style={{
+                      padding: "11px 20px",
+                      borderRadius: "10px",
+                      border: "1.5px solid #cbd5e1",
+                      background: "#ffffff",
+                      color: "#0f172a",
+                      fontSize: "13px",
+                      textDecoration: "none",
+                    }}
+                  >
+                    Explore Activities Hub
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
             {activeRegistrations.length === 0 ? (
               <div
                 style={{
@@ -646,11 +822,11 @@ export default function ParticipantPortalPage() {
                   Explore open flagship challenges to register a new squad.
                 </p>
                 <Link
-                  href="/events-hub#event-registration"
+                  href="/register"
                   className="btn-primary glacier-btn"
                   style={{ padding: "12px 26px", borderRadius: "10px", textDecoration: "none", display: "inline-block" }}
                 >
-                  Browse Events Hub →
+                  Register for Activities Hub →
                 </Link>
               </div>
             ) : (
@@ -1433,8 +1609,11 @@ export default function ParticipantPortalPage() {
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
-        )}
+          );
+        })()}
 
         {/* ═══════════════════════════════════════════════════════════════ */}
         {/* VIEW 3: CERTIFICATES (ADMIN-ISSUED CREDENTIALS)                */}
@@ -1553,6 +1732,379 @@ export default function ParticipantPortalPage() {
             )}
           </div>
         )}
+
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {/* VIEW 4: SUPPORT DESK (PER-EVENT SUPPORT TICKETS)               */}
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {activeTab === "support" && (() => {
+          const eventOptions =
+            editions.length > 0
+              ? editions.map((ed) => ({ value: ed.slug, label: ed.title }))
+              : [
+                  { value: "shepitch_chennai", label: "ShePitch Chennai Edition 2" },
+                  { value: "shepitch_coimbatore", label: "ShePitch Coimbatore Edition" },
+                  { value: "hackpick", label: "HackPick 2026" },
+                ];
+          const filteredTickets =
+            supportFilterEvent === "all"
+              ? supportTickets
+              : supportTickets.filter((t) => (t.eventSlug || "") === supportFilterEvent);
+
+          const handleSubmitEventTicket = async (e: React.FormEvent) => {
+            e.preventDefault();
+            if (!user?.email || !supportEventSlug || !supportTitle.trim() || !supportMessage.trim()) return;
+            setSubmittingTicket(true);
+            setSupportNotice("");
+            const evLabel = eventOptions.find((o) => o.value === supportEventSlug)?.label || supportEventSlug;
+            try {
+              const res = await fetch("/api/support-queries", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  userName: user.name,
+                  userEmail: user.email,
+                  collegeName: user.college,
+                  eventSlug: supportEventSlug,
+                  eventName: evLabel,
+                  category: supportCategory,
+                  title: supportTitle.trim(),
+                  message: supportMessage.trim(),
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) throw new Error(data.error || "Failed to send ticket.");
+              setSupportTitle("");
+              setSupportMessage("");
+              setSupportNotice(`Ticket ${data.query?.id || ""} raised for ${evLabel}.`);
+              void loadStudentSupportAndFeedback(user.email);
+            } catch (err: any) {
+              setSupportNotice(err.message || "Error submitting ticket.");
+            } finally {
+              setSubmittingTicket(false);
+            }
+          };
+
+          return (
+            <div className="step-animate-in" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+              <div>
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
+                  Support Desk
+                </h2>
+                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
+                  Select your specific event below to raise a dedicated support ticket and track its resolution.
+                </p>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: "22px", alignItems: "start" }}>
+                <form
+                  onSubmit={handleSubmitEventTicket}
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "22px",
+                    border: "1.5px solid #e2e8f0",
+                    padding: "24px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "16px",
+                  }}
+                >
+                  <div>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                      RAISE EVENT TICKET
+                    </span>
+                    <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "19px", fontWeight: 900, margin: "4px 0 0", color: "#0f172a" }}>
+                      New Event Support Request
+                    </h3>
+                  </div>
+
+                  {supportNotice && (
+                    <div style={{ padding: "11px 14px", borderRadius: "10px", background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", fontSize: "13px", fontWeight: 700 }}>
+                      ✓ {supportNotice}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="admin-studio-label">Select Event *</label>
+                    <CustomSelect compact options={eventOptions} value={supportEventSlug} onChange={setSupportEventSlug} />
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Topic Category *</label>
+                    <CustomSelect compact options={SUPPORT_CATEGORY_OPTIONS} value={supportCategory} onChange={setSupportCategory} />
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Ticket Subject *</label>
+                    <input
+                      type="text"
+                      required
+                      className="admin-studio-input"
+                      placeholder="Short summary of your issue..."
+                      value={supportTitle}
+                      onChange={(e) => setSupportTitle(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Detailed Message *</label>
+                    <textarea
+                      rows={4}
+                      required
+                      className="admin-studio-textarea"
+                      placeholder="Share your squad ID, issue description, or link details..."
+                      value={supportMessage}
+                      onChange={(e) => setSupportMessage(e.target.value)}
+                    />
+                  </div>
+
+                  <button type="submit" disabled={submittingTicket} className="admin-studio-btn primary">
+                    {submittingTicket ? "Submitting Ticket..." : "Submit Event Support Ticket →"}
+                  </button>
+                </form>
+
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "22px",
+                    border: "1.5px solid #e2e8f0",
+                    padding: "24px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "16px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, margin: 0, color: "#0f172a" }}>
+                      My Event Tickets ({filteredTickets.length})
+                    </h3>
+                    <div style={{ minWidth: "180px" }}>
+                      <CustomSelect
+                        compact
+                        options={[{ value: "all", label: "All Events" }, ...eventOptions]}
+                        value={supportFilterEvent}
+                        onChange={setSupportFilterEvent}
+                      />
+                    </div>
+                  </div>
+
+                  {filteredTickets.length === 0 ? (
+                    <div style={{ padding: "36px 20px", textAlign: "center", background: "#f8fafc", borderRadius: "14px", border: "1.5px dashed #cbd5e1", color: "#64748b", fontSize: "13.5px" }}>
+                      No support tickets submitted for this event selection yet.
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      {filteredTickets.map((tk) => (
+                        <div key={tk.id} style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "8px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                            <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.1)", padding: "3px 9px", borderRadius: "6px" }}>
+                              {tk.eventName || getEventDisplayTitle(tk.eventSlug || "general", editions)}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "10.5px",
+                                fontWeight: 800,
+                                padding: "3px 8px",
+                                borderRadius: "999px",
+                                background: tk.status === "solved" ? "#ecfdf5" : "#fef3c7",
+                                color: tk.status === "solved" ? "#059669" : "#b45309",
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              {tk.status}
+                            </span>
+                          </div>
+                          <strong style={{ fontSize: "14.5px", color: "#0f172a" }}>{tk.title}</strong>
+                          <p style={{ margin: 0, fontSize: "13px", color: "#475569", lineHeight: 1.5 }}>{tk.message}</p>
+                          <div style={{ fontSize: "11.5px", color: "#64748b", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px" }}>
+                            <span>Ticket: <code>{tk.id}</code> • {tk.category}</span>
+                            <span>{new Date(tk.createdAt).toLocaleDateString("en-IN")}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {/* VIEW 5: FEEDBACK & REVIEW PAGE                                 */}
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {activeTab === "feedback" && (() => {
+          const eventOptions =
+            editions.length > 0
+              ? editions.map((ed) => ({ value: ed.slug, label: ed.title }))
+              : [
+                  { value: "shepitch_chennai", label: "ShePitch Chennai Edition 2" },
+                  { value: "shepitch_coimbatore", label: "ShePitch Coimbatore Edition" },
+                  { value: "hackpick", label: "HackPick 2026" },
+                ];
+
+          const handleSubmitReview = async (e: React.FormEvent) => {
+            e.preventDefault();
+            if (!user?.email || !feedbackComment.trim()) return;
+            setSubmittingFeedback(true);
+            setFeedbackNotice("");
+            const evLabel = eventOptions.find((o) => o.value === feedbackEventSlug)?.label || feedbackEventSlug;
+            try {
+              const res = await fetch("/api/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  userName: user.name,
+                  userEmail: user.email,
+                  collegeName: user.college,
+                  eventSlug: feedbackEventSlug,
+                  eventName: evLabel,
+                  rating: feedbackRating,
+                  category: feedbackCategory,
+                  comment: feedbackComment.trim(),
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) throw new Error(data.error || "Unable to save feedback.");
+              setFeedbackComment("");
+              setFeedbackRating(5);
+              setFeedbackNotice("Thank you! Your event review has been recorded.");
+              void loadStudentSupportAndFeedback(user.email);
+            } catch (err: any) {
+              setFeedbackNotice(err.message || "Submission failed.");
+            } finally {
+              setSubmittingFeedback(false);
+            }
+          };
+
+          return (
+            <div className="step-animate-in" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+              <div>
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
+                  Feedback &amp; Review
+                </h2>
+                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
+                  Share your experience on Ugham events, evaluation rounds, mentorship, and portal usability.
+                </p>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: "22px", alignItems: "start" }}>
+                <form
+                  onSubmit={handleSubmitReview}
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "22px",
+                    border: "1.5px solid #e2e8f0",
+                    padding: "24px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "16px",
+                  }}
+                >
+                  <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "19px", fontWeight: 900, margin: 0, color: "#0f172a" }}>
+                    Write an Event Review
+                  </h3>
+
+                  {feedbackNotice && (
+                    <div style={{ padding: "11px 14px", borderRadius: "10px", background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", fontSize: "13px", fontWeight: 700 }}>
+                      ✓ {feedbackNotice}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="admin-studio-label">Event / Arena *</label>
+                    <CustomSelect compact options={eventOptions} value={feedbackEventSlug} onChange={setFeedbackEventSlug} />
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Review Focus *</label>
+                    <CustomSelect compact options={FEEDBACK_CATEGORY_OPTIONS} value={feedbackCategory} onChange={setFeedbackCategory} />
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Overall Rating ({feedbackRating} / 5)</label>
+                    <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setFeedbackRating(star)}
+                          style={{
+                            width: "40px",
+                            height: "40px",
+                            borderRadius: "10px",
+                            border: star <= feedbackRating ? "1.5px solid #f59e0b" : "1.5px solid #cbd5e1",
+                            background: star <= feedbackRating ? "rgba(245, 158, 11, 0.14)" : "#ffffff",
+                            color: star <= feedbackRating ? "#d97706" : "#94a3b8",
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                          aria-label={`Rate ${star} stars`}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill={star <= feedbackRating ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                          </svg>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="admin-studio-label">Your Review *</label>
+                    <textarea
+                      rows={4}
+                      required
+                      className="admin-studio-textarea"
+                      placeholder="What worked well and what can we make even better?"
+                      value={feedbackComment}
+                      onChange={(e) => setFeedbackComment(e.target.value)}
+                    />
+                  </div>
+
+                  <button type="submit" disabled={submittingFeedback} className="admin-studio-btn primary">
+                    {submittingFeedback ? "Submitting Review..." : "Submit Feedback & Review →"}
+                  </button>
+                </form>
+
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "22px",
+                    border: "1.5px solid #e2e8f0",
+                    padding: "24px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                  }}
+                >
+                  <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, margin: 0, color: "#0f172a" }}>
+                    Your Submitted Reviews ({feedbackList.length})
+                  </h3>
+
+                  {feedbackList.length === 0 ? (
+                    <div style={{ padding: "36px 20px", textAlign: "center", background: "#f8fafc", borderRadius: "14px", border: "1.5px dashed #cbd5e1", color: "#64748b", fontSize: "13.5px" }}>
+                      Share your first review using the form alongside.
+                    </div>
+                  ) : (
+                    feedbackList.map((fb) => (
+                      <div key={fb.id} style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "6px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: "14px", color: "#0f172a" }}>{fb.eventName}</strong>
+                          <span style={{ fontSize: "12px", fontWeight: 800, color: "#d97706" }}>
+                            {"★".repeat(fb.rating)}{"☆".repeat(Math.max(0, 5 - fb.rating))} ({fb.rating}/5)
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "11.5px", fontWeight: 700, color: "#7C3AED" }}>{fb.category}</span>
+                        <p style={{ margin: "2px 0 0", fontSize: "13px", color: "#475569", lineHeight: 1.5 }}>{fb.comment}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* ── ROUND LINK SUBMISSION MODAL (PERSISTED TO BACKEND & ADMIN TEAMS TAB) ── */}

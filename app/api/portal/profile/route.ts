@@ -41,9 +41,13 @@ export async function PUT(req: Request) {
       githubUrl: (body.githubUrl ?? existing?.githubUrl ?? "").trim(),
       linkedinUrl: (body.linkedinUrl ?? existing?.linkedinUrl ?? "").trim(),
       portfolioUrl: (body.portfolioUrl ?? existing?.portfolioUrl ?? "").trim(),
+      otherUrl: (body.otherUrl ?? existing?.otherUrl ?? "").trim(),
       resumeName: body.resumeName !== undefined ? body.resumeName : existing?.resumeName || "",
       resumeDataUrl: body.resumeDataUrl !== undefined ? body.resumeDataUrl : existing?.resumeDataUrl || "",
       projects: Array.isArray(body.projects) ? body.projects : existing?.projects || [],
+      highlights: Array.isArray(body.highlights) ? body.highlights : existing?.highlights || [],
+      certificates: Array.isArray(body.certificates) ? body.certificates : existing?.certificates || [],
+      workCalendar: Array.isArray(body.workCalendar) ? body.workCalendar : existing?.workCalendar || [],
       updatedAt: new Date().toISOString(),
     };
 

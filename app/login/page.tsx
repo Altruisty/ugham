@@ -74,94 +74,93 @@ export default function LoginPage() {
 
   return (
     <main className="login-page-bg">
-      {/* Background Soft Ambient Light */}
+      {/* Background Soft Ambient Glow */}
       <div
         style={{
           position: "absolute",
-          width: "min(560px, 92vw)",
-          height: "360px",
+          width: "min(680px, 94vw)",
+          height: "420px",
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(124, 58, 237, 0.09) 0%, rgba(192, 38, 211, 0.04) 50%, transparent 75%)",
-          top: "20px",
+          background: "radial-gradient(circle, rgba(124, 58, 237, 0.14) 0%, rgba(192, 38, 211, 0.08) 50%, transparent 75%)",
+          top: "10px",
           left: "50%",
           transform: "translateX(-50%)",
-          filter: "blur(60px)",
+          filter: "blur(68px)",
           pointerEvents: "none",
         }}
       ></div>
 
       <div className="login-card-container">
-        {/* Brand Crest & Heading */}
-        <div style={{ textAlign: "center", marginBottom: "32px" }}>
+        {/* UGHAM Brand Header */}
+        <div style={{ textAlign: "center", marginBottom: "28px" }}>
           <div
             style={{
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: "56px",
-              height: "56px",
-              borderRadius: "18px",
-              background: "linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(192, 38, 211, 0.1) 100%)",
-              border: "1.5px solid rgba(124, 58, 237, 0.22)",
-              color: "#7C3AED",
-              marginBottom: "18px",
-              boxShadow: "0 10px 24px -6px rgba(124, 58, 237, 0.22)",
+              padding: "12px 24px",
+              borderRadius: "20px",
+              background: "#ffffff",
+              border: "1.5px solid rgba(124, 58, 237, 0.18)",
+              boxShadow: "0 14px 36px -8px rgba(124, 58, 237, 0.18)",
+              marginBottom: "20px",
             }}
           >
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
+            <img
+              src="/assets/img/logo.png"
+              alt="UGHAM Logo"
+              style={{ height: "54px", width: "auto", objectFit: "contain" }}
+            />
           </div>
 
           <h1
             style={{
-              fontSize: "32px",
+              fontSize: "clamp(32px, 4.5vw, 40px)",
               fontWeight: 900,
               color: "#0f172a",
               margin: "0 0 10px 0",
-              letterSpacing: "-0.8px",
+              letterSpacing: "-0.9px",
               fontFamily: "'Outfit', sans-serif",
             }}
           >
-            Sign In to Your Account
+            Welcome Back to <span className="highlight">UGHAM</span>
           </h1>
           <p
             style={{
               color: "#64748b",
-              fontSize: "14.5px",
+              fontSize: "15.5px",
               margin: 0,
-              lineHeight: "1.6",
+              lineHeight: "1.65",
               fontFamily: "'Inter', sans-serif",
-              maxWidth: "400px",
+              maxWidth: "460px",
               marginLeft: "auto",
               marginRight: "auto",
             }}
           >
-            Enter your registered credentials to access your event roadmaps, team briefing, and competition rounds.
+            Sign in with your participant credentials to access your competition roadmaps, team submissions, certificates, and event dashboard.
           </p>
         </div>
 
-        {/* Premium Form Card */}
+        {/* Premium Elevated Form Card */}
         <div className="login-premium-card">
           {/* Quick Credential Pill Helper */}
-          <div className="login-default-pass-pill">
+          <div className="login-default-pass-pill" style={{ padding: "12px 16px", marginBottom: "22px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.5">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
               </svg>
-              <span>Default Pass:</span>
+              <span style={{ fontSize: "13px", fontWeight: 700 }}>Default Pass:</span>
               <code
                 style={{
                   color: "#0f172a",
                   fontWeight: 800,
                   background: "#ffffff",
-                  padding: "3px 8px",
-                  borderRadius: "6px",
+                  padding: "4px 10px",
+                  borderRadius: "7px",
                   border: "1px solid #e2e8f0",
                   fontFamily: "monospace",
-                  fontSize: "12px",
+                  fontSize: "13px",
                 }}
               >
                 UGHAM2026
@@ -171,17 +170,17 @@ export default function LoginPage() {
               type="button"
               onClick={() => setPassword("UGHAM2026")}
               style={{
-                background: "#ffffff",
-                border: "1px solid rgba(124, 58, 237, 0.3)",
-                color: "#7C3AED",
-                borderRadius: "8px",
-                padding: "5px 10px",
-                fontSize: "11.5px",
-                fontWeight: 800,
+                background: "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)",
+                border: "none",
+                color: "#ffffff",
+                borderRadius: "9px",
+                padding: "7px 14px",
+                fontSize: "12px",
+                fontWeight: 700,
                 cursor: "pointer",
                 whiteSpace: "nowrap",
                 fontFamily: "'Inter', sans-serif",
-                transition: "all 0.15s ease",
+                transition: "opacity 0.15s ease",
               }}
             >
               Auto-Fill
@@ -357,21 +356,14 @@ export default function LoginPage() {
           </form>
         </div>
 
-        {/* Security & Support Footer */}
-        <div style={{ textAlign: "center", marginTop: "28px", display: "flex", flexDirection: "column", gap: "10px" }}>
-          <div style={{ fontSize: "12px", color: "#94a3b8", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
-            <span>256-Bit SSL Encrypted Portal • Official Domain Relay • UGHAM Innovation</span>
-          </div>
+        {/* Action Links Footer */}
+        <div style={{ textAlign: "center", marginTop: "28px", display: "flex", flexDirection: "column", gap: "12px" }}>
           <div>
             <Link
-              href="/events-hub#event-registration"
+              href="/register"
               style={{
-                color: "#64748b",
-                fontSize: "13.5px",
+                color: "#475569",
+                fontSize: "14.5px",
                 textDecoration: "none",
                 fontWeight: 600,
                 fontFamily: "'Inter', sans-serif",
@@ -386,19 +378,20 @@ export default function LoginPage() {
               href="/college-login"
               style={{
                 color: "#7C3AED",
-                fontSize: "13px",
+                fontSize: "13.5px",
                 textDecoration: "none",
                 fontWeight: 700,
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "6px",
-                background: "rgba(124, 58, 237, 0.08)",
-                border: "1px solid rgba(124, 58, 237, 0.15)",
-                padding: "6px 14px",
-                borderRadius: "8px",
+                gap: "8px",
+                background: "#ffffff",
+                border: "1.5px solid rgba(124, 58, 237, 0.22)",
+                padding: "9px 18px",
+                borderRadius: "12px",
+                boxShadow: "0 4px 12px rgba(124, 58, 237, 0.08)",
               }}
             >
-              <span>🏛 College / Institution Login Portal &rarr;</span>
+              <span>College / Institution Login Portal &rarr;</span>
             </Link>
           </div>
         </div>
@@ -478,7 +471,7 @@ export default function LoginPage() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <Link
-                href="/events-hub#event-registration"
+                href="/register"
                 style={{
                   width: "100%",
                   height: "48px",

@@ -4,7 +4,13 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EventEditionRecord } from "@/lib/editions";
-import type { ProfileProjectItem, StudentProfileData } from "@/lib/studentProfile";
+import type {
+  ProfileProjectItem,
+  ProfileHighlightItem,
+  ProfileCertificateItem,
+  ProfileWorkCalendarItem,
+  StudentProfileData,
+} from "@/lib/studentProfile";
 
 interface PortalUser {
   email: string;
@@ -81,9 +87,13 @@ export default function StudentProfilePage() {
     githubUrl: "",
     linkedinUrl: "",
     portfolioUrl: "",
+    otherUrl: "",
     resumeName: "",
     resumeDataUrl: "",
     projects: [],
+    highlights: [],
+    certificates: [],
+    workCalendar: [],
     updatedAt: "",
   });
 
@@ -96,6 +106,32 @@ export default function StudentProfilePage() {
   const [projRole, setProjRole] = useState("Team Lead & Builder");
   const [projLink, setProjLink] = useState("");
   const [projDesc, setProjDesc] = useState("");
+
+  // LinkedIn-style Highlights modal
+  const [highlightModalOpen, setHighlightModalOpen] = useState(false);
+  const [hlTitle, setHlTitle] = useState("");
+  const [hlSubtitle, setHlSubtitle] = useState("");
+  const [hlDate, setHlDate] = useState("");
+  const [hlBadge, setHlBadge] = useState("Featured Milestone");
+  const [hlLink, setHlLink] = useState("");
+  const [hlDesc, setHlDesc] = useState("");
+
+  // Certificates manager modal
+  const [certModalOpen, setCertModalOpen] = useState(false);
+  const [certTitle, setCertTitle] = useState("");
+  const [certIssuer, setCertIssuer] = useState("");
+  const [certDate, setCertDate] = useState("");
+  const [certId, setCertId] = useState("");
+  const [certUrl, setCertUrl] = useState("");
+  const [certNotes, setCertNotes] = useState("");
+
+  // Work & Event Calendar state
+  const [calMonth, setCalMonth] = useState<Date>(() => new Date());
+  const [selectedCalDate, setSelectedCalDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [calModalOpen, setCalModalOpen] = useState(false);
+  const [calTitle, setCalTitle] = useState("");
+  const [calType, setCalType] = useState<ProfileWorkCalendarItem["type"]>("Project Work");
+  const [calNotes, setCalNotes] = useState("");
 
   useEffect(() => {
     fetch("/api/events/editions")
@@ -280,6 +316,83 @@ export default function StudentProfilePage() {
     void persistProfile({ ...profile, projects: nextProjects }, "Project removed");
   };
 
+  const handleSaveHighlight = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hlTitle.trim()) return;
+    const item: ProfileHighlightItem = {
+      id: `hl_${Date.now()}`,
+      title: hlTitle.trim(),
+      subtitle: hlSubtitle.trim() || "Achievement & Recognition",
+      date: hlDate.trim(),
+      badge: hlBadge.trim() || "Highlight",
+      description: hlDesc.trim(),
+      link: hlLink.trim(),
+    };
+    const next = [item, ...(profile.highlights || [])];
+    setHighlightModalOpen(false);
+    setHlTitle("");
+    setHlSubtitle("");
+    setHlDate("");
+    setHlLink("");
+    setHlDesc("");
+    void persistProfile({ ...profile, highlights: next }, "Highlight added to profile");
+  };
+
+  const handleDeleteHighlight = (id: string) => {
+    const next = (profile.highlights || []).filter((h) => h.id !== id);
+    void persistProfile({ ...profile, highlights: next }, "Highlight removed");
+  };
+
+  const handleSaveCertificate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!certTitle.trim() || !certIssuer.trim()) return;
+    const item: ProfileCertificateItem = {
+      id: `cert_${Date.now()}`,
+      title: certTitle.trim(),
+      issuer: certIssuer.trim(),
+      issueDate: certDate.trim(),
+      credentialId: certId.trim(),
+      credentialUrl: certUrl.trim(),
+      notes: certNotes.trim(),
+    };
+    const next = [item, ...(profile.certificates || [])];
+    setCertModalOpen(false);
+    setCertTitle("");
+    setCertIssuer("");
+    setCertDate("");
+    setCertId("");
+    setCertUrl("");
+    setCertNotes("");
+    void persistProfile({ ...profile, certificates: next }, "Certificate added to profile");
+  };
+
+  const handleDeleteCertificate = (id: string) => {
+    const next = (profile.certificates || []).filter((c) => c.id !== id);
+    void persistProfile({ ...profile, certificates: next }, "Certificate removed");
+  };
+
+  const handleSaveCalendarItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!calTitle.trim() || !selectedCalDate) return;
+    const item: ProfileWorkCalendarItem = {
+      id: `cal_${Date.now()}`,
+      date: selectedCalDate,
+      title: calTitle.trim(),
+      type: calType,
+      notes: calNotes.trim(),
+    };
+    const next = [item, ...(profile.workCalendar || [])];
+    setCalModalOpen(false);
+    setCalTitle("");
+    setCalNotes("");
+    void persistProfile({ ...profile, workCalendar: next }, `Activity logged for ${selectedCalDate}`);
+  };
+
+  const handleDeleteCalendarItem = (id: string) => {
+    const next = (profile.workCalendar || []).filter((c) => c.id !== id);
+    void persistProfile({ ...profile, workCalendar: next }, "Calendar entry removed");
+  };
+
   const regs = useMemo(() => (Array.isArray(user?.registrations) ? user.registrations : []), [user]);
   const currentEvents = useMemo(() => regs.filter((r) => !r.is_past_event), [regs]);
   const previousEvents = useMemo(() => regs.filter((r) => Boolean(r.is_past_event)), [regs]);
@@ -289,7 +402,28 @@ export default function StudentProfilePage() {
     return currentEvents[0] || previousEvents[0] || null;
   }, [journeyView, currentEvents, previousEvents]);
 
-  const certCount = regs.filter((r) => r.certificate_issued).length;
+  const certCount = regs.filter((r) => r.certificate_issued).length + (profile.certificates?.length || 0);
+
+  const eventCalendarDates = useMemo(() => {
+    const list: Array<{ id: string; date: string; title: string; type: "Event" | "Project Work" | "Submission" | "Session"; notes?: string; isSystem?: boolean }> = [];
+    regs.forEach((r) => {
+      const regDate = r.created_at ? new Date(r.created_at).toISOString().slice(0, 10) : "";
+      if (regDate) {
+        list.push({
+          id: `reg_${r.id}`,
+          date: regDate,
+          title: `${getEventDisplayTitle(r.event_name, editions)} (${r.team_name})`,
+          type: "Event",
+          notes: r.round_status || "Registered Competition",
+          isSystem: true,
+        });
+      }
+    });
+    (profile.workCalendar || []).forEach((w) => {
+      list.push({ ...w, isSystem: false });
+    });
+    return list;
+  }, [regs, editions, profile.workCalendar]);
   const finalistCount = regs.filter((r) =>
     String(r.round_status || "").toLowerCase().includes("round 3") ||
     String(r.round_status || "").toLowerCase().includes("winner")
@@ -504,8 +638,64 @@ export default function StudentProfilePage() {
               </div>
             </div>
 
+            {/* Top Quick Links Bar (Visible Immediately at Top for College & Peer View) */}
+            <div style={{ marginTop: "12px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+              {[
+                { key: "github", label: "GitHub", url: profile.githubUrl },
+                { key: "portfolio", label: "Portfolio", url: profile.portfolioUrl },
+                { key: "linkedin", label: "LinkedIn", url: profile.linkedinUrl },
+                { key: "other", label: "Other Link", url: profile.otherUrl || "" },
+              ].map((lnk) =>
+                lnk.url ? (
+                  <a
+                    key={lnk.key}
+                    href={lnk.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "6px 12px",
+                      borderRadius: "999px",
+                      background: "#f8fafc",
+                      border: "1.5px solid #cbd5e1",
+                      color: "#0f172a",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      textDecoration: "none",
+                    }}
+                  >
+                    <span>{lnk.label}</span>
+                    <span style={{ color: "#7C3AED" }}>↗</span>
+                  </a>
+                ) : (
+                  <button
+                    key={lnk.key}
+                    type="button"
+                    onClick={() => setEditModalOpen(true)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "6px 11px",
+                      borderRadius: "999px",
+                      background: "#ffffff",
+                      border: "1px dashed #cbd5e1",
+                      color: "#64748b",
+                      fontSize: "11.5px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    + Add {lnk.label}
+                  </button>
+                )
+              )}
+            </div>
+
             {/* Clean Action Buttons Row */}
-            <div className="unstop-hero-actions" style={{ gap: "10px" }}>
+            <div className="unstop-hero-actions" style={{ gap: "10px", marginTop: "14px" }}>
               <button
                 type="button"
                 onClick={() => setEditModalOpen(true)}
@@ -588,7 +778,7 @@ export default function StudentProfilePage() {
 
               <button
                 type="button"
-                onClick={() => window.dispatchEvent(new Event("ugham_open_support_modal"))}
+                onClick={() => router.push("/portal?tab=support")}
                 className="glacier-btn"
                 style={{
                   height: "42px",
@@ -607,7 +797,7 @@ export default function StudentProfilePage() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                 </svg>
-                <span>Support Query Desk</span>
+                <span>Support Desk</span>
               </button>
             </div>
           </div>
@@ -832,6 +1022,7 @@ export default function StudentProfilePage() {
                   { label: "GitHub Profile", val: profile.githubUrl },
                   { label: "LinkedIn Profile", val: profile.linkedinUrl },
                   { label: "Personal Portfolio", val: profile.portfolioUrl },
+                  { label: "Other Link (Coding / Showcase)", val: profile.otherUrl || "" },
                 ].map((lnk) => (
                   <div key={lnk.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "11px 14px", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
                     <span style={{ fontSize: "13px", fontWeight: 700, color: "#334155" }}>{lnk.label}</span>
@@ -961,7 +1152,7 @@ export default function StudentProfilePage() {
               {!spotlightEvent ? (
                 <div style={{ padding: "36px 20px", textAlign: "center", color: "#64748b", fontSize: "14px", background: "#f8fafc", borderRadius: "16px", border: "1.5px dashed #cbd5e1" }}>
                   No enrolled competition recorded yet. Explore active arenas in{" "}
-                  <Link href="/events-hub" style={{ color: "#7C3AED", fontWeight: 700 }}>Events Hub</Link>.
+                  <Link href="/events-hub" style={{ color: "#7C3AED", fontWeight: 700 }}>Activities Hub</Link>.
                 </div>
               ) : (() => {
                 const reg = spotlightEvent;
@@ -1196,6 +1387,277 @@ export default function StudentProfilePage() {
                 </div>
               )}
             </div>
+
+            {/* LinkedIn-Style Student Highlights Showcase */}
+            <div className="unstop-card">
+              <div className="unstop-card-title">
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
+                  <span className="unstop-icon-badge">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                  </span>
+                  <span>Highlights &amp; Achievements</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHighlightModalOpen(true)}
+                  className="admin-studio-btn sm primary"
+                >
+                  + Add Highlight
+                </button>
+              </div>
+
+              {(profile.highlights || []).length === 0 ? (
+                <div style={{ marginTop: "16px", padding: "24px", borderRadius: "14px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
+                  Pin standout awards, hackathon wins, publications, or leadership highlights here — visible to colleges &amp; mentors.
+                </div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(235px, 1fr))", gap: "14px", marginTop: "16px" }}>
+                  {(profile.highlights || []).map((hl) => (
+                    <div key={hl.id} style={{ padding: "16px", borderRadius: "16px", background: "linear-gradient(135deg, #ffffff 0%, #faf5ff 100%)", border: "1.5px solid #e9d5ff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "10px" }}>
+                      <div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                          <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.1)", padding: "3px 8px", borderRadius: "999px", textTransform: "uppercase" }}>
+                            {hl.badge || "Highlight"}
+                          </span>
+                          {hl.date && <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>{hl.date}</span>}
+                        </div>
+                        <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15.5px", color: "#0f172a", display: "block" }}>{hl.title}</strong>
+                        <span style={{ fontSize: "12px", fontWeight: 600, color: "#475569", display: "block", marginTop: "2px" }}>{hl.subtitle}</span>
+                        {hl.description && <p style={{ fontSize: "12.5px", color: "#475569", margin: "8px 0 0", lineHeight: 1.5 }}>{hl.description}</p>}
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                        {hl.link ? (
+                          <a href={hl.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
+                            View Showcase ↗
+                          </a>
+                        ) : <span />}
+                        <button type="button" onClick={() => handleDeleteHighlight(hl.id)} className="admin-studio-btn sm danger">
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Certificates Manager (Official Event + Student Uploaded Certificates Visible to College) */}
+            <div className="unstop-card" id="certificates-section">
+              <div className="unstop-card-title">
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
+                  <span className="unstop-icon-badge">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <circle cx="12" cy="8" r="6"></circle>
+                      <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
+                    </svg>
+                  </span>
+                  <span>My Certificates &amp; Credentials ({certCount})</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCertModalOpen(true)}
+                  className="admin-studio-btn sm primary"
+                >
+                  + Add Certificate
+                </button>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(235px, 1fr))", gap: "12px", marginTop: "16px" }}>
+                {regs
+                  .filter((r) => r.certificate_issued)
+                  .map((r) => (
+                    <div key={`evcert-${r.id}`} style={{ padding: "15px", borderRadius: "14px", background: "#ecfdf5", border: "1.5px solid #a7f3d0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "8px" }}>
+                      <div>
+                        <span style={{ fontSize: "10px", fontWeight: 800, color: "#047857", textTransform: "uppercase" }}>UGHAM VERIFIED CERTIFICATE</span>
+                        <strong style={{ display: "block", fontSize: "15px", color: "#0f172a", marginTop: "4px" }}>
+                          {r.certificate_title || `${getEventDisplayTitle(r.event_name, editions)} Certificate`}
+                        </strong>
+                        <span style={{ fontSize: "12px", color: "#065f46" }}>
+                          {getEventDisplayTitle(r.event_name, editions)} • Team {r.team_name}
+                        </span>
+                      </div>
+                      <Link href="/portal?tab=certificates" style={{ fontSize: "12px", fontWeight: 800, color: "#059669", textDecoration: "none" }}>
+                        Open Downloadable Certificate →
+                      </Link>
+                    </div>
+                  ))}
+
+                {(profile.certificates || []).map((c) => (
+                  <div key={c.id} style={{ padding: "15px", borderRadius: "14px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "8px" }}>
+                    <div>
+                      <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{c.issuer}</span>
+                      <strong style={{ display: "block", fontSize: "15px", color: "#0f172a", marginTop: "4px" }}>{c.title}</strong>
+                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                        {c.issueDate ? `Issued: ${c.issueDate}` : ""}
+                        {c.credentialId ? ` • ID: ${c.credentialId}` : ""}
+                      </div>
+                      {c.notes && <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#475569" }}>{c.notes}</p>}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      {c.credentialUrl ? (
+                        <a href={c.credentialUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
+                          Verify Link ↗
+                        </a>
+                      ) : <span />}
+                      <button type="button" onClick={() => handleDeleteCertificate(c.id)} className="admin-studio-btn sm danger">
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {certCount === 0 && (
+                  <div style={{ gridColumn: "1 / -1", padding: "24px", borderRadius: "14px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
+                    No certificates added yet. Upload technical or achievement certificates so your College Mentor can view and verify them from the College Portal.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Activity & Work Date Calendar */}
+            <div className="unstop-card">
+              <div className="unstop-card-title" style={{ flexWrap: "wrap" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
+                  <span className="unstop-icon-badge">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                  </span>
+                  <span>Work &amp; Event Activity Calendar</span>
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <button
+                    type="button"
+                    className="admin-studio-btn sm"
+                    onClick={() => setCalMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
+                  >
+                    ‹
+                  </button>
+                  <span style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", minWidth: "110px", textAlign: "center" }}>
+                    {calMonth.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                  </span>
+                  <button
+                    type="button"
+                    className="admin-studio-btn sm"
+                    onClick={() => setCalMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
+                  >
+                    ›
+                  </button>
+                  <button type="button" onClick={() => setCalModalOpen(true)} className="admin-studio-btn sm primary">
+                    + Log Date
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const yr = calMonth.getFullYear();
+                const mo = calMonth.getMonth();
+                const firstDay = new Date(yr, mo, 1).getDay();
+                const daysInMonth = new Date(yr, mo + 1, 0).getDate();
+                const cells: Array<number | null> = [
+                  ...Array(firstDay).fill(null),
+                  ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                ];
+                const itemsForSelected = eventCalendarDates.filter((it) => it.date === selectedCalDate);
+                return (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "18px", marginTop: "16px" }}>
+                    <div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "4px", textAlign: "center", fontSize: "10.5px", fontWeight: 800, color: "#64748b", marginBottom: "6px" }}>
+                        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                          <div key={d}>{d}</div>
+                        ))}
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "5px" }}>
+                        {cells.map((day, idx) => {
+                          if (!day) return <div key={`empty-${idx}`} />;
+                          const iso = `${yr}-${String(mo + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                          const hasItems = eventCalendarDates.some((it) => it.date === iso);
+                          const isSel = selectedCalDate === iso;
+                          return (
+                            <button
+                              key={iso}
+                              type="button"
+                              onClick={() => setSelectedCalDate(iso)}
+                              style={{
+                                height: "36px",
+                                borderRadius: "9px",
+                                border: isSel ? "2px solid #7C3AED" : hasItems ? "1.5px solid #c084fc" : "1px solid #e2e8f0",
+                                background: isSel ? LOGO_GRADIENT : hasItems ? "rgba(124, 58, 237, 0.09)" : "#ffffff",
+                                color: isSel ? "#ffffff" : "#0f172a",
+                                fontSize: "12.5px",
+                                fontWeight: isSel || hasItems ? 800 : 500,
+                                cursor: "pointer",
+                                position: "relative",
+                              }}
+                            >
+                              {day}
+                              {hasItems && !isSel && (
+                                <span style={{ position: "absolute", bottom: "3px", left: "50%", transform: "translateX(-50%)", width: "5px", height: "5px", borderRadius: "50%", background: "#C026D3" }} />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "10px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>Activities on {selectedCalDate}</strong>
+                        <button type="button" onClick={() => setCalModalOpen(true)} style={{ background: "none", border: "none", color: "#7C3AED", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}>
+                          + Add
+                        </button>
+                      </div>
+                      {itemsForSelected.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
+                          No work log or event scheduled for this date. Select any highlighted date or log a new item.
+                        </p>
+                      ) : (
+                        itemsForSelected.map((it) => (
+                          <div key={it.id} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
+                              <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{it.type}</span>
+                              {!it.isSystem && (
+                                <button type="button" onClick={() => handleDeleteCalendarItem(it.id)} style={{ background: "none", border: "none", color: "#dc2626", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                            <strong style={{ fontSize: "13px", color: "#0f172a", display: "block", marginTop: "2px" }}>{it.title}</strong>
+                            {it.notes && <span style={{ fontSize: "11.5px", color: "#64748b" }}>{it.notes}</span>}
+                          </div>
+                        ))
+                      )}
+
+                      {eventCalendarDates.length > 0 && (
+                        <div style={{ marginTop: "6px", paddingTop: "10px", borderTop: "1px solid #e2e8f0" }}>
+                          <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", marginBottom: "6px" }}>
+                            All Logged Dates ({eventCalendarDates.length})
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "5px", maxHeight: "130px", overflowY: "auto" }}>
+                            {eventCalendarDates.slice(0, 6).map((it) => (
+                              <button
+                                key={`summary-${it.id}`}
+                                type="button"
+                                onClick={() => setSelectedCalDate(it.date)}
+                                style={{ textAlign: "left", background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "6px 10px", fontSize: "12px", color: "#334155", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: "8px" }}
+                              >
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title}</span>
+                                <strong style={{ color: "#7C3AED", flexShrink: 0 }}>{it.date}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         </div>
       </div>
@@ -1277,7 +1739,7 @@ export default function StudentProfilePage() {
               <textarea rows={3} className="admin-studio-textarea" value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} />
             </div>
 
-            <div className="admin-studio-grid-3">
+            <div className="admin-studio-grid-2">
               <div>
                 <label className="admin-studio-label">GitHub URL</label>
                 <input type="url" className="admin-studio-input" placeholder="https://github.com/..." value={profile.githubUrl} onChange={(e) => setProfile({ ...profile, githubUrl: e.target.value })} />
@@ -1289,6 +1751,10 @@ export default function StudentProfilePage() {
               <div>
                 <label className="admin-studio-label">Portfolio URL</label>
                 <input type="url" className="admin-studio-input" placeholder="https://..." value={profile.portfolioUrl} onChange={(e) => setProfile({ ...profile, portfolioUrl: e.target.value })} />
+              </div>
+              <div>
+                <label className="admin-studio-label">Other Link (Behance / Kaggle / Coding)</label>
+                <input type="url" className="admin-studio-input" placeholder="https://..." value={profile.otherUrl || ""} onChange={(e) => setProfile({ ...profile, otherUrl: e.target.value })} />
               </div>
             </div>
 
@@ -1342,6 +1808,136 @@ export default function StudentProfilePage() {
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "6px" }}>
               <button type="button" onClick={() => setProjectModalOpen(false)} className="admin-studio-btn">Cancel</button>
               <button type="submit" className="admin-studio-btn primary">{editingProjectId ? "Update Project" : "Save Project"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* ── ADD HIGHLIGHT MODAL ── */}
+      {highlightModalOpen && (
+        <div className="section-picker-backdrop" onClick={() => setHighlightModalOpen(false)}>
+          <form
+            className="modal-animate-in"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveHighlight}
+            style={{ width: "100%", maxWidth: "480px", background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "26px", boxShadow: "0 28px 64px rgba(15, 23, 42, 0.35)", display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: 0, color: "#0f172a" }}>Add Student Highlight</h3>
+            <div>
+              <label className="admin-studio-label">Highlight Title *</label>
+              <input type="text" required className="admin-studio-input" value={hlTitle} onChange={(e) => setHlTitle(e.target.value)} placeholder="e.g. National Hackathon Top 10 Finalist" />
+            </div>
+            <div className="admin-studio-grid-2">
+              <div>
+                <label className="admin-studio-label">Organisation / Event</label>
+                <input type="text" className="admin-studio-input" value={hlSubtitle} onChange={(e) => setHlSubtitle(e.target.value)} placeholder="e.g. UGHAM Chennai" />
+              </div>
+              <div>
+                <label className="admin-studio-label">Badge / Date</label>
+                <input type="text" className="admin-studio-input" value={hlDate} onChange={(e) => setHlDate(e.target.value)} placeholder="e.g. Dec 2026" />
+              </div>
+            </div>
+            <div>
+              <label className="admin-studio-label">Category Tag</label>
+              <input type="text" className="admin-studio-input" value={hlBadge} onChange={(e) => setHlBadge(e.target.value)} placeholder="Award / Finalist / Leadership" />
+            </div>
+            <div>
+              <label className="admin-studio-label">Proof / Showcase URL</label>
+              <input type="url" className="admin-studio-input" value={hlLink} onChange={(e) => setHlLink(e.target.value)} placeholder="https://..." />
+            </div>
+            <div>
+              <label className="admin-studio-label">Short Description</label>
+              <textarea rows={3} className="admin-studio-textarea" value={hlDesc} onChange={(e) => setHlDesc(e.target.value)} placeholder="Share impact, outcome, or metrics..." />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" onClick={() => setHighlightModalOpen(false)} className="admin-studio-btn">Cancel</button>
+              <button type="submit" className="admin-studio-btn primary">Save Highlight</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ── ADD CERTIFICATE MODAL ── */}
+      {certModalOpen && (
+        <div className="section-picker-backdrop" onClick={() => setCertModalOpen(false)}>
+          <form
+            className="modal-animate-in"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveCertificate}
+            style={{ width: "100%", maxWidth: "480px", background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "26px", boxShadow: "0 28px 64px rgba(15, 23, 42, 0.35)", display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: 0, color: "#0f172a" }}>Add Certificate</h3>
+            <div>
+              <label className="admin-studio-label">Certificate Name *</label>
+              <input type="text" required className="admin-studio-input" value={certTitle} onChange={(e) => setCertTitle(e.target.value)} placeholder="e.g. AWS Cloud Practitioner / Hackathon Merit" />
+            </div>
+            <div className="admin-studio-grid-2">
+              <div>
+                <label className="admin-studio-label">Issuing Organisation *</label>
+                <input type="text" required className="admin-studio-input" value={certIssuer} onChange={(e) => setCertIssuer(e.target.value)} placeholder="e.g. UGHAM / NPTEL / Coursera" />
+              </div>
+              <div>
+                <label className="admin-studio-label">Issue Date</label>
+                <input type="date" className="admin-studio-input" value={certDate} onChange={(e) => setCertDate(e.target.value)} />
+              </div>
+            </div>
+            <div className="admin-studio-grid-2">
+              <div>
+                <label className="admin-studio-label">Credential ID</label>
+                <input type="text" className="admin-studio-input" value={certId} onChange={(e) => setCertId(e.target.value)} placeholder="e.g. CERT-84210" />
+              </div>
+              <div>
+                <label className="admin-studio-label">Credential Verification URL</label>
+                <input type="url" className="admin-studio-input" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://..." />
+              </div>
+            </div>
+            <div>
+              <label className="admin-studio-label">Notes</label>
+              <input type="text" className="admin-studio-input" value={certNotes} onChange={(e) => setCertNotes(e.target.value)} placeholder="Track / Grade / Achievement details..." />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" onClick={() => setCertModalOpen(false)} className="admin-studio-btn">Cancel</button>
+              <button type="submit" className="admin-studio-btn primary">Save Certificate</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ── LOG WORK CALENDAR ITEM MODAL ── */}
+      {calModalOpen && (
+        <div className="section-picker-backdrop" onClick={() => setCalModalOpen(false)}>
+          <form
+            className="modal-animate-in"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveCalendarItem}
+            style={{ width: "100%", maxWidth: "440px", background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "26px", boxShadow: "0 28px 64px rgba(15, 23, 42, 0.35)", display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: 0, color: "#0f172a" }}>Log Work / Event Date</h3>
+            <div className="admin-studio-grid-2">
+              <div>
+                <label className="admin-studio-label">Date *</label>
+                <input type="date" required className="admin-studio-input" value={selectedCalDate} onChange={(e) => setSelectedCalDate(e.target.value)} />
+              </div>
+              <div>
+                <label className="admin-studio-label">Activity Type</label>
+                <select className="admin-studio-input" value={calType} onChange={(e) => setCalType(e.target.value as ProfileWorkCalendarItem["type"])}>
+                  <option value="Project Work">Project Work</option>
+                  <option value="Event">Event</option>
+                  <option value="Submission">Submission</option>
+                  <option value="Session">Session</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="admin-studio-label">Title *</label>
+              <input type="text" required className="admin-studio-input" value={calTitle} onChange={(e) => setCalTitle(e.target.value)} placeholder="e.g. Built Round 2 API prototype" />
+            </div>
+            <div>
+              <label className="admin-studio-label">Notes</label>
+              <textarea rows={2} className="admin-studio-textarea" value={calNotes} onChange={(e) => setCalNotes(e.target.value)} placeholder="Summary of work completed..." />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" onClick={() => setCalModalOpen(false)} className="admin-studio-btn">Cancel</button>
+              <button type="submit" className="admin-studio-btn primary">Save Activity Date</button>
             </div>
           </form>
         </div>

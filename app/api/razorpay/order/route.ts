@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       String(eventName || "").includes("shepitch");
 
     const pricingMode = matched?.pricingMode ?? (isShePitch ? "per_member" : "flat_team");
-    const feeAmount = matched?.feeAmount ?? (isShePitch ? 99 : 199);
+    const feeAmount = matched?.feeAmount ?? (isShePitch ? 99 : 299);
     const parsedSize = Math.max(1, Number(teamSize || 2));
     const totalInr = pricingMode === "per_member" ? parsedSize * feeAmount : feeAmount;
     const amountPaise = Math.round(totalInr * 100);

@@ -10,6 +10,8 @@ export interface SupportQueryRecord {
   userName: string;
   userEmail: string;
   collegeName: string;
+  eventSlug?: string;
+  eventName?: string;
   category: string;
   title: string;
   message: string;
@@ -45,6 +47,8 @@ async function initSupportTable() {
           user_name VARCHAR(150) NOT NULL,
           user_email VARCHAR(150) NOT NULL,
           college_name VARCHAR(255) NOT NULL DEFAULT '',
+          event_slug VARCHAR(120) NOT NULL DEFAULT '',
+          event_name VARCHAR(200) NOT NULL DEFAULT '',
           category VARCHAR(100) NOT NULL DEFAULT 'General Inquiry',
           title VARCHAR(255) NOT NULL,
           message TEXT NOT NULL,
@@ -52,6 +56,8 @@ async function initSupportTable() {
           created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
           solved_at TIMESTAMP WITH TIME ZONE
         );
+        ALTER TABLE support_queries ADD COLUMN IF NOT EXISTS event_slug VARCHAR(120) NOT NULL DEFAULT '';
+        ALTER TABLE support_queries ADD COLUMN IF NOT EXISTS event_name VARCHAR(200) NOT NULL DEFAULT '';
       `);
     } finally {
       client.release();
@@ -72,6 +78,8 @@ export async function getSupportQueries(): Promise<SupportQueryRecord[]> {
         userName: r.user_name,
         userEmail: r.user_email,
         collegeName: r.college_name || "",
+        eventSlug: r.event_slug || "",
+        eventName: r.event_name || "",
         category: r.category || "General Inquiry",
         title: r.title,
         message: r.message,
@@ -90,6 +98,8 @@ export async function createSupportQuery(input: {
   userName: string;
   userEmail: string;
   collegeName?: string;
+  eventSlug?: string;
+  eventName?: string;
   category?: string;
   title: string;
   message: string;
@@ -99,6 +109,8 @@ export async function createSupportQuery(input: {
     userName: input.userName.trim(),
     userEmail: input.userEmail.trim().toLowerCase(),
     collegeName: (input.collegeName || "").trim(),
+    eventSlug: (input.eventSlug || "").trim(),
+    eventName: (input.eventName || "").trim(),
     category: (input.category || "General Query").trim(),
     title: input.title.trim(),
     message: input.message.trim(),
@@ -111,13 +123,15 @@ export async function createSupportQuery(input: {
       await initSupportTable();
       await pool.query(
         `INSERT INTO support_queries (
-          id, user_name, user_email, college_name, category, title, message, status, created_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          id, user_name, user_email, college_name, event_slug, event_name, category, title, message, status, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           record.id,
           record.userName,
           record.userEmail,
           record.collegeName,
+          record.eventSlug || "",
+          record.eventName || "",
           record.category,
           record.title,
           record.message,

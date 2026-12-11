@@ -1,0 +1,1076 @@
+"use client";
+
+import { useState, useMemo, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import Script from "next/script";
+import CustomSelect from "@/components/CustomSelect";
+import type { EventEditionRecord } from "@/lib/editions";
+
+const SHEPITCH_DOMAINS = [
+  "AI",
+  "SAAS",
+  "EDUTECH",
+  "HEALTHCARE",
+  "FINTECH",
+  "AGRITECH",
+  "IOT",
+  "MECHANICAL",
+  "CYBER SECURITY",
+  "OPEN INNOVATION",
+];
+
+const HACKPICK_DOMAINS = [
+  "AI & ML",
+  "Cloud Computing",
+  "FinTech",
+  "SAAS",
+  "Cybersecurity",
+  "Open Innovation",
+];
+
+const YEAR_OPTIONS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "Final Year",
+  "Postgraduate / Research",
+];
+
+const FALLBACK_HACKPICK: EventEditionRecord = {
+  slug: "hackpick",
+  series: "hackpick",
+  editionNumber: 1,
+  title: "HackPick Chennai Edition",
+  badgeText: "NATIONAL LEVEL INDUSTRY PROBLEM SOLVING HACKATHON",
+  tagline: "IDEATE. DESIGN. BUILD. GET HIRED.",
+  description:
+    "National-level industry problem-solving hackathon bridging academic knowledge and real-world prototypes.",
+  status: "active",
+  pricingMode: "flat_team",
+  feeAmount: 299,
+  teamSizeMin: 2,
+  teamSizeMax: 3,
+  tracks: ["AI & ML", "Cloud Computing", "FinTech", "SAAS", "Cybersecurity", "Open Innovation"],
+  domains: HACKPICK_DOMAINS,
+  whatsappLink: "https://chat.whatsapp.com/invite/ugham-hackpick-2026",
+  scheduleNote: "Dec 8, 2026 – Jan 15, 2027 • Grand Finale Feb 27, 2027",
+  rounds: [],
+  createdAt: "",
+};
+
+function RegisterContent() {
+  const searchParams = useSearchParams();
+  const queryEvent = searchParams.get("event") || "";
+  const queryDomain = searchParams.get("domain") || "";
+
+  const [liveEditions, setLiveEditions] = useState<EventEditionRecord[]>([]);
+  const [selectedEvent, setSelectedEvent] = useState<string>(queryEvent || "hackpick");
+  const [isRazorpayTestMode, setIsRazorpayTestMode] = useState(false);
+
+  // ShePitch specific
+  const [shepitchTrack, setShepitchTrack] = useState<"Business Pitch" | "Innovation Pitch">("Innovation Pitch");
+  const [shepitchTeamSize, setShepitchTeamSize] = useState<number>(3);
+  const [shepitchDomain, setShepitchDomain] = useState<string>(queryDomain || "AI");
+
+  // HackPick specific
+  const [hackpickTeamSize, setHackpickTeamSize] = useState<number>(2);
+  const [hackpickDomain, setHackpickDomain] = useState<string>(queryDomain || "AI & ML");
+
+  // Common Fields
+  const [teamName, setTeamName] = useState("");
+  const [collegeName, setCollegeName] = useState("");
+  const [yearOfStudy, setYearOfStudy] = useState("3rd Year");
+  const [department, setDepartment] = useState("");
+
+  // Leader & Members details
+  const [leaderName, setLeaderName] = useState("");
+  const [leaderEmail, setLeaderEmail] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [member2Name, setMember2Name] = useState("");
+  const [member2Email, setMember2Email] = useState("");
+  const [member3Name, setMember3Name] = useState("");
+  const [member3Email, setMember3Email] = useState("");
+  const [member4Name, setMember4Name] = useState("");
+  const [member4Email, setMember4Email] = useState("");
+
+  const [customTrack, setCustomTrack] = useState<string>("");
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [processingStep, setProcessingStep] = useState(0);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [registrationResult, setRegistrationResult] = useState<any>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetch("/api/events/editions")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.editions)) {
+          setLiveEditions(data.editions);
+          const activeOnes = data.editions.filter((e: EventEditionRecord) => e.status === "active");
+          if (queryEvent && activeOnes.some((e: EventEditionRecord) => e.slug === queryEvent)) {
+            setSelectedEvent(queryEvent);
+          } else if (activeOnes.length > 0 && !activeOnes.some((e: EventEditionRecord) => e.slug === selectedEvent)) {
+            setSelectedEvent(activeOnes[0].slug);
+          }
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/razorpay/order")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) setIsRazorpayTestMode(Boolean(data.isTestMode));
+      })
+      .catch(() => {});
+  }, [queryEvent]);
+
+  const activeEditionsList = useMemo(() => {
+    const active = liveEditions.filter((ed) => ed.status === "active");
+    return active.length > 0 ? active : [FALLBACK_HACKPICK];
+  }, [liveEditions]);
+
+  const currentEdition = useMemo(
+    () => activeEditionsList.find((ed) => ed.slug === selectedEvent) || activeEditionsList[0],
+    [activeEditionsList, selectedEvent]
+  );
+
+  const isCurrentEditionClosed = Boolean(
+    currentEdition && (currentEdition.status !== "active" || currentEdition.registrationClosed)
+  );
+
+  const isShepitch =
+    currentEdition?.series === "shepitch_chennai" ||
+    currentEdition?.series === "shepitch_coimbatore" ||
+    currentEdition?.slug.includes("shepitch");
+  const isCustomEdition =
+    currentEdition?.slug !== "shepitch_chennai" &&
+    currentEdition?.slug !== "hackpick" &&
+    currentEdition?.slug !== "shepitch_coimbatore";
+
+  const accentHex = isShepitch ? "#9333EA" : "#2563EB";
+  const accentGrad = isShepitch
+    ? "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)"
+    : "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)";
+
+  const isDomainRequired = currentEdition?.metadata?.requireDomain !== false;
+  const currentTeamSize = Math.min(
+    currentEdition?.teamSizeMax ?? (isShepitch ? 4 : 3),
+    Math.max(
+      currentEdition?.teamSizeMin ?? (isShepitch ? 3 : 2),
+      isShepitch ? shepitchTeamSize : hackpickTeamSize
+    )
+  );
+  const currentDomain = isShepitch ? shepitchDomain : hackpickDomain;
+  const activeCustomFields = useMemo(
+    () => currentEdition?.metadata?.customFields || [],
+    [currentEdition]
+  );
+
+  const totalAmount = useMemo(() => {
+    const fee = currentEdition?.feeAmount ?? (isShepitch ? 99 : 299);
+    const mode = currentEdition?.pricingMode ?? (isShepitch ? "per_member" : "flat_team");
+    return mode === "per_member" ? currentTeamSize * fee : fee;
+  }, [currentEdition, isShepitch, currentTeamSize]);
+
+  // Validations
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const phoneClean = mobileNumber.trim().replace(/[\s\-\+]/g, "");
+
+  const isTeamNameValid = teamName.trim().length >= 2;
+  const effectiveCollegeName = collegeName.trim();
+  const isCollegeValid = effectiveCollegeName.length >= 2;
+  const isDepartmentValid = department.trim().length >= 2;
+  const isLeaderNameValid = leaderName.trim().length >= 2;
+  const isLeaderEmailValid = emailRegex.test(leaderEmail.trim());
+  const isMobileValid = phoneClean.length >= 10 && phoneClean.length <= 13;
+  const isMember2NameValid = member2Name.trim().length >= 2;
+  const isMember2EmailValid = emailRegex.test(member2Email.trim());
+  const isMember3NameValid = currentTeamSize < 3 || member3Name.trim().length >= 2;
+  const isMember3EmailValid = currentTeamSize < 3 || emailRegex.test(member3Email.trim());
+  const isMember4NameValid = !(currentTeamSize >= 4) || member4Name.trim().length >= 2;
+  const isMember4EmailValid = !(currentTeamSize >= 4) || emailRegex.test(member4Email.trim());
+
+  const validationErrors = useMemo(() => {
+    const errors: string[] = [];
+    if (!isTeamNameValid) errors.push("Team Name");
+    if (!isCollegeValid) errors.push("College / Institution");
+    if (!isDepartmentValid) errors.push("Department / Branch");
+    if (isDomainRequired && !currentDomain) errors.push("Domain Selection");
+    if (!isLeaderNameValid) errors.push("Leader Name");
+    if (!isLeaderEmailValid) errors.push("Valid Leader Email");
+    if (!isMobileValid) errors.push("Valid 10-digit WhatsApp Number");
+    if (!isMember2NameValid) errors.push("Member 2 Name");
+    if (!isMember2EmailValid) errors.push("Valid Member 2 Email");
+    if (currentTeamSize >= 3) {
+      if (!isMember3NameValid) errors.push("Member 3 Name");
+      if (!isMember3EmailValid) errors.push("Valid Member 3 Email");
+    }
+    if (currentTeamSize >= 4) {
+      if (!isMember4NameValid) errors.push("Member 4 Name");
+      if (!isMember4EmailValid) errors.push("Valid Member 4 Email");
+    }
+    for (const cf of activeCustomFields) {
+      if (cf.required && !(customFieldValues[cf.id] || "").trim()) {
+        errors.push(cf.label);
+      }
+    }
+    return errors;
+  }, [
+    isTeamNameValid,
+    isCollegeValid,
+    isDepartmentValid,
+    isDomainRequired,
+    currentDomain,
+    isLeaderNameValid,
+    isLeaderEmailValid,
+    isMobileValid,
+    isMember2NameValid,
+    isMember2EmailValid,
+    currentTeamSize,
+    isMember3NameValid,
+    isMember3EmailValid,
+    isMember4NameValid,
+    isMember4EmailValid,
+    activeCustomFields,
+    customFieldValues,
+  ]);
+
+  const isFormValid = validationErrors.length === 0;
+
+  const executeBackendRegistration = async (paymentId: string) => {
+    if (!isFormValid || isCurrentEditionClosed) return;
+    setErrorMessage("");
+
+    const membersList = [
+      { name: member2Name.trim(), email: member2Email.trim(), role: "Member" },
+    ];
+    if (currentTeamSize >= 3) {
+      membersList.push({ name: member3Name.trim(), email: member3Email.trim(), role: "Member" });
+    }
+    if (currentTeamSize >= 4) {
+      membersList.push({ name: member4Name.trim(), email: member4Email.trim(), role: "Member" });
+    }
+
+    setIsProcessingPayment(true);
+    setProcessingStep(1);
+    const step1Timer = setTimeout(() => setProcessingStep(2), 1000);
+    const step2Timer = setTimeout(() => setProcessingStep(3), 2000);
+
+    const effectiveTrack = isCustomEdition
+      ? customTrack || currentEdition?.tracks?.[0] || undefined
+      : isShepitch
+      ? shepitchTrack
+      : undefined;
+
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventName: currentEdition.slug,
+          track: effectiveTrack,
+          domain: isDomainRequired ? currentDomain : "Open Track",
+          teamName: teamName.trim(),
+          leaderName: leaderName.trim(),
+          leaderEmail: leaderEmail.trim(),
+          mobile: mobileNumber.trim(),
+          collegeName: effectiveCollegeName,
+          yearOfStudy,
+          department: department.trim(),
+          teamSize: currentTeamSize,
+          members: membersList,
+          customFields: customFieldValues,
+          paymentId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Registration failed");
+
+      setTimeout(() => {
+        setIsProcessingPayment(false);
+        setRegistrationResult(data);
+        setShowSuccessModal(true);
+      }, 3000);
+    } catch (err: any) {
+      clearTimeout(step1Timer);
+      clearTimeout(step2Timer);
+      setIsProcessingPayment(false);
+      setErrorMessage(err.message || "Failed to submit registration");
+    }
+  };
+
+  const handleTestModeSimulate = async () => {
+    if (!isFormValid || !isRazorpayTestMode || isProcessingPayment || isCurrentEditionClosed) return;
+    await executeBackendRegistration(`RZP_TEST_SANDBOX_${Date.now()}`);
+  };
+
+  const handlePayAndRegister = async () => {
+    if (!isFormValid || isCurrentEditionClosed) return;
+    setErrorMessage("");
+
+    const loadRazorpaySdk = (): Promise<boolean> => {
+      return new Promise((resolve) => {
+        if (typeof window !== "undefined" && (window as any).Razorpay) {
+          resolve(true);
+          return;
+        }
+        const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+        if (existing) {
+          existing.addEventListener("load", () => resolve(true));
+          existing.addEventListener("error", () => resolve(false));
+          setTimeout(() => resolve(Boolean((window as any).Razorpay)), 2500);
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.async = true;
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+      });
+    };
+
+    try {
+      const orderRes = await fetch("/api/razorpay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventName: currentEdition.slug,
+          teamSize: currentTeamSize,
+        }),
+      });
+      const orderData = await orderRes.json();
+
+      if (!orderRes.ok || !orderData.success || !orderData.keyId) {
+        setErrorMessage(orderData.error || "Unable to initialize Razorpay payment gateway. Please try again.");
+        return;
+      }
+
+      const sdkLoaded = await loadRazorpaySdk();
+      if (!sdkLoaded || typeof window === "undefined" || !(window as any).Razorpay) {
+        setErrorMessage("Razorpay Checkout SDK could not be loaded. Please check your internet connection.");
+        return;
+      }
+
+      const options: any = {
+        key: orderData.keyId,
+        amount: orderData.amount || totalAmount * 100,
+        currency: orderData.currency || "INR",
+        name: "UGHAM INNOVATION",
+        description: `${currentEdition.title} Registration - Team ${teamName}`,
+        image: "/assets/img/logo.png",
+        ...(orderData.orderId ? { order_id: orderData.orderId } : {}),
+        handler: function (response: any) {
+          if (response?.razorpay_payment_id) {
+            executeBackendRegistration(response.razorpay_payment_id);
+          } else {
+            setErrorMessage("Payment verification returned no payment reference.");
+          }
+        },
+        prefill: {
+          name: leaderName,
+          email: leaderEmail,
+          contact: mobileNumber,
+        },
+        theme: { color: accentHex },
+        modal: {
+          ondismiss: function () {
+            setErrorMessage("Payment was cancelled. Complete Razorpay payment to receive your credentials.");
+          },
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on("payment.failed", function (response: any) {
+        setErrorMessage(response?.error?.description || "Payment failed. Please retry.");
+      });
+      rzp.open();
+    } catch (err: any) {
+      setErrorMessage(err.message || "Payment gateway connection error.");
+    }
+  };
+
+  const copyToClipboard = (text: string, idx: number) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(idx);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  const teamSizeOptions = useMemo(() => {
+    const minS = currentEdition?.teamSizeMin ?? (isShepitch ? 3 : 2);
+    const maxS = currentEdition?.teamSizeMax ?? (isShepitch ? 4 : 3);
+    const fee = currentEdition?.feeAmount ?? (isShepitch ? 99 : 299);
+    const mode = currentEdition?.pricingMode ?? (isShepitch ? "per_member" : "flat_team");
+    const opts = [];
+    for (let s = minS; s <= maxS; s++) {
+      opts.push({
+        value: String(s),
+        label: mode === "per_member" ? `${s} Members (₹${s * fee} total)` : `${s} Members (₹${fee} flat)`,
+        badge: mode === "per_member" ? `₹${fee} / member` : "Flat Squad",
+      });
+    }
+    return opts;
+  }, [currentEdition, isShepitch]);
+
+  const domainOptions = (
+    currentEdition?.domains && currentEdition.domains.length > 0
+      ? currentEdition.domains
+      : isShepitch
+      ? SHEPITCH_DOMAINS
+      : HACKPICK_DOMAINS
+  ).map((d) => ({ value: d, label: d }));
+
+  return (
+    <>
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
+
+      <section
+        style={{
+          padding: "140px 0 110px",
+          background: isShepitch
+            ? "radial-gradient(circle at 50% 0%, rgba(192,38,211,0.08) 0%, #f8fafc 45%, #ffffff 100%)"
+            : "radial-gradient(circle at 50% 0%, rgba(37,99,235,0.08) 0%, #f8fafc 45%, #ffffff 100%)",
+          minHeight: "100vh",
+          boxSizing: "border-box",
+        }}
+      >
+        <div className="container" style={{ maxWidth: "960px", padding: "0 18px" }}>
+          <div style={{ marginBottom: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+            <Link
+              href="/events-hub"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "9px 16px",
+                borderRadius: "10px",
+                background: "#ffffff",
+                border: "1.5px solid #e2e8f0",
+                color: "#334155",
+                fontSize: "13px",
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              ← Back to Events Hub
+            </Link>
+            <span
+              style={{
+                fontSize: "11.5px",
+                fontWeight: 800,
+                padding: "6px 14px",
+                borderRadius: "999px",
+                background: accentGrad,
+                color: "#ffffff",
+                letterSpacing: "0.7px",
+                textTransform: "uppercase",
+              }}
+            >
+              {currentEdition?.title || "Event Registration"}
+            </span>
+          </div>
+
+          <div className="text-center" style={{ marginBottom: "32px" }}>
+            <span className="section-label">OFFICIAL SQUAD REGISTRATION</span>
+            <h1 className="section-title" style={{ marginBottom: "10px" }}>
+              LOCK YOUR SQUAD ENTRY
+            </h1>
+            <p style={{ color: "var(--muted)", margin: "0 auto", fontSize: "15.5px", maxWidth: "600px", lineHeight: 1.6 }}>
+              Selected Event: <strong style={{ color: accentHex }}>{currentEdition?.title}</strong>. Complete accurate squad credentials to generate portal access immediately.
+            </p>
+          </div>
+
+          {/* Active Launched Event Selector Tabs */}
+          <div
+            className="hub-event-tabs"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gap: "12px",
+              maxWidth: "880px",
+              marginBottom: "24px",
+            }}
+          >
+            {activeEditionsList.map((ed) => {
+              const isSelected = currentEdition?.slug === ed.slug;
+              const isSp = ed.series.includes("shepitch");
+              return (
+                <button
+                  key={ed.slug}
+                  type="button"
+                  className={`hub-event-tab ${isSelected ? (isSp ? "active-shepitch" : "active-hackpick") : ""}`}
+                  style={
+                    isSelected
+                      ? {
+                          borderColor: isSp ? "#9333EA" : "#2563EB",
+                          boxShadow: isSp ? "0 10px 24px rgba(147,51,234,0.16)" : "0 10px 24px rgba(37,99,235,0.16)",
+                        }
+                      : undefined
+                  }
+                  onClick={() => setSelectedEvent(ed.slug)}
+                >
+                  <div className="hub-tab-icon">
+                    {isSp ? (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                        <path d="M12 2a7 7 0 0 1 7 7c0 3-2 5.5-5 6.6V18h3v2h-3v2h-2v-2h-3v-2h3v-2.4C7 14.5 5 12 5 9a7 7 0 0 1 7-7z"></path>
+                      </svg>
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                        <polyline points="16 18 22 12 16 6"></polyline>
+                        <polyline points="8 6 2 12 8 18"></polyline>
+                      </svg>
+                    )}
+                  </div>
+                  <div className="hub-tab-text">
+                    <span className="hub-tab-name">
+                      {ed.title}
+                      {ed.registrationClosed && (
+                        <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: 800, padding: "2px 7px", borderRadius: "6px", background: "rgba(239,68,68,0.14)", color: "#dc2626" }}>
+                          CLOSED
+                        </span>
+                      )}
+                    </span>
+                    <span className="hub-tab-meta">
+                      {ed.registrationClosed
+                        ? "Registrations Stopped by Admin"
+                        : `${ed.teamSizeMin}–${ed.teamSizeMax} Members • ₹${ed.feeAmount}${ed.pricingMode === "per_member" ? " / student" : " / team"}`}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hub-form-card">
+            {currentEdition?.metadata?.regNotificationText && (
+              <div
+                style={{
+                  padding: "14px 18px",
+                  borderRadius: "14px",
+                  background: isShepitch ? "rgba(192,38,211,0.08)" : "rgba(37,99,235,0.08)",
+                  border: `1.5px solid ${isShepitch ? "rgba(192,38,211,0.25)" : "rgba(37,99,235,0.25)"}`,
+                  color: "#0f172a",
+                  marginBottom: "22px",
+                  fontWeight: 700,
+                  fontSize: "13.5px",
+                }}
+              >
+                {currentEdition.metadata.regNotificationText}
+              </div>
+            )}
+
+            {errorMessage && (
+              <div
+                style={{
+                  padding: "16px 20px",
+                  borderRadius: "14px",
+                  background: "rgba(239, 68, 68, 0.08)",
+                  border: "1.5px solid rgba(239, 68, 68, 0.25)",
+                  color: "#dc2626",
+                  marginBottom: "24px",
+                  fontWeight: 700,
+                  fontSize: "14px",
+                }}
+              >
+                {errorMessage}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handlePayAndRegister();
+              }}
+            >
+              {/* Section 1: Specifications */}
+              <div style={{ marginBottom: "38px" }}>
+                <div className="hub-section-heading">
+                  <div className="hub-section-num" style={{ background: accentGrad }}>1</div>
+                  <div>
+                    <h3 className="hub-section-title">{currentEdition?.title} Specifications</h3>
+                    <p className="hub-section-subtitle">Configure your squad track, size, and problem domain.</p>
+                  </div>
+                </div>
+
+                {isShepitch && !isCustomEdition && (
+                  <div className="hub-field">
+                    <label className="hub-label">Competition Track <span className="req-star">*</span></label>
+                    <div className="hub-grid-2" style={{ gap: "16px", marginTop: "8px" }}>
+                      {(["Business Pitch", "Innovation Pitch"] as const).map((trk) => (
+                        <div
+                          key={trk}
+                          className={`hub-track-card ${shepitchTrack === trk ? "active" : ""}`}
+                          onClick={() => setShepitchTrack(trk)}
+                        >
+                          <div className="hub-track-body">
+                            <div className="hub-track-header">
+                              <strong className="hub-track-title">{trk}</strong>
+                              <span className="hub-track-badge">{trk === "Business Pitch" ? "Startup / Idea" : "Tech / Prototype"}</span>
+                            </div>
+                            <span className="hub-track-desc">
+                              {trk === "Business Pitch"
+                                ? "Business concepts, market opportunity & revenue strategy"
+                                : "Technology-driven project, prototype or working model"}
+                            </span>
+                          </div>
+                          <div className="hub-radio-indicator">
+                            {shepitchTrack === trk && <div className="hub-radio-dot" />}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {isCustomEdition && currentEdition?.tracks && currentEdition.tracks.length > 0 && (
+                  <div className="hub-field" style={{ marginTop: "8px" }}>
+                    <label className="hub-label">Competition Category / Track <span className="req-star">*</span></label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "6px" }}>
+                      {currentEdition.tracks.map((tr) => {
+                        const chosen = (customTrack || currentEdition.tracks?.[0]) === tr;
+                        return (
+                          <button
+                            key={tr}
+                            type="button"
+                            onClick={() => setCustomTrack(tr)}
+                            style={{
+                              padding: "10px 16px",
+                              borderRadius: "10px",
+                              border: chosen ? `2px solid ${accentHex}` : "1.5px solid #cbd5e1",
+                              background: chosen ? (isShepitch ? "rgba(124,58,237,0.1)" : "rgba(37,99,235,0.1)") : "#ffffff",
+                              color: chosen ? accentHex : "#334155",
+                              fontSize: "13px",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {chosen ? "✓ " : ""}{tr}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="hub-grid-2" style={{ gap: "20px" }}>
+                  <div className="hub-field" style={{ marginBottom: 0 }}>
+                    <label className="hub-label">Squad Size <span className="req-star">*</span></label>
+                    <CustomSelect
+                      options={teamSizeOptions}
+                      value={currentTeamSize.toString()}
+                      onChange={(val) => {
+                        const parsed = parseInt(val, 10);
+                        if (isShepitch) setShepitchTeamSize(parsed);
+                        else setHackpickTeamSize(parsed);
+                      }}
+                    />
+                  </div>
+                  {isDomainRequired && (
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">Domain Category <span className="req-star">*</span></label>
+                      <CustomSelect
+                        options={domainOptions}
+                        value={currentDomain}
+                        onChange={(val) => {
+                          if (isShepitch) setShepitchDomain(val);
+                          else setHackpickDomain(val);
+                        }}
+                        searchable
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {isDomainRequired && (
+                  <div style={{ marginTop: "16px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase" }}>
+                      Select Problem Statement Domain:
+                    </span>
+                    <div className="hub-domain-chips">
+                      {domainOptions.map((d) => {
+                        const isSel = currentDomain === d.value;
+                        return (
+                          <div
+                            key={d.value}
+                            className={`hub-domain-chip ${isSel ? "active" : ""}`}
+                            style={isSel ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" } : undefined}
+                            onClick={() => (isShepitch ? setShepitchDomain(d.value) : setHackpickDomain(d.value))}
+                          >
+                            {isSel && "✓ "}
+                            <span>{d.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Team & College */}
+              <div style={{ marginBottom: "38px" }}>
+                <div className="hub-section-heading">
+                  <div className="hub-section-num" style={{ background: accentGrad }}>2</div>
+                  <div>
+                    <h3 className="hub-section-title">Team &amp; College Information</h3>
+                    <p className="hub-section-subtitle">Official team identity for participation certificates &amp; portal login.</p>
+                  </div>
+                </div>
+
+                <div className="hub-grid-2" style={{ gap: "20px" }}>
+                  <div className="hub-field">
+                    <label className="hub-label">Team Name <span className="req-star">*</span></label>
+                    <input
+                      type="text"
+                      className="hub-input"
+                      placeholder="e.g. NexusNova"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="hub-field">
+                    <label className="hub-label">College / Institution <span className="req-star">*</span></label>
+                    <input
+                      type="text"
+                      className="hub-input"
+                      placeholder="Enter your full college / university name"
+                      value={collegeName}
+                      onChange={(e) => setCollegeName(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="hub-grid-2" style={{ gap: "20px" }}>
+                  <div className="hub-field" style={{ marginBottom: 0 }}>
+                    <label className="hub-label">Year of Study <span className="req-star">*</span></label>
+                    <CustomSelect options={YEAR_OPTIONS} value={yearOfStudy} onChange={(val) => setYearOfStudy(val)} />
+                  </div>
+                  <div className="hub-field" style={{ marginBottom: 0 }}>
+                    <label className="hub-label">Department / Branch <span className="req-star">*</span></label>
+                    <input
+                      type="text"
+                      className="hub-input"
+                      placeholder="e.g. Computer Science / AI & DS"
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {activeCustomFields.length > 0 && (
+                  <div className="hub-grid-2" style={{ gap: "20px", marginTop: "20px" }}>
+                    {activeCustomFields.map((cf) => {
+                      const val = customFieldValues[cf.id] || "";
+                      return (
+                        <div key={cf.id} className="hub-field" style={{ marginBottom: 0 }}>
+                          <label className="hub-label">
+                            {cf.label} {cf.required && <span className="req-star">*</span>}
+                          </label>
+                          {cf.type === "select" ? (
+                            <CustomSelect
+                              options={(cf.options || []).map((o) => ({ value: o, label: o }))}
+                              value={val || (cf.options?.[0] || "")}
+                              onChange={(v) => setCustomFieldValues((prev) => ({ ...prev, [cf.id]: v }))}
+                            />
+                          ) : (
+                            <input
+                              type={cf.type || "text"}
+                              className="hub-input"
+                              placeholder={cf.placeholder || `Enter ${cf.label}`}
+                              value={val}
+                              onChange={(e) => setCustomFieldValues((prev) => ({ ...prev, [cf.id]: e.target.value }))}
+                              required={cf.required}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Section 3: Participant Squad */}
+              <div style={{ marginBottom: "38px" }}>
+                <div className="hub-section-heading">
+                  <div className="hub-section-num" style={{ background: accentGrad }}>3</div>
+                  <div>
+                    <h3 className="hub-section-title">Participant Squad</h3>
+                    <p className="hub-section-subtitle">Each participant receives individual portal credentials via email immediately.</p>
+                  </div>
+                </div>
+
+                {/* Leader */}
+                <div className="hub-member-box leader-box">
+                  <div className="hub-member-header">
+                    <div>
+                      <div className="hub-member-title">01. TEAM LEADER (PRIMARY CONTACT)</div>
+                      <div className="hub-member-subtitle">Receives payment confirmation &amp; portal login</div>
+                    </div>
+                    <span className="hub-role-tag leader">Leader</span>
+                  </div>
+                  <div className="hub-grid-3">
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">Leader Full Name <span className="req-star">*</span></label>
+                      <input type="text" className="hub-input" placeholder="e.g. Aisha Sharma" value={leaderName} onChange={(e) => setLeaderName(e.target.value)} required />
+                    </div>
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">Leader Email <span className="req-star">*</span></label>
+                      <input type="email" className="hub-input" placeholder="aisha@example.com" value={leaderEmail} onChange={(e) => setLeaderEmail(e.target.value)} required />
+                    </div>
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">WhatsApp Contact <span className="req-star">*</span></label>
+                      <input type="tel" className="hub-input" placeholder="10-digit number" value={mobileNumber} onChange={(e) => setMobileNumber(e.target.value)} required />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Member 2 */}
+                <div className="hub-member-box">
+                  <div className="hub-member-header">
+                    <div>
+                      <div className="hub-member-title">02. SQUAD MEMBER 2</div>
+                      <div className="hub-member-subtitle">Portal credentials will be dispatched to this email</div>
+                    </div>
+                    <span className="hub-role-tag">Member</span>
+                  </div>
+                  <div className="hub-grid-2">
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">Member 2 Full Name <span className="req-star">*</span></label>
+                      <input type="text" className="hub-input" placeholder="e.g. Priya Patel" value={member2Name} onChange={(e) => setMember2Name(e.target.value)} required />
+                    </div>
+                    <div className="hub-field" style={{ marginBottom: 0 }}>
+                      <label className="hub-label">Member 2 Email <span className="req-star">*</span></label>
+                      <input type="email" className="hub-input" placeholder="priya@example.com" value={member2Email} onChange={(e) => setMember2Email(e.target.value)} required />
+                    </div>
+                  </div>
+                </div>
+
+                {currentTeamSize >= 3 && (
+                  <div className="hub-member-box">
+                    <div className="hub-member-header">
+                      <div>
+                        <div className="hub-member-title">03. SQUAD MEMBER 3</div>
+                        <div className="hub-member-subtitle">Portal credentials will be dispatched to this email</div>
+                      </div>
+                      <span className="hub-role-tag">Member</span>
+                    </div>
+                    <div className="hub-grid-2">
+                      <div className="hub-field" style={{ marginBottom: 0 }}>
+                        <label className="hub-label">Member 3 Full Name <span className="req-star">*</span></label>
+                        <input type="text" className="hub-input" placeholder="e.g. Sarah Khan" value={member3Name} onChange={(e) => setMember3Name(e.target.value)} required />
+                      </div>
+                      <div className="hub-field" style={{ marginBottom: 0 }}>
+                        <label className="hub-label">Member 3 Email <span className="req-star">*</span></label>
+                        <input type="email" className="hub-input" placeholder="sarah@example.com" value={member3Email} onChange={(e) => setMember3Email(e.target.value)} required />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {currentTeamSize >= 4 && (
+                  <div className="hub-member-box">
+                    <div className="hub-member-header">
+                      <div>
+                        <div className="hub-member-title">04. SQUAD MEMBER 4</div>
+                        <div className="hub-member-subtitle">Portal credentials will be dispatched to this email</div>
+                      </div>
+                      <span className="hub-role-tag">Member</span>
+                    </div>
+                    <div className="hub-grid-2">
+                      <div className="hub-field" style={{ marginBottom: 0 }}>
+                        <label className="hub-label">Member 4 Full Name <span className="req-star">*</span></label>
+                        <input type="text" className="hub-input" placeholder="e.g. Diya Nair" value={member4Name} onChange={(e) => setMember4Name(e.target.value)} required />
+                      </div>
+                      <div className="hub-field" style={{ marginBottom: 0 }}>
+                        <label className="hub-label">Member 4 Email <span className="req-star">*</span></label>
+                        <input type="email" className="hub-input" placeholder="diya@example.com" value={member4Email} onChange={(e) => setMember4Email(e.target.value)} required />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 4: Checkout Summary */}
+              <div
+                style={{
+                  padding: "30px",
+                  borderRadius: "24px",
+                  background: isShepitch
+                    ? "linear-gradient(135deg, #1d0f3a 0%, #3b0764 100%)"
+                    : "linear-gradient(135deg, #0b1120 0%, #172554 100%)",
+                  color: "white",
+                  boxShadow: "0 20px 50px rgba(15, 23, 42, 0.35)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px", borderBottom: "1px solid rgba(255,255,255,0.12)", paddingBottom: "18px", marginBottom: "18px" }}>
+                  <div>
+                    <span style={{ fontSize: "11px", letterSpacing: "1.4px", textTransform: "uppercase", fontWeight: 800, color: isShepitch ? "#f472b6" : "#60a5fa", display: "block" }}>
+                      REGISTRATION CHECKOUT SUMMARY
+                    </span>
+                    <div style={{ fontSize: "15px", color: "#e2e8f0", marginTop: "4px", fontWeight: 600 }}>
+                      {currentEdition?.title} {isShepitch ? `(${shepitchTrack})` : ""} •{" "}
+                      {currentEdition?.pricingMode === "per_member"
+                        ? `₹${currentEdition.feeAmount} × ${currentTeamSize} members`
+                        : `Flat ₹${currentEdition?.feeAmount ?? 299} / Team (${currentTeamSize} members)`}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.65)", display: "block" }}>Total Payable</span>
+                    <span style={{ fontSize: "36px", fontWeight: 900, color: "#ffffff" }}>₹{totalAmount}</span>
+                  </div>
+                </div>
+
+                {!isFormValid && (
+                  <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(250,204,21,0.3)", padding: "14px 16px", borderRadius: "12px", fontSize: "12.5px", color: "#fde047", marginBottom: "18px" }}>
+                    <strong>Complete required fields ({validationErrors.length} pending):</strong> {validationErrors.join(" • ")}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!isFormValid || isProcessingPayment || isCurrentEditionClosed}
+                  className="btn-primary"
+                  style={{
+                    width: "100%",
+                    justifyContent: "center",
+                    padding: "17px",
+                    fontSize: "15.5px",
+                    fontWeight: 700,
+                    borderRadius: "14px",
+                    opacity: isFormValid && !isCurrentEditionClosed ? 1 : 0.5,
+                    cursor: isFormValid && !isCurrentEditionClosed ? "pointer" : "not-allowed",
+                    background: isFormValid && !isCurrentEditionClosed ? accentGrad : "#475569",
+                  }}
+                >
+                  {isCurrentEditionClosed
+                    ? "REGISTRATIONS CLOSED"
+                    : isRazorpayTestMode
+                    ? `OPEN RAZORPAY TEST CHECKOUT (₹${totalAmount})`
+                    : `PAY ₹${totalAmount} & COMPLETE REGISTRATION`}
+                </button>
+
+                {isRazorpayTestMode && !isCurrentEditionClosed && (
+                  <button
+                    type="button"
+                    disabled={!isFormValid || isProcessingPayment}
+                    onClick={handleTestModeSimulate}
+                    style={{
+                      width: "100%",
+                      marginTop: "12px",
+                      padding: "12px 16px",
+                      borderRadius: "12px",
+                      border: "1px solid rgba(56,189,248,0.4)",
+                      background: "rgba(14,165,233,0.2)",
+                      color: "#f0f9ff",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                      cursor: isFormValid ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    Complete Test Payment Instantly (Sandbox) →
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {isProcessingPayment && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 99999,
+            background: "rgba(11, 15, 25, 0.88)",
+            backdropFilter: "blur(20px)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "24px",
+            color: "#ffffff",
+          }}
+        >
+          <h3 style={{ fontSize: "20px", fontWeight: 900, marginBottom: "14px" }}>SECURING YOUR SQUAD ENTRY</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px" }}>
+            <div style={{ color: processingStep >= 1 ? "#38bdf8" : "#64748b" }}>1. Verifying Razorpay Transaction...</div>
+            <div style={{ color: processingStep >= 2 ? "#38bdf8" : "#64748b" }}>2. Persisting Team Record...</div>
+            <div style={{ color: processingStep >= 3 ? "#38bdf8" : "#64748b" }}>3. Generating Member Credentials...</div>
+          </div>
+        </div>
+      )}
+
+      {showSuccessModal && registrationResult && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 999999,
+            background: "rgba(11, 15, 25, 0.82)",
+            backdropFilter: "blur(20px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "640px",
+              background: "#ffffff",
+              borderRadius: "28px",
+              padding: "36px 30px",
+              textAlign: "center",
+              maxHeight: "90vh",
+              overflowY: "auto",
+            }}
+          >
+            <span style={{ background: "rgba(16,185,129,0.12)", color: "#059669", padding: "6px 16px", borderRadius: "999px", fontSize: "12px", fontWeight: 800 }}>
+              REGISTRATION ID: {registrationResult.registrationId}
+            </span>
+            <h2 style={{ fontSize: "26px", fontWeight: 900, marginTop: "14px", color: "#0f172a" }}>REGISTRATION CONFIRMED</h2>
+            <p style={{ color: "#475569", fontSize: "14.5px", marginBottom: "20px" }}>
+              Squad <strong>{registrationResult.teamName}</strong> is officially enrolled for <strong>{currentEdition?.title}</strong>.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "22px", textAlign: "left" }}>
+              {registrationResult.members?.map((m: any, idx: number) => (
+                <div key={idx} style={{ background: "#f8fafc", padding: "10px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", fontSize: "13px" }}>
+                  <span><strong>{m.name}</strong> ({m.email})</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <code>{m.password}</code>
+                    <button type="button" onClick={() => copyToClipboard(`Username: ${m.email}\nPassword: ${m.password}`, idx)} style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", cursor: "pointer", fontSize: "11.5px" }}>
+                      {copiedIndex === idx ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+              <Link href="/login" className="btn-primary" style={{ padding: "13px 26px", textDecoration: "none" }}>
+                Sign In to Student Portal →
+              </Link>
+              <Link href="/events-hub" className="btn-outline" style={{ padding: "13px 22px", textDecoration: "none" }}>
+                Back to Events Hub
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div style={{ paddingTop: "180px", textAlign: "center" }}>Loading Registration Form...</div>}>
+      <RegisterContent />
+    </Suspense>
+  );
+}

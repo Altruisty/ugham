@@ -13,6 +13,36 @@ export interface ProfileProjectItem {
   description: string;
 }
 
+export interface ProfileHighlightItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  date?: string;
+  badge?: string;
+  description?: string;
+  link?: string;
+}
+
+export interface ProfileCertificateItem {
+  id: string;
+  title: string;
+  issuer: string;
+  issueDate?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+  fileDataUrl?: string;
+  fileName?: string;
+  notes?: string;
+}
+
+export interface ProfileWorkCalendarItem {
+  id: string;
+  date: string;
+  title: string;
+  type: "Event" | "Project Work" | "Submission" | "Session";
+  notes?: string;
+}
+
 export interface StudentProfileData {
   email: string;
   name: string;
@@ -28,9 +58,13 @@ export interface StudentProfileData {
   githubUrl: string;
   linkedinUrl: string;
   portfolioUrl: string;
+  otherUrl?: string;
   resumeName: string;
   resumeDataUrl: string;
   projects: ProfileProjectItem[];
+  highlights?: ProfileHighlightItem[];
+  certificates?: ProfileCertificateItem[];
+  workCalendar?: ProfileWorkCalendarItem[];
   updatedAt: string;
 }
 
@@ -85,6 +119,39 @@ export async function getStudentProfile(email: string): Promise<StudentProfileDa
 
   const map = ensureLocalProfilesFile();
   return map[key] || null;
+}
+
+export async function getStudentProfilesByEmails(
+  emails: string[]
+): Promise<Record<string, StudentProfileData>> {
+  const keys = Array.from(new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean)));
+  const out: Record<string, StudentProfileData> = {};
+  if (keys.length === 0) return out;
+
+  if (pool) {
+    try {
+      await initProfilesDb();
+      const res = await pool.query(
+        `SELECT email, profile_data FROM student_profiles WHERE email = ANY($1::text[])`,
+        [keys]
+      );
+      for (const row of res.rows) {
+        const raw = row.profile_data;
+        if (raw) {
+          out[row.email] = typeof raw === "string" ? JSON.parse(raw) : raw;
+        }
+      }
+      return out;
+    } catch (err) {
+      console.error("Postgres getStudentProfilesByEmails fallback:", err);
+    }
+  }
+
+  const map = ensureLocalProfilesFile();
+  for (const k of keys) {
+    if (map[k]) out[k] = map[k];
+  }
+  return out;
 }
 
 export async function saveStudentProfile(data: StudentProfileData): Promise<StudentProfileData> {

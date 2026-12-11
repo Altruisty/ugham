@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import CustomSelect from "@/components/CustomSelect";
 
 interface SupportTicketItem {
@@ -30,6 +30,8 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [portalUser, setPortalUser] = useState<any>(null);
   const [activePortalTab, setActivePortalTab] = useState<string>("dashboard");
+  const [profileMenuOpen, setProfileMenuOpen] = useState<boolean>(false);
+  const profileDropdownRef = useRef<HTMLDivElement | null>(null);
 
   // Support Query Modal states
   const [supportModalOpen, setSupportModalOpen] = useState(false);
@@ -75,7 +77,22 @@ export default function Navbar() {
     checkAuth();
     syncTabFromUrl();
     setIsOpen(false);
+    setProfileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const onDocClick = (ev: MouseEvent) => {
+      if (
+        profileMenuOpen &&
+        profileDropdownRef.current &&
+        !profileDropdownRef.current.contains(ev.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     const handleTabEvent = (e: any) => {
@@ -161,6 +178,7 @@ export default function Navbar() {
     sessionStorage.removeItem("ugham_admin_auth");
     setPortalUser(null);
     setSupportModalOpen(false);
+    setProfileMenuOpen(false);
     setIsOpen(false);
     window.dispatchEvent(new Event("ugham_auth_change"));
     router.push("/login");
@@ -168,6 +186,7 @@ export default function Navbar() {
 
   const handleStudentTabNav = (tab: string) => {
     setActivePortalTab(tab);
+    setProfileMenuOpen(false);
     setIsOpen(false);
     const targetUrl = tab === "dashboard" ? "/portal" : `/portal?tab=${tab}`;
     if (pathname === "/portal") {
@@ -219,50 +238,110 @@ export default function Navbar() {
                     e.preventDefault();
                     handleStudentTabNav("my-events");
                   }}
-                  className={pathname === "/portal" && activePortalTab === "my-events" ? "active-link" : ""}
+                  className={pathname === "/portal" && (activePortalTab === "my-events" || activePortalTab === "my-activities") ? "active-link" : ""}
                 >
-                  MY EVENTS
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/portal?tab=certificates"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleStudentTabNav("certificates");
-                  }}
-                  className={pathname === "/portal" && activePortalTab === "certificates" ? "active-link" : ""}
-                >
-                  CERTIFICATES
+                  MY ACTIVITIES
                 </a>
               </li>
               <li>
                 <Link
                   href="/events-hub"
-                  className={pathname === "/events-hub" ? "active-link" : ""}
+                  className={pathname === "/events-hub" || pathname === "/activities-hub" ? "active-link" : ""}
                   onClick={() => setIsOpen(false)}
                 >
-                  EVENTS HUB
+                  ACTIVITIES HUB
                 </Link>
               </li>
               <li className="nav-student-actions">
-                <Link
-                  href="/portal/profile"
-                  onClick={() => setIsOpen(false)}
-                  aria-label="Open Student Profile Page"
-                  title="My Profile"
-                  className={`glacier-btn nav-profile-icon-btn ${pathname === "/portal/profile" ? "active" : ""}`}
-                  style={
-                    pathname === "/portal/profile"
-                      ? { background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)", color: "#ffffff", borderColor: "transparent" }
-                      : undefined
-                  }
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
-                </Link>
+                <div className="nav-profile-dropdown-wrap" ref={profileDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setProfileMenuOpen((prev) => !prev)}
+                    aria-label="Open Student Profile Menu"
+                    aria-expanded={profileMenuOpen}
+                    title="Student Account Menu"
+                    className={`glacier-btn nav-profile-icon-btn ${
+                      profileMenuOpen || pathname === "/portal/profile" ? "active" : ""
+                    }`}
+                    style={
+                      profileMenuOpen || pathname === "/portal/profile"
+                        ? { background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)", color: "#ffffff", borderColor: "transparent" }
+                        : undefined
+                    }
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                  </button>
+
+                  {profileMenuOpen && (
+                    <div className="nav-profile-dropdown-menu modal-animate-in" role="menu">
+                      <div style={{ padding: "8px 12px 10px", borderBottom: "1px solid #f1f5f9", marginBottom: "6px" }}>
+                        <div style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {portalUser?.name || "Student Account"}
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {portalUser?.email}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`nav-profile-dropdown-item ${pathname === "/portal/profile" ? "active" : ""}`}
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setIsOpen(false);
+                          router.push("/portal/profile");
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                          <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>Profile</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`nav-profile-dropdown-item ${pathname === "/portal" && activePortalTab === "certificates" ? "active" : ""}`}
+                        onClick={() => handleStudentTabNav("certificates")}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <circle cx="12" cy="8" r="6"></circle>
+                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
+                        </svg>
+                        <span>My Certificate</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`nav-profile-dropdown-item ${pathname === "/portal" && activePortalTab === "support" ? "active" : ""}`}
+                        onClick={() => handleStudentTabNav("support")}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span>Support Desk</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`nav-profile-dropdown-item ${pathname === "/portal" && activePortalTab === "feedback" ? "active" : ""}`}
+                        onClick={() => handleStudentTabNav("feedback")}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                        <span>Feedback &amp; Review</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -286,7 +365,7 @@ export default function Navbar() {
                 </Link>
               </li>
               <li>
-                <Link href="/events-hub" className={pathname === "/events-hub" ? "active-link" : ""}>
+                <Link href="/events-hub" className={pathname === "/events-hub" || pathname === "/activities-hub" ? "active-link" : ""}>
                   EVENTS HUB
                 </Link>
               </li>
