@@ -1978,13 +1978,23 @@ export default function ParticipantPortalPage() {
 
           return (
             <div className="step-animate-in" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-              <div>
-                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
-                  Feedback &amp; Review
-                </h2>
-                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
-                  Share your experience on Ugham events, evaluation rounds, mentorship, and portal usability.
-                </p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+                <div>
+                  <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "0 0 4px 0" }}>
+                    Feedback &amp; Review Hub
+                  </h2>
+                  <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
+                    Share detailed programme feedback or rate your experience on Community Reviews.
+                  </p>
+                </div>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                  <Link href="/feedback" className="admin-studio-btn primary" style={{ textDecoration: "none" }}>
+                    Open Full Feedback Form →
+                  </Link>
+                  <Link href="/reviews" className="admin-studio-btn" style={{ textDecoration: "none" }}>
+                    Open 5-Star Community Reviews ↗
+                  </Link>
+                </div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: "22px", alignItems: "start" }}>

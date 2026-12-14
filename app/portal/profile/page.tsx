@@ -1388,16 +1388,21 @@ export default function StudentProfilePage() {
               )}
             </div>
 
-            {/* LinkedIn-Style Student Highlights Showcase */}
+            {/* LinkedIn-Style Featured Highlights Showcase */}
             <div className="unstop-card">
               <div className="unstop-card-title">
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-                  <span className="unstop-icon-badge">
+                  <span className="unstop-icon-badge" style={{ background: LOGO_GRADIENT, color: "#ffffff" }}>
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                     </svg>
                   </span>
-                  <span>Highlights &amp; Achievements</span>
+                  <span>
+                    Featured Highlights
+                    <span style={{ display: "block", fontSize: "12px", fontWeight: 500, color: "#64748b", fontFamily: "'Inter', sans-serif" }}>
+                      LinkedIn-style spotlight pinned for colleges, juries &amp; industry mentors
+                    </span>
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -1409,30 +1414,57 @@ export default function StudentProfilePage() {
               </div>
 
               {(profile.highlights || []).length === 0 ? (
-                <div style={{ marginTop: "16px", padding: "24px", borderRadius: "14px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
-                  Pin standout awards, hackathon wins, publications, or leadership highlights here — visible to colleges &amp; mentors.
+                <div style={{ marginTop: "16px", padding: "26px", borderRadius: "16px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
+                  Pin standout awards, hackathon finals, live demos, publications, or leadership achievements here just like LinkedIn Featured.
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(235px, 1fr))", gap: "14px", marginTop: "16px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "16px", marginTop: "18px" }}>
                   {(profile.highlights || []).map((hl) => (
-                    <div key={hl.id} style={{ padding: "16px", borderRadius: "16px", background: "linear-gradient(135deg, #ffffff 0%, #faf5ff 100%)", border: "1.5px solid #e9d5ff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "10px" }}>
+                    <div
+                      key={hl.id}
+                      style={{
+                        borderRadius: "18px",
+                        background: "#ffffff",
+                        border: "1.5px solid #e9d5ff",
+                        overflow: "hidden",
+                        boxShadow: "0 10px 28px rgba(124, 58, 237, 0.06)",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                      }}
+                    >
                       <div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-                          <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.1)", padding: "3px 8px", borderRadius: "999px", textTransform: "uppercase" }}>
-                            {hl.badge || "Highlight"}
+                        {/* LinkedIn-style Featured top media/spotlight band */}
+                        <div
+                          style={{
+                            padding: "12px 16px",
+                            background: "linear-gradient(135deg, rgba(124,58,237,0.12) 0%, rgba(236,72,153,0.1) 100%)",
+                            borderBottom: "1px solid #f3e8ff",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#7C3AED", background: "#ffffff", padding: "4px 10px", borderRadius: "999px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                            Featured • {hl.badge || "Highlight"}
                           </span>
-                          {hl.date && <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>{hl.date}</span>}
+                          {hl.date && <span style={{ fontSize: "11px", color: "#4c1d95", fontWeight: 700 }}>{hl.date}</span>}
                         </div>
-                        <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15.5px", color: "#0f172a", display: "block" }}>{hl.title}</strong>
-                        <span style={{ fontSize: "12px", fontWeight: 600, color: "#475569", display: "block", marginTop: "2px" }}>{hl.subtitle}</span>
-                        {hl.description && <p style={{ fontSize: "12.5px", color: "#475569", margin: "8px 0 0", lineHeight: 1.5 }}>{hl.description}</p>}
+                        <div style={{ padding: "16px" }}>
+                          <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16px", color: "#0f172a", display: "block" }}>{hl.title}</strong>
+                          <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#9333EA", display: "block", marginTop: "3px" }}>{hl.subtitle}</span>
+                          {hl.description && <p style={{ fontSize: "13px", color: "#475569", margin: "10px 0 0", lineHeight: 1.55 }}>{hl.description}</p>}
+                        </div>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      <div style={{ padding: "12px 16px", borderTop: "1px solid #f1f5f9", background: "#f8fafc", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                         {hl.link ? (
-                          <a href={hl.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
-                            View Showcase ↗
+                          <a href={hl.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
+                            Open Featured Link ↗
                           </a>
-                        ) : <span />}
+                        ) : (
+                          <span style={{ fontSize: "11.5px", color: "#94a3b8" }}>Verified Student Spotlight</span>
+                        )}
                         <button type="button" onClick={() => handleDeleteHighlight(hl.id)} className="admin-studio-btn sm danger">
                           Remove
                         </button>

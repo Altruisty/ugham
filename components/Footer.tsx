@@ -47,6 +47,16 @@ export default function Footer() {
                   Collaboration
                 </Link>
               </li>
+              <li>
+                <Link href="/feedback" style={{ color: "var(--text)", textDecoration: "none", fontSize: "15px", fontWeight: 500 }}>
+                  Student Feedback
+                </Link>
+              </li>
+              <li>
+                <Link href="/reviews" style={{ color: "var(--text)", textDecoration: "none", fontSize: "15px", fontWeight: 500 }}>
+                  Community Reviews
+                </Link>
+              </li>
             </ul>
           </div>
           <div>

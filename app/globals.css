@@ -79,8 +79,8 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Outfit', sans-serif; line-height: 1.2; letter-
 .page-transition-overlay.animating { transform: scaleY(1); transform-origin: top; }
 
 /* NAVBAR */
-#navbar { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; width: max-content; max-width: 92%; transition: var(--transition); }
-#navbar.scrolled { top: 10px; }
+#navbar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; width: max-content; max-width: 92%; transition: var(--transition); }
+#navbar.scrolled { top: 20px; }
 .nav-inner {
   background: linear-gradient(to right, rgba(255,255,255,0.92), rgba(245,240,255,0.96));
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -643,6 +643,7 @@ a.btn-outline:hover {
 /* MOBILE */
 @media (max-width: 991px) {
   #navbar {
+    position: absolute !important;
     width: 100% !important;
     max-width: 100% !important;
     left: 0 !important;
@@ -1340,6 +1341,7 @@ a.btn-outline:hover {
 
   /* NAVBAR FIXES */
   #navbar {
+    position: absolute !important;
     width: 100% !important;
     max-width: 100% !important;
     left: 0 !important;

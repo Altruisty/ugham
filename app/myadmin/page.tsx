@@ -9,6 +9,8 @@ import AnimatedCheckbox from "@/components/AnimatedCheckbox";
 import type { EventEditionRecord, CustomFormFieldDef, EventRoundTemplate } from "@/lib/editions";
 import type { SupportQueryRecord } from "@/lib/support";
 import AdminEventWorkspace, { matchesEventSeries } from "@/components/AdminEventWorkspace";
+import AdminFeedbackManager from "@/components/AdminFeedbackManager";
+import AdminReviewsManager from "@/components/AdminReviewsManager";
 import type { JuryCredentialRecord } from "@/lib/juries";
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)";
@@ -175,7 +177,7 @@ export default function MyAdminPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterEvent, setFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
-  const [activeTab, setActiveTab] = useState<"overview" | "shepitch" | "hackpick" | "support-queries" | "brevo-db" | "warning">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "shepitch" | "hackpick" | "support-queries" | "feedback" | "reviews" | "brevo-db" | "warning">("overview");
   const [shepitchEditionTab, setShepitchEditionTab] = useState<"shepitch_chennai" | "shepitch_coimbatore">("shepitch_chennai");
   const [juries, setJuries] = useState<JuryCredentialRecord[]>([]);
   const [paymentsFilterEvent, setPaymentsFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
@@ -1894,6 +1896,10 @@ export default function MyAdminPage() {
                     ? "Brevo & Database"
                     : activeTab === "support-queries"
                     ? "SUPPORT DESK"
+                    : activeTab === "feedback"
+                    ? "FEEDBACK DESK"
+                    : activeTab === "reviews"
+                    ? "REVIEWS DESK"
                     : activeTab === "shepitch"
                     ? "SHEPITCH EVENT"
                     : activeTab === "hackpick"
@@ -1991,6 +1997,37 @@ export default function MyAdminPage() {
                 <span className="admin-nav-badge">
                   {openSupportCount}
                 </span>
+              </button>
+
+              {/* Menu 4B: Feedback Management */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("feedback")}
+                className={`admin-nav-item ${activeTab === "feedback" ? "active" : ""}`}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  <span>Feedback Desk</span>
+                </div>
+              </button>
+
+              {/* Menu 4C: Reviews Management */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("reviews")}
+                className={`admin-nav-item ${activeTab === "reviews" ? "active" : ""}`}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span>Reviews Desk</span>
+                </div>
               </button>
 
               {/* Menu 5: Brevo Mail & Database */}
@@ -2157,6 +2194,32 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
+                {/* 4B. Feedback Management */}
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab("feedback"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "feedback" ? "active" : ""}`}
+                  style={{ animationDelay: "0.12s" }}
+                >
+                  <span className="speed-dial-label">Feedback Desk</span>
+                  <span className="speed-dial-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                  </span>
+                </button>
+
+                {/* 4C. Reviews Management */}
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab("reviews"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "reviews" ? "active" : ""}`}
+                  style={{ animationDelay: "0.11s" }}
+                >
+                  <span className="speed-dial-label">Reviews Desk</span>
+                  <span className="speed-dial-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  </span>
+                </button>
+
                 {/* 5. Brevo Mail & Database */}
                 <button
                   type="button"
@@ -2236,6 +2299,8 @@ export default function MyAdminPage() {
                       : currentShePitchCoimbatoreTitle)}
                   {activeTab === "hackpick" && currentHackPickTitle}
                   {activeTab === "support-queries" && "Support Desk & Event Ticketing"}
+                  {activeTab === "feedback" && "Feedback Management Desk"}
+                  {activeTab === "reviews" && "Reviews Management Console"}
                   {activeTab === "warning" && "Warning: Record Deletion Center"}
                   {activeTab === "brevo-db" && "Brevo Mail & Database Infrastructure"}
                 </h1>
@@ -2244,6 +2309,8 @@ export default function MyAdminPage() {
                   {activeTab === "shepitch" && "Unified Chennai & Coimbatore edition management for teams, payments, colleges, emails, juries, and edition launches."}
                   {activeTab === "hackpick" && `Complete ${currentHackPickTitle} management for teams, payments, colleges, emails, juries, and edition launches.`}
                   {activeTab === "support-queries" && "Inspect event-wise participant support tickets and mark resolved queries as Solved."}
+                  {activeTab === "feedback" && "View all submitted student feedback responses, call participants, update follow-up status, and export Excel reports."}
+                  {activeTab === "reviews" && "Track total 1–5 star ratings, star distributions, student contact numbers, and export reviews."}
                   {activeTab === "warning" && "Selectively delete registered teams, colleges, or email transmission logs with authorization verification."}
                   {activeTab === "brevo-db" && "Brevo relay health, custom domain transmission status, and PostgreSQL sync."}
                 </p>
@@ -5124,6 +5191,30 @@ export default function MyAdminPage() {
                 </div>
               );
             })()}
+
+            {/* ── TAB 7C: SEPARATE FEEDBACK MANAGEMENT WORKSPACE ── */}
+            {activeTab === "feedback" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <Link href="/myadmin/feedback" className="admin-studio-btn sm" style={{ textDecoration: "none" }}>
+                    Open Separate Feedback Page (/myadmin/feedback) ↗
+                  </Link>
+                </div>
+                <AdminFeedbackManager />
+              </div>
+            )}
+
+            {/* ── TAB 7D: SEPARATE REVIEWS MANAGEMENT WORKSPACE ── */}
+            {activeTab === "reviews" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <Link href="/myadmin/reviews" className="admin-studio-btn sm" style={{ textDecoration: "none" }}>
+                    Open Separate Reviews Page (/myadmin/reviews) ↗
+                  </Link>
+                </div>
+                <AdminReviewsManager />
+              </div>
+            )}
 
             {/* ── TAB 8: WARNING (SELECTIVE DELETION WITH PASSWORD del@123) ── */}
             {activeTab === "warning" && (() => {
