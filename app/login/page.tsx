@@ -90,77 +90,94 @@ export default function LoginPage() {
         }}
       ></div>
 
-      <div className="login-card-container">
-        {/* UGHAM Brand Header */}
-        <div style={{ textAlign: "center", marginBottom: "28px" }}>
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "12px 24px",
-              borderRadius: "20px",
-              background: "#ffffff",
-              border: "1.5px solid rgba(124, 58, 237, 0.18)",
-              boxShadow: "0 14px 36px -8px rgba(124, 58, 237, 0.18)",
-              marginBottom: "20px",
-            }}
-          >
-            <img
-              src="/assets/img/logo.png"
-              alt="UGHAM Logo"
-              style={{ height: "54px", width: "auto", objectFit: "contain" }}
-            />
+      <div className="login-two-col-shell">
+        {/* Left Column: UGHAM Identity & Highlights */}
+        <div className="login-two-col-brand">
+          <div>
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "10px 18px",
+                borderRadius: "14px",
+                background: "#ffffff",
+                marginBottom: "28px",
+              }}
+            >
+              <img
+                src="/assets/img/logo.png"
+                alt="UGHAM Logo"
+                style={{ height: "42px", width: "auto", objectFit: "contain" }}
+              />
+            </div>
+
+            <h1
+              style={{
+                fontSize: "clamp(28px, 3.6vw, 38px)",
+                fontWeight: 900,
+                color: "#ffffff",
+                margin: "0 0 14px 0",
+                letterSpacing: "-0.02em",
+                lineHeight: 1.15,
+                fontFamily: "'Outfit', sans-serif",
+              }}
+            >
+              Welcome Back to UGHAM
+            </h1>
+            <p
+              style={{
+                color: "rgba(255,255,255,0.84)",
+                fontSize: "15px",
+                margin: 0,
+                lineHeight: 1.65,
+                fontFamily: "'Inter', sans-serif",
+              }}
+            >
+              Sign in with your account credentials to manage event registrations, submit round deliverables, view schedules, and download verified certificates.
+            </p>
           </div>
 
-          <h1
-            style={{
-              fontSize: "clamp(32px, 4.5vw, 40px)",
-              fontWeight: 900,
-              color: "#0f172a",
-              margin: "0 0 10px 0",
-              letterSpacing: "-0.9px",
-              fontFamily: "'Outfit', sans-serif",
-            }}
-          >
-            Welcome Back to <span className="highlight">UGHAM</span>
-          </h1>
-          <p
-            style={{
-              color: "#64748b",
-              fontSize: "15.5px",
-              margin: 0,
-              lineHeight: "1.65",
-              fontFamily: "'Inter', sans-serif",
-              maxWidth: "460px",
-              marginLeft: "auto",
-              marginRight: "auto",
-            }}
-          >
-            Sign in with your participant credentials to access your competition roadmaps, team submissions, certificates, and event dashboard.
-          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px", borderTop: "1px solid rgba(255,255,255,0.16)", paddingTop: "22px" }}>
+            {[
+              "Track live competition rounds and countdown timers",
+              "Manage your team roster, check-in ID & jury schedule",
+              "Access certificates, event guides & support tickets",
+            ].map((item) => (
+              <div key={item} style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", color: "#e9d5ff", fontWeight: 600 }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f0abfc" strokeWidth="2.6" style={{ flexShrink: 0 }}>
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Premium Elevated Form Card */}
-        <div className="login-premium-card">
-          {/* Quick Credential Pill Helper */}
-          <div className="login-default-pass-pill" style={{ padding: "12px 16px", marginBottom: "22px" }}>
+        {/* Right Column: Clean Bottom-Border Form */}
+        <div className="login-two-col-form">
+          <div style={{ marginBottom: "24px" }}>
+            <span style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", color: "#7C3AED", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+              Participant &amp; Executive Sign In
+            </span>
+            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+              Account Login
+            </h2>
+          </div>
+
+          {/* Quick Credential Helper */}
+          <div className="login-default-pass-pill" style={{ padding: "10px 14px", marginBottom: "22px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.5">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <span style={{ fontSize: "13px", fontWeight: 700 }}>Default Pass:</span>
+              <span style={{ fontSize: "12.5px", fontWeight: 700 }}>Default Password:</span>
               <code
                 style={{
                   color: "#0f172a",
                   fontWeight: 800,
                   background: "#ffffff",
-                  padding: "4px 10px",
-                  borderRadius: "7px",
+                  padding: "3px 9px",
+                  borderRadius: "6px",
                   border: "1px solid #e2e8f0",
                   fontFamily: "monospace",
-                  fontSize: "13px",
+                  fontSize: "12.5px",
                 }}
               >
                 UGHAM2026
@@ -170,24 +187,22 @@ export default function LoginPage() {
               type="button"
               onClick={() => setPassword("UGHAM2026")}
               style={{
-                background: "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)",
+                background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)",
                 border: "none",
                 color: "#ffffff",
-                borderRadius: "9px",
-                padding: "7px 14px",
+                borderRadius: "8px",
+                padding: "6px 12px",
                 fontSize: "12px",
                 fontWeight: 700,
                 cursor: "pointer",
                 whiteSpace: "nowrap",
-                fontFamily: "'Inter', sans-serif",
-                transition: "opacity 0.15s ease",
               }}
             >
               Auto-Fill
             </button>
           </div>
 
-          <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
             {/* Username / Email Field */}
             <div>
               <label
@@ -198,14 +213,13 @@ export default function LoginPage() {
                   color: "#334155",
                   textTransform: "uppercase",
                   letterSpacing: "0.8px",
-                  marginBottom: "8px",
-                  fontFamily: "'Inter', sans-serif",
+                  marginBottom: "6px",
                 }}
               >
-                Username (Email Address) *
+                Email Address *
               </label>
               <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                <span style={{ position: "absolute", left: "15px", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
+                <span style={{ position: "absolute", left: "4px", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="4" width="20" height="16" rx="2"></rect>
                     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
@@ -218,14 +232,14 @@ export default function LoginPage() {
                   onChange={(e) => setUsername(e.target.value)}
                   required
                   disabled={loading}
-                  className="login-field-input"
+                  className="login-bottom-input"
                 />
               </div>
             </div>
 
             {/* Password Field */}
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                 <label
                   style={{
                     fontSize: "11px",
@@ -233,7 +247,6 @@ export default function LoginPage() {
                     color: "#334155",
                     textTransform: "uppercase",
                     letterSpacing: "0.8px",
-                    fontFamily: "'Inter', sans-serif",
                   }}
                 >
                   Password *
@@ -243,7 +256,7 @@ export default function LoginPage() {
                 </span>
               </div>
               <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                <span style={{ position: "absolute", left: "15px", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
+                <span style={{ position: "absolute", left: "4px", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -251,20 +264,19 @@ export default function LoginPage() {
                 </span>
                 <input
                   type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password..."
+                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
-                  className="login-field-input"
-                  style={{ paddingRight: "44px" }}
+                  className="login-bottom-input"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   style={{
                     position: "absolute",
-                    right: "12px",
+                    right: "4px",
                     background: "transparent",
                     border: "none",
                     color: "#94a3b8",
@@ -305,7 +317,6 @@ export default function LoginPage() {
                   display: "flex",
                   alignItems: "center",
                   gap: "8px",
-                  fontFamily: "'Inter', sans-serif",
                 }}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -317,81 +328,25 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Premium Login Button with Smooth Left-to-Right Hover Arrow Glide */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-login-glide"
-            >
-              {loading ? (
-                <>
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    style={{ animation: "spin 0.8s linear infinite" }}
-                  >
-                    <circle cx="12" cy="12" r="10" strokeOpacity="0.25" stroke="currentColor"></circle>
-                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor"></path>
-                  </svg>
-                  <span>Verifying Credentials...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In</span>
-                  <span className="btn-arrow-track">
-                    <span className="btn-arrow-svg">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                        <polyline points="12 5 19 12 12 19"></polyline>
-                      </svg>
-                    </span>
-                  </span>
-                </>
-              )}
+            {/* Adapted Uiverse Button by adamgiebl */}
+            <button type="submit" disabled={loading} className="ugham-io-button">
+              <span>{loading ? "Signing In..." : "Sign In"}</span>
+              <div className="ugham-io-icon">
+                <svg height="24" width="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M0 0h24v24H0z" fill="none"></path>
+                  <path d="M16.172 11l-5.364-5.364 1.414-1.414L20 12l-7.778 7.778-1.414-1.414L16.172 13H4v-2z" fill="currentColor"></path>
+                </svg>
+              </div>
             </button>
           </form>
-        </div>
 
-        {/* Action Links Footer */}
-        <div style={{ textAlign: "center", marginTop: "28px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div>
-            <Link
-              href="/register"
-              style={{
-                color: "#475569",
-                fontSize: "14.5px",
-                textDecoration: "none",
-                fontWeight: 600,
-                fontFamily: "'Inter', sans-serif",
-                transition: "color 0.2s ease",
-              }}
-            >
-              New participant? <span style={{ color: "var(--primary)", fontWeight: 700 }}>Register for an Event &rarr;</span>
+          {/* Action Links Footer */}
+          <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+            <Link href="/register" style={{ color: "#475569", fontSize: "13px", textDecoration: "none", fontWeight: 600 }}>
+              New here? <span style={{ color: "#7C3AED", fontWeight: 700 }}>Register Now →</span>
             </Link>
-          </div>
-          <div>
-            <Link
-              href="/college-login"
-              style={{
-                color: "#7C3AED",
-                fontSize: "13.5px",
-                textDecoration: "none",
-                fontWeight: 700,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                background: "#ffffff",
-                border: "1.5px solid rgba(124, 58, 237, 0.22)",
-                padding: "9px 18px",
-                borderRadius: "12px",
-                boxShadow: "0 4px 12px rgba(124, 58, 237, 0.08)",
-              }}
-            >
-              <span>College / Institution Login Portal &rarr;</span>
+            <Link href="/college-login" style={{ color: "#7C3AED", fontSize: "13px", textDecoration: "none", fontWeight: 700 }}>
+              College Portal Login →
             </Link>
           </div>
         </div>

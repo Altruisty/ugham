@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import EventDetailsModal, { type ModalSectionId } from "@/components/EventDetailsModal";
+import RoundCountdown from "@/components/RoundCountdown";
+import { UghamCardSkeleton } from "@/components/UghamLoader";
 import type { EventEditionRecord } from "@/lib/editions";
 
 const FALLBACK_HACKPICK: EventEditionRecord = {
@@ -28,14 +30,16 @@ const FALLBACK_HACKPICK: EventEditionRecord = {
   metadata: {
     bannerImage: "/assets/img/hackpick-logo-dummy.svg",
     quickHighlights: [
-      "National-Level Competition",
+      "National-Level Hackathon",
       "3 Rounds of Innovation",
-      "Top 100 Grand Finalists",
-      "Cash Prizes Worth ₹90,000",
+      "299Rs Reg Fee for per Team",
+      "25+ Industry Partner for Intern & problem statement",
+      "6 Domain of problem statement",
+      "Cash Prizes Worth ₹1,00,000",
       "Stipend-Based Internship Opportunities for Winner Teams",
-      "Guarantee Project Internship for all finalists",
+      "Guarantee Project Internship for all 230 finalists",
     ],
-    prizeSummary: "₹90,000 Total Cash Prize Pool",
+    prizeSummary: "₹1,00,000 Total Cash Prize Pool",
     calendarDate: "Feb 27, 2027",
     registrationWindow: "Dec 8, 2026 – Jan 15, 2027",
   },
@@ -50,6 +54,11 @@ export default function EventsHubPage() {
   const [detailsModalEvent, setDetailsModalEvent] = useState<string | null>(null);
   const [detailsInitialSection, setDetailsInitialSection] = useState<ModalSectionId>("overview");
   const [arenaIdx, setArenaIdx] = useState(0);
+  const [liveCounts, setLiveCounts] = useState<{
+    totalTeams: number;
+    totalParticipants: number;
+    byEvent: Record<string, { teams: number; participants: number; womensTeams: number }>;
+  }>({ totalTeams: 0, totalParticipants: 0, byEvent: {} });
 
   useEffect(() => {
     const syncAuth = () => {
@@ -59,6 +68,21 @@ export default function EventsHubPage() {
     };
     syncAuth();
     window.addEventListener("ugham_auth_change", syncAuth);
+
+    const fetchCounts = () => {
+      fetch("/api/events/counts")
+        .then((res) => res.json())
+        .then((d) => {
+          if (d?.success) {
+            setLiveCounts({
+              totalTeams: d.totalTeams || 0,
+              totalParticipants: d.totalParticipants || 0,
+              byEvent: d.byEvent || {},
+            });
+          }
+        })
+        .catch(() => {});
+    };
 
     fetch("/api/events/editions")
       .then((res) => res.json())
@@ -70,7 +94,11 @@ export default function EventsHubPage() {
       .catch(() => {})
       .finally(() => setLoadedEditions(true));
 
+    fetchCounts();
+    const poll = setInterval(fetchCounts, 15000);
+
     return () => {
+      clearInterval(poll);
       window.removeEventListener("ugham_auth_change", syncAuth);
     };
   }, []);
@@ -198,8 +226,8 @@ export default function EventsHubPage() {
                 alt={isStudentLoggedIn ? "Ugham Activities Hub" : "Ugham Events Hub"}
               />
               <div className="floating-badge badge-1">HACKPICK CHENNAI</div>
-              <div className="floating-badge badge-2">TOP 100 FINALE</div>
-              <div className="floating-badge badge-3">₹90,000 PRIZE POOL</div>
+              <div className="floating-badge badge-2">TOP 250 FINALE</div>
+              <div className="floating-badge badge-3">₹1,00,000 PRIZE POOL</div>
               <div className="floating-badge badge-4">PAID INTERNSHIPS</div>
             </div>
           </div>
@@ -228,7 +256,9 @@ export default function EventsHubPage() {
             </p>
           </div>
 
-          {visibleHubEditions.length === 0 ? (
+          {!loadedEditions ? (
+            <UghamCardSkeleton count={2} />
+          ) : visibleHubEditions.length === 0 ? (
             <div style={{ background: "#ffffff", borderRadius: "24px", border: "1.5px solid #e2e8f0", padding: "56px 24px", textAlign: "center", color: "#64748b" }}>
               Upcoming editions are currently being prepared in administration. Check back soon!
             </div>
@@ -264,7 +294,7 @@ export default function EventsHubPage() {
                       ];
 
                 const prizeSummary =
-                  ed.metadata?.prizeSummary || (isHp ? "₹90,000 Total Cash Prize Pool" : "₹60,000 Total Cash Prize Pool");
+                  ed.metadata?.prizeSummary || (isHp ? "₹1,00,000 Total Cash Prize Pool" : "₹60,000 Total Cash Prize Pool");
                 const regWindow =
                   ed.metadata?.registrationWindow || (isHp ? "Dec 8, 2026 – Jan 15, 2027" : "Open Now");
 
@@ -348,18 +378,37 @@ export default function EventsHubPage() {
                           </span>
                         </div>
 
-                        <h2
-                          style={{
-                            fontFamily: "'Outfit', sans-serif",
-                            fontSize: "clamp(24px, 3.6vw, 34px)",
-                            fontWeight: 900,
-                            color: "#0f172a",
-                            margin: "0 0 6px 0",
-                            lineHeight: 1.15,
-                          }}
-                        >
-                          {ed.title}
-                        </h2>
+                        {(() => {
+                          const isHpName = ed.series === "hackpick" || ed.title.toLowerCase().includes("hackpick");
+                          const isSpName = ed.series.includes("shepitch") || ed.title.toLowerCase().includes("shepitch");
+                          const brandHead = isHpName ? "HackPick" : isSpName ? "ShePitch" : ed.title;
+                          const editionSub = isHpName
+                            ? ed.title.replace(/^hackpick\s*/i, "").trim() || `Chennai Edition${ed.editionNumber > 1 ? ` ${ed.editionNumber}` : ""}`
+                            : isSpName
+                              ? ed.title.replace(/^shepitch\s*/i, "").trim() || `Edition ${ed.editionNumber}`
+                              : "";
+                          return (
+                            <>
+                              <h2
+                                style={{
+                                  fontFamily: "'Outfit', sans-serif",
+                                  fontSize: "clamp(26px, 3.8vw, 36px)",
+                                  fontWeight: 900,
+                                  color: "#0f172a",
+                                  margin: "0 0 2px 0",
+                                  lineHeight: 1.1,
+                                }}
+                              >
+                                {brandHead}
+                              </h2>
+                              {editionSub && (
+                                <div style={{ fontSize: "15.5px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>
+                                  {editionSub}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
 
                         <div
                           style={{
@@ -460,7 +509,7 @@ export default function EventsHubPage() {
                           Competition Structure
                         </span>
                         <strong style={{ fontSize: "14.5px", color: "#0f172a", marginTop: "3px", display: "block" }}>
-                          {isHp ? "3 Rounds • Top 100 Finale" : isSp ? "3 Rounds • Top 200 Finale" : "3 Competition Rounds"}
+                          {isHp ? "3 Rounds • Top 250 Finale" : isSp ? "3 Rounds • Top 200 Finale" : "3 Competition Rounds"}
                         </strong>
                       </div>
                       <div style={{ padding: "14px 16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
@@ -472,6 +521,30 @@ export default function EventsHubPage() {
                         </strong>
                       </div>
                     </div>
+
+                    {/* Real-Time Counts & BIG Round 1 Starts Timer */}
+                    {(() => {
+                      const evStats = liveCounts.byEvent[ed.slug.toLowerCase()] || { teams: 0, participants: 0, womensTeams: 0 };
+                      return (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", fontSize: "13.5px", color: "#334155", padding: "10px 14px", borderRadius: "12px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                            <span>
+                              Live Registered Teams: <strong style={{ color: accentMain }}>{evStats.teams}</strong>
+                            </span>
+                            <span>•</span>
+                            <span>
+                              Participants Joined: <strong style={{ color: "#0f172a" }}>{evStats.participants}</strong>
+                            </span>
+                          </div>
+                          <RoundCountdown
+                            size="lg"
+                            accentColor={accentMain}
+                            label="Round 1 Starts In"
+                            targetIso={isHp ? "2027-01-22T09:00:00+05:30" : "2027-03-01T09:00:00+05:30"}
+                          />
+                        </div>
+                      );
+                    })()}
 
                     {/* Action Buttons */}
                     <div
@@ -576,228 +649,164 @@ export default function EventsHubPage() {
         }}
       />
 
-      {/* ── 3. CHOOSE YOUR EVENTS (MANUAL LEFT/RIGHT ARROWS BELOW, NO AUTOSCROLL) ── */}
+      {/* ── 3. CHOOSE YOUR EVENTS (THEMEFOREST EDITORIAL CARD + LIVE TIMERS) ── */}
       {selectedArenaEdition && (
-        <section style={{ padding: "70px 0 96px" }}>
-          <div className="container" style={{ maxWidth: "820px", padding: "0 18px" }}>
-            <div className="text-center" style={{ marginBottom: "30px" }}>
-              <span className="section-label">CHOOSE YOUR EVENTS</span>
-              <h2 className="section-title">CHOOSE YOUR EVENTS</h2>
-              <p style={{ color: "var(--muted)", fontSize: "14px", marginTop: "8px" }}>
-                Use the arrows below to browse live events and click Register to launch your entry on the registration page.
+        <section style={{ padding: "64px 0 96px" }}>
+          <div className="container" style={{ maxWidth: "960px", padding: "0 18px" }}>
+            <div className="text-center" style={{ marginBottom: "28px" }}>
+              <h2 className="section-title" style={{ marginBottom: "8px" }}>CHOOSE YOUR EVENTS</h2>
+              <p style={{ color: "var(--muted)", fontSize: "15px", margin: "0 auto", maxWidth: "560px" }}>
+                Compare active events, inspect live team registrations and round timers, and start your registration.
               </p>
             </div>
 
             {(() => {
               const ed = selectedArenaEdition;
               const isSp = ed.series.includes("shepitch");
-              const cardBg = isSp
-                ? "linear-gradient(135deg, #1d0f3a 0%, #4c1d95 100%)"
-                : "linear-gradient(135deg, #0b1120 0%, #172554 100%)";
-              const btnGrad = isSp
-                ? "linear-gradient(135deg, #EC4899 0%, #7C3AED 100%)"
-                : "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)";
+              const isHp = ed.series === "hackpick" || ed.title.toLowerCase().includes("hackpick");
               const isStopped = Boolean(ed.registrationClosed) || ed.status !== "active";
+              const brandTop = isHp ? "HackPick" : isSp ? "ShePitch" : ed.title;
+              const editionBottom = isHp
+                ? ed.title.replace(/^hackpick\s*/i, "").trim() || `Chennai Edition${ed.editionNumber > 1 ? ` ${ed.editionNumber}` : ""}`
+                : isSp
+                  ? ed.title.replace(/^shepitch\s*/i, "").trim() || `Edition ${ed.editionNumber}`
+                  : "";
+              const startDateLabel =
+                ed.rounds?.[0]?.shortDate || (isHp ? "Jan 22, 2027" : "TBA");
 
               return (
-                <div
-                  style={{
-                    borderRadius: "28px",
-                    padding: "clamp(24px, 4vw, 38px)",
-                    background: cardBg,
-                    color: "#ffffff",
-                    border: isSp ? "1.5px solid rgba(236,72,153,0.4)" : "1.5px solid rgba(59,130,246,0.45)",
-                    boxShadow: isSp ? "0 24px 60px rgba(124,58,237,0.22)" : "0 24px 60px rgba(37,99,235,0.22)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "20px",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
-                    <span
+                <div className={`ugham-gecko-card ${isSp ? "shepitch" : "hackpick"}`}>
+                  <div className="ugham-gecko-title-card">
+                    <p>{brandTop} • {editionBottom || "Official"}</p>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
+                      <path
+                        fill="currentColor"
+                        d="M10.277 16.515c.005-.11.187-.154.24-.058c.254.45.686 1.111 1.177 1.412c.49.3 1.275.386 1.791.408c.11.005.154.186.058.24c-.45.254-1.111.686-1.412 1.176s-.386 1.276-.408 1.792c-.005.11-.187.153-.24.057c-.254-.45-.686-1.11-1.176-1.411s-1.276-.386-1.792-.408c-.11-.005-.153-.187-.057-.24c.45-.254 1.11-.686 1.411-1.177c.301-.49.386-1.276.408-1.791m8.215-1c-.008-.11-.2-.156-.257-.062c-.172.283-.421.623-.697.793s-.693.236-1.023.262c-.11.008-.155.2-.062.257c.283.172.624.42.793.697s.237.693.262 1.023c.009.11.2.155.258.061c.172-.282.42-.623.697-.792s.692-.237 1.022-.262c.11-.009.156-.2.062-.258c-.283-.172-.624-.42-.793-.697s-.236-.692-.262-1.022M14.704 4.002l-.242-.306c-.937-1.183-1.405-1.775-1.95-1.688c-.545.088-.806.796-1.327 2.213l-.134.366c-.149.403-.223.604-.364.752c-.143.148-.336.225-.724.38l-.353.141l-.248.1c-1.2.48-1.804.753-1.881 1.283c-.082.565.49 1.049 1.634 2.016l.296.25c.325.275.488.413.58.6c.094.187.107.403.134.835l.024.393c.093 1.52.14 2.28.634 2.542s1.108-.147 2.336-.966l.318-.212c.35-.233.524-.35.723-.381c.2-.032.402.024.806.136l.368.102c1.422.394 2.133.591 2.52.188c.388-.403.196-1.14-.19-2.613l-.099-.381c-.11-.419-.164-.628-.134-.835s.142-.389.365-.752l.203-.33c.786-1.276 1.179-1.914.924-2.426c-.254-.51-.987-.557-2.454-.648l-.379-.024c-.417-.026-.625-.039-.806-.135c-.18-.096-.314-.264-.58-.6m-5.869 9.324C6.698 14.37 4.919 16.024 4.248 18c-.752-4.707.292-7.747 1.965-9.637c.144.295.332.539.5.73c.35.396.852.82 1.362 1.251l.367.31l.17.145c.005.064.01.14.015.237l.03.485c.04.655.08 1.294.178 1.805"
+                      />
+                    </svg>
+                  </div>
+
+                  <div className="ugham-gecko-content">
+                    <div>
+                      <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "28px", fontWeight: 900, color: "#ffffff", lineHeight: 1.15 }}>
+                        {brandTop}
+                      </div>
+                      {editionBottom && (
+                        <div style={{ fontSize: "14px", fontWeight: 700, color: isSp ? "#f9a8d4" : "#93c5fd", marginTop: "4px" }}>
+                          {editionBottom}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Payment on Left + Key Event Highlights Opposite on Right */}
+                    <div
                       style={{
-                        padding: "6px 14px",
-                        borderRadius: "999px",
-                        background: btnGrad,
-                        color: "#ffffff",
-                        fontSize: "11px",
-                        fontWeight: 800,
-                        letterSpacing: "0.7px",
-                        textTransform: "uppercase",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "16px",
+                        padding: "14px 16px",
+                        borderRadius: "14px",
+                        background: "rgba(255, 255, 255, 0.05)",
+                        border: "1px solid rgba(255, 255, 255, 0.12)",
                       }}
                     >
-                      {ed.badgeText}
-                    </span>
-                    <div style={{ textAlign: "right" }}>
-                      <span style={{ fontSize: "28px", fontWeight: 900, color: isSp ? "#f472b6" : "#60a5fa", display: "block", lineHeight: 1 }}>
-                        ₹{ed.feeAmount}
-                      </span>
-                      <span style={{ fontSize: "12px", color: "#cbd5e1" }}>
-                        {ed.pricingMode === "per_member" ? "per student" : "per team"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(24px, 3.5vw, 30px)", fontWeight: 900, margin: "0 0 8px 0", color: "#ffffff" }}>
-                      {ed.title}
-                    </h3>
-                    {ed.scheduleNote && (
-                      <div
-                        style={{
-                          display: "inline-block",
-                          padding: "5px 12px",
-                          borderRadius: "8px",
-                          background: isSp ? "rgba(236,72,153,0.22)" : "rgba(59,130,246,0.22)",
-                          border: isSp ? "1px solid rgba(244,114,182,0.35)" : "1px solid rgba(147,197,253,0.35)",
-                          fontSize: "12.5px",
-                          fontWeight: 700,
-                          color: isSp ? "#fce7f3" : "#dbeafe",
-                          marginBottom: "12px",
-                        }}
-                      >
-                        {ed.scheduleNote}
+                      <div>
+                        <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "4px" }}>
+                          Registration Fee
+                        </span>
+                        <div style={{ display: "flex", alignItems: "baseline", gap: "8px" }}>
+                          <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "38px", fontWeight: 900, color: "#ffffff", lineHeight: 1 }}>
+                            ₹{ed.feeAmount}
+                          </span>
+                          <span style={{ fontSize: "13.5px", color: "#cbd5e1", fontWeight: 600 }}>
+                            {ed.pricingMode === "per_member" ? "/ student" : "/ team"}
+                          </span>
+                        </div>
                       </div>
-                    )}
-                    <p style={{ margin: 0, fontSize: "15px", color: "#e2e8f0", lineHeight: 1.7 }}>
-                      {ed.description}
-                    </p>
-                  </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
-                    <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,255,255,0.08)" }}>
-                      <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Squad Size</span>
-                      <strong style={{ fontSize: "14px", color: "#ffffff" }}>{ed.teamSizeMin}–{ed.teamSizeMax} Members</strong>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px", textAlign: "right" }}>
+                        <span
+                          style={{
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            color: "#ffffff",
+                            padding: "5px 12px",
+                            borderRadius: "8px",
+                            background: isSp ? "rgba(236, 72, 153, 0.22)" : "rgba(37, 99, 235, 0.24)",
+                            border: isSp ? "1px solid rgba(244, 114, 182, 0.45)" : "1px solid rgba(96, 165, 250, 0.45)",
+                          }}
+                        >
+                          {isHp ? "Prize Pool: ₹1,00,000 + Internships" : "Prize Pool: ₹60,000 + Recognition"}
+                        </span>
+                        <span style={{ fontSize: "12.5px", color: "#cbd5e1", fontWeight: 600 }}>
+                          {ed.teamSizeMin === ed.teamSizeMax
+                            ? `${ed.teamSizeMax} Member Squad`
+                            : `${ed.teamSizeMin}–${ed.teamSizeMax} Members`} • 3 Competition Rounds
+                        </span>
+                      </div>
                     </div>
-                    <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,255,255,0.08)" }}>
-                      <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Tracks / Domains</span>
-                      <strong style={{ fontSize: "14px", color: "#ffffff" }}>{ed.domains?.length || 6} Categories</strong>
-                    </div>
-                    <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,255,255,0.08)" }}>
-                      <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Structure</span>
-                      <strong style={{ fontSize: "14px", color: "#ffffff" }}>3 Evaluation Rounds</strong>
-                    </div>
-                  </div>
 
-                  <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                    <div style={{ padding: "12px 16px", borderRadius: "12px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "12.5px", color: "#94a3b8", fontWeight: 700 }}>Round 1 Starts On</span>
+                      <strong style={{ fontSize: "14px", color: "#ffffff" }}>{startDateLabel}</strong>
+                    </div>
+
+                    <RoundCountdown
+                      size="lg"
+                      darkSurface
+                      accentColor={isSp ? "#f472b6" : "#60a5fa"}
+                      label="Round 1 Starts In"
+                      targetIso={isHp ? "2027-01-22T09:00:00+05:30" : "2027-03-01T09:00:00+05:30"}
+                    />
+
                     <Link
                       href={isStopped ? "#" : `/register?event=${encodeURIComponent(ed.slug)}`}
                       onClick={(e) => {
                         if (isStopped) e.preventDefault();
                       }}
-                      className="btn-primary"
-                      style={{
-                        flex: 1,
-                        minWidth: "200px",
-                        justifyContent: "center",
-                        padding: "15px 24px",
-                        borderRadius: "14px",
-                        background: isStopped ? "#64748b" : btnGrad,
-                        textDecoration: "none",
-                        fontSize: "15px",
-                        fontWeight: 700,
-                        pointerEvents: isStopped ? "none" : "auto",
-                      }}
+                      className="ugham-gecko-btn"
+                      style={isStopped ? { background: "#475569", pointerEvents: "none" } : undefined}
                     >
-                      <span>{isStopped ? "Registrations Closed" : `Register for ${ed.title} →`}</span>
+                      {isStopped ? "Registrations Closed" : "Register Now →"}
                     </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => openDetails(ed.slug, "overview")}
-                      style={{
-                        padding: "15px 22px",
-                        borderRadius: "14px",
-                        border: "1.5px solid rgba(255,255,255,0.28)",
-                        background: "rgba(255,255,255,0.08)",
-                        color: "#ffffff",
-                        fontSize: "14px",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      More Details
-                    </button>
                   </div>
                 </div>
               );
             })()}
 
-            {/* Premium Left & Right Arrow Controls Centered Below */}
+            {/* ONLY Prev & Next Buttons Below (Adapted from Uiverse.io by Jedi-hongbin - modern-sloth-8) */}
             <div
               style={{
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                gap: "16px",
-                marginTop: "26px",
+                gap: "18px",
+                marginTop: "24px",
               }}
             >
               <button
                 type="button"
                 onClick={handleChoosePrev}
                 disabled={visibleHubEditions.length <= 1}
-                aria-label="Previous Event"
-                style={{
-                  width: "52px",
-                  height: "52px",
-                  borderRadius: "16px",
-                  border: "1.5px solid #cbd5e1",
-                  background: "#ffffff",
-                  color: "#0f172a",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: visibleHubEditions.length <= 1 ? "not-allowed" : "pointer",
-                  opacity: visibleHubEditions.length <= 1 ? 0.5 : 1,
-                  boxShadow: "0 10px 24px rgba(15, 23, 42, 0.08)",
-                  transition: "transform 0.16s ease, box-shadow 0.16s ease",
-                }}
+                className="ugham-sloth-btn ugham-sloth-prev"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="19" y1="12" x2="5" y2="12"></line>
-                  <polyline points="12 19 5 12 12 5"></polyline>
+                <svg height="16" width="16" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1024 1024">
+                  <path d="M874.690416 495.52477c0 11.2973-9.168824 20.466124-20.466124 20.466124l-604.773963 0 188.083679 188.083679c7.992021 7.992021 7.992021 20.947078 0 28.939099-4.001127 3.990894-9.240455 5.996574-14.46955 5.996574-5.239328 0-10.478655-1.995447-14.479783-5.996574l-223.00912-223.00912c-3.837398-3.837398-5.996574-9.046027-5.996574-14.46955 0-5.433756 2.159176-10.632151 5.996574-14.46955l223.019353-223.029586c7.992021-7.992021 20.957311-7.992021 28.949332 0 7.992021 8.002254 7.992021 20.957311 0 28.949332l-188.073446 188.073446 604.753497 0C865.521592 475.058646 874.690416 484.217237 874.690416 495.52477z" />
                 </svg>
+                <span>Prev</span>
               </button>
-
-              <span
-                style={{
-                  padding: "9px 18px",
-                  borderRadius: "999px",
-                  background: "#f8fafc",
-                  border: "1.5px solid #e2e8f0",
-                  fontSize: "13px",
-                  fontWeight: 800,
-                  color: "#334155",
-                }}
-              >
-                Event {arenaIdx + 1} of {visibleHubEditions.length}
-              </span>
 
               <button
                 type="button"
                 onClick={handleChooseNext}
                 disabled={visibleHubEditions.length <= 1}
-                aria-label="Next Event"
-                style={{
-                  width: "52px",
-                  height: "52px",
-                  borderRadius: "16px",
-                  border: "none",
-                  background: "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)",
-                  color: "#ffffff",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: visibleHubEditions.length <= 1 ? "not-allowed" : "pointer",
-                  opacity: visibleHubEditions.length <= 1 ? 0.5 : 1,
-                  boxShadow: "0 12px 26px rgba(37, 99, 235, 0.28)",
-                  transition: "transform 0.16s ease, box-shadow 0.16s ease",
-                }}
+                className="ugham-sloth-btn ugham-sloth-next"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <polyline points="12 5 19 12 12 19"></polyline>
+                <span>Next</span>
+                <svg height="16" width="16" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1024 1024">
+                  <path d="M149.309584 495.52477c0 11.2973 9.168824 20.466124 20.466124 20.466124l604.773963 0-188.083679 188.083679c-7.992021 7.992021-7.992021 20.947078 0 28.939099 4.001127 3.990894 9.240455 5.996574 14.46955 5.996574 5.239328 0 10.478655-1.995447 14.479783-5.996574l223.00912-223.00912c3.837398-3.837398 5.996574-9.046027 5.996574-14.46955 0-5.433756-2.159176-10.632151-5.996574-14.46955l-223.019353-223.029586c-7.992021-7.992021-20.957311-7.992021-28.949332 0-7.992021 8.002254-7.992021 20.957311 0 28.949332l188.073446 188.073446-604.753497 0C158.478408 475.058646 149.309584 484.217237 149.309584 495.52477z" />
                 </svg>
               </button>
             </div>

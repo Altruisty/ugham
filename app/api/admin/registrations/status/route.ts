@@ -15,6 +15,10 @@ export async function POST(req: Request) {
       certificate_issued,
       certificate_title,
       certificate_issued_at,
+      team_category,
+      attendance_checked_in,
+      attendance_checked_in_at,
+      presentation_schedule,
     } = await req.json();
     if (!id) {
       return NextResponse.json({ success: false, error: "Registration ID required" }, { status: 400 });
@@ -29,6 +33,10 @@ export async function POST(req: Request) {
       certificate_issued,
       certificate_title,
       certificate_issued_at,
+      team_category,
+      attendance_checked_in,
+      attendance_checked_in_at,
+      presentation_schedule,
     });
 
     return NextResponse.json({ success: true, message: "Team status updated successfully" });

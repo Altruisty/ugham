@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { UghamLoader } from "@/components/UghamLoader";
 import type { EventEditionRecord } from "@/lib/editions";
 import type {
   ProfileProjectItem,
@@ -127,6 +128,8 @@ export default function StudentProfilePage() {
 
   // Work & Event Calendar state
   const [calMonth, setCalMonth] = useState<Date>(() => new Date());
+  const [hoveredCalIso, setHoveredCalIso] = useState<string | null>(null);
+  const [clickedCalIso, setClickedCalIso] = useState<string | null>(null);
   const [selectedCalDate, setSelectedCalDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [calModalOpen, setCalModalOpen] = useState(false);
   const [calTitle, setCalTitle] = useState("");
@@ -450,8 +453,8 @@ export default function StudentProfilePage() {
 
   if (loading || !user) {
     return (
-      <div style={{ minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", fontWeight: 700 }}>
-        Loading Participant Profile...
+      <div style={{ minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <UghamLoader label="Loading Participant Profile..." />
       </div>
     );
   }
@@ -509,7 +512,7 @@ export default function StudentProfilePage() {
                   right: "2px",
                   width: "34px",
                   height: "34px",
-                  borderRadius: "50%",
+                  borderRadius: "10px",
                   background: "#0f172a",
                   color: "#ffffff",
                   border: "2.5px solid #ffffff",
@@ -538,98 +541,79 @@ export default function StudentProfilePage() {
             )}
           </div>
 
-          {/* Identity, Fixed-Width Titled Details & Primary Actions */}
-          <div className="unstop-hero-body">
-            <div className="unstop-hero-name-row" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-              <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(24px, 3.2vw, 34px)", fontWeight: 900, color: "#0f172a", margin: 0, letterSpacing: "-0.02em" }}>
+          {/* LinkedIn / Unstop Clean Executive Hero Identity */}
+          <div className="unstop-hero-body" style={{ textAlign: "left" }}>
+            <div className="unstop-hero-name-row" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "flex-start" }}>
+              <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(26px, 3.5vw, 36px)", fontWeight: 900, color: "#0f172a", margin: 0, letterSpacing: "-0.02em" }}>
                 {profile.name || user.name}
               </h1>
               <span
                 title="Verified Ugham Participant"
                 style={{
-                  width: "24px",
-                  height: "24px",
-                  borderRadius: "50%",
+                  width: "22px",
+                  height: "22px",
+                  borderRadius: "6px",
                   background: LOGO_GRADIENT,
                   color: "#ffffff",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
                   flexShrink: 0,
-                  boxShadow: "0 4px 10px rgba(124, 58, 237, 0.25)",
                 }}
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               </span>
             </div>
 
-            {/* Structured Fixed-Width Profile Metadata Cards with Explicit Titles */}
-            <div className="unstop-hero-details-grid">
-              <div className="unstop-hero-detail-box">
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.3" style={{ flexShrink: 0 }}>
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                  </svg>
-                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Role / Headline
-                  </span>
-                </div>
-                <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#0f172a", lineHeight: 1.4 }}>
-                  {profile.headline || "Student Innovator & Builder"}
-                </div>
-              </div>
-
-              <div className="unstop-hero-detail-box">
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.3" style={{ flexShrink: 0 }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
-                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Location
-                  </span>
-                </div>
-                <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#0f172a", lineHeight: 1.4 }}>
-                  {profile.location || "Tamil Nadu, India"}
-                </div>
-              </div>
-
-              <div className="unstop-hero-detail-box">
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.3" style={{ flexShrink: 0 }}>
-                    <path d="M3 21h18"></path>
-                    <path d="M5 21V7l8-4v18"></path>
-                    <path d="M19 21V11l-6-4"></path>
-                  </svg>
-                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Institution
-                  </span>
-                </div>
-                <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#0f172a", lineHeight: 1.4 }}>
-                  {profile.college || user.college} {profile.yearOfStudy ? `• ${profile.yearOfStudy}` : ""}
-                </div>
-              </div>
+            {/* Big Prominent Headline with Clean Professional Border */}
+            <div
+              style={{
+                fontFamily: "'Outfit', sans-serif",
+                fontSize: "clamp(17px, 2.2vw, 20px)",
+                fontWeight: 700,
+                color: "#0f172a",
+                marginTop: "10px",
+                padding: "10px 16px",
+                borderRadius: "10px",
+                background: "#f8fafc",
+                border: "1.5px solid #e2e8f0",
+                borderLeft: "4px solid #7C3AED",
+                lineHeight: 1.4,
+              }}
+            >
+              {profile.headline || "Student Innovator & Builder"}
             </div>
 
-            {/* About Section with Explicit Title */}
-            <div style={{ marginTop: "14px", padding: "14px 16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0", textAlign: "left" }}>
-              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "5px" }}>
-                About Participant
-              </div>
-              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.65 }}>
+            {/* Clean Single Metadata Row (No Redundant Mini-Boxes or Icons) */}
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "8px 14px",
+                marginTop: "8px",
+                fontSize: "13.5px",
+                color: "#64748b",
+                fontWeight: 500,
+              }}
+            >
+              <strong style={{ color: "#334155", fontWeight: 600 }}>{profile.college || user.college}</strong>
+              {profile.yearOfStudy && <span>• {profile.yearOfStudy}</span>}
+              <span>• {profile.location || "Tamil Nadu, India"}</span>
+            </div>
+
+            {/* Clean Bio */}
+            {profile.bio && (
+              <p style={{ margin: "14px 0 0", fontSize: "14.5px", color: "#475569", lineHeight: 1.65, maxWidth: "780px" }}>
                 {profile.bio}
               </p>
-            </div>
+            )}
 
-            {/* Skills Title & Pills */}
+            {/* Skills Row */}
             <div style={{ marginTop: "14px", textAlign: "left" }}>
-              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "8px" }}>
-                Core Skills
-              </div>
-              <div className="unstop-hero-skills" style={{ gap: "8px", marginBottom: "18px" }}>
+              <div className="unstop-hero-skills" style={{ gap: "8px", marginBottom: "14px" }}>
                 {profile.skills.map((skill) => (
                   <span key={skill} className="unstop-skill-pill">
                     <span>{skill}</span>
@@ -703,16 +687,16 @@ export default function StudentProfilePage() {
                 style={{
                   height: "42px",
                   padding: "0 20px",
-                  borderRadius: "11px",
+                  borderRadius: "10px",
                   background: LOGO_GRADIENT,
                   border: "none",
                   color: "#ffffff",
                   fontSize: "13.5px",
+                  fontWeight: 700,
                   cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "8px",
-                  boxShadow: "0 8px 20px rgba(124, 58, 237, 0.22)",
                 }}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
@@ -881,8 +865,8 @@ export default function StudentProfilePage() {
                     label: "Verified Certificates",
                     sub: "issued credentials",
                     val: certCount,
-                    fg: "#059669",
-                    bg: "rgba(16, 185, 129, 0.1)",
+                    fg: "#7C3AED",
+                    bg: "rgba(124, 58, 237, 0.1)",
                     icon: (
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
                         <circle cx="12" cy="8" r="7"></circle>
@@ -939,14 +923,14 @@ export default function StudentProfilePage() {
                   </div>
                   <div style={{ fontSize: "12px", fontWeight: 800, color: "#4c1d95" }}>Verified Innovator</div>
                 </div>
-                <div style={{ padding: "14px 12px", borderRadius: "14px", background: certCount > 0 ? "rgba(16, 185, 129, 0.08)" : "#f8fafc", border: certCount > 0 ? "1px solid rgba(16, 185, 129, 0.28)" : "1px solid #e2e8f0", textAlign: "center" }}>
-                  <div style={{ color: certCount > 0 ? "#059669" : "#64748b", display: "flex", justifyContent: "center", marginBottom: "6px" }}>
+                <div style={{ padding: "14px 12px", borderRadius: "14px", background: certCount > 0 ? "rgba(124, 58, 237, 0.08)" : "#f8fafc", border: certCount > 0 ? "1px solid rgba(124, 58, 237, 0.28)" : "1px solid #e2e8f0", textAlign: "center" }}>
+                  <div style={{ color: certCount > 0 ? "#7C3AED" : "#64748b", display: "flex", justifyContent: "center", marginBottom: "6px" }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <circle cx="12" cy="8" r="7"></circle>
                       <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
                     </svg>
                   </div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: certCount > 0 ? "#065f46" : "#475569" }}>
+                  <div style={{ fontSize: "12px", fontWeight: 800, color: certCount > 0 ? "#5b21b6" : "#475569" }}>
                     {certCount > 0 ? "Certified Builder" : "Credential Track"}
                   </div>
                 </div>
@@ -1502,15 +1486,15 @@ export default function StudentProfilePage() {
                   .map((r) => (
                     <div key={`evcert-${r.id}`} style={{ padding: "15px", borderRadius: "14px", background: "#ecfdf5", border: "1.5px solid #a7f3d0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "8px" }}>
                       <div>
-                        <span style={{ fontSize: "10px", fontWeight: 800, color: "#047857", textTransform: "uppercase" }}>UGHAM VERIFIED CERTIFICATE</span>
+                        <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>UGHAM VERIFIED CERTIFICATE</span>
                         <strong style={{ display: "block", fontSize: "15px", color: "#0f172a", marginTop: "4px" }}>
                           {r.certificate_title || `${getEventDisplayTitle(r.event_name, editions)} Certificate`}
                         </strong>
-                        <span style={{ fontSize: "12px", color: "#065f46" }}>
+                        <span style={{ fontSize: "12px", color: "#5b21b6" }}>
                           {getEventDisplayTitle(r.event_name, editions)} • Team {r.team_name}
                         </span>
                       </div>
-                      <Link href="/portal?tab=certificates" style={{ fontSize: "12px", fontWeight: 800, color: "#059669", textDecoration: "none" }}>
+                      <Link href="/portal?tab=certificates" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
                         Open Downloadable Certificate →
                       </Link>
                     </div>
@@ -1608,30 +1592,89 @@ export default function StudentProfilePage() {
                         {cells.map((day, idx) => {
                           if (!day) return <div key={`empty-${idx}`} />;
                           const iso = `${yr}-${String(mo + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                          const hasItems = eventCalendarDates.some((it) => it.date === iso);
+                          const dayItems = eventCalendarDates.filter((it) => it.date === iso);
+                          const hasItems = dayItems.length > 0;
                           const isSel = selectedCalDate === iso;
+                          const isHov = hoveredCalIso === iso;
+                          const isClk = clickedCalIso === iso;
+                          const showCalTooltip = (isHov || isClk) && dayItems.length > 0;
+                          const colIdx = idx % 7;
                           return (
-                            <button
+                            <div
                               key={iso}
-                              type="button"
-                              onClick={() => setSelectedCalDate(iso)}
-                              style={{
-                                height: "36px",
-                                borderRadius: "9px",
-                                border: isSel ? "2px solid #7C3AED" : hasItems ? "1.5px solid #c084fc" : "1px solid #e2e8f0",
-                                background: isSel ? LOGO_GRADIENT : hasItems ? "rgba(124, 58, 237, 0.09)" : "#ffffff",
-                                color: isSel ? "#ffffff" : "#0f172a",
-                                fontSize: "12.5px",
-                                fontWeight: isSel || hasItems ? 800 : 500,
-                                cursor: "pointer",
-                                position: "relative",
-                              }}
+                              style={{ position: "relative" }}
+                              onMouseEnter={() => hasItems && setHoveredCalIso(iso)}
+                              onMouseLeave={() => setHoveredCalIso(null)}
                             >
-                              {day}
-                              {hasItems && !isSel && (
-                                <span style={{ position: "absolute", bottom: "3px", left: "50%", transform: "translateX(-50%)", width: "5px", height: "5px", borderRadius: "50%", background: "#C026D3" }} />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCalDate(iso);
+                                  if (hasItems) {
+                                    setClickedCalIso((prev) => (prev === iso ? null : iso));
+                                  } else {
+                                    setClickedCalIso(null);
+                                  }
+                                }}
+                                style={{
+                                  width: "100%",
+                                  height: "36px",
+                                  borderRadius: "9px",
+                                  border: isSel ? "2px solid #7C3AED" : hasItems ? "1.5px solid #c084fc" : "1px solid #e2e8f0",
+                                  background: isSel ? LOGO_GRADIENT : hasItems ? "rgba(124, 58, 237, 0.09)" : "#ffffff",
+                                  color: isSel ? "#ffffff" : "#0f172a",
+                                  fontSize: "12.5px",
+                                  fontWeight: isSel || hasItems ? 800 : 500,
+                                  cursor: "pointer",
+                                  position: "relative",
+                                }}
+                              >
+                                {day}
+                                {hasItems && !isSel && (
+                                  <span style={{ position: "absolute", bottom: "3px", left: "50%", transform: "translateX(-50%)", width: "5px", height: "5px", borderRadius: "2px", background: "#C026D3" }} />
+                                )}
+                              </button>
+                              {showCalTooltip && (
+                                <div
+                                  role="tooltip"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setClickedCalIso(null);
+                                  }}
+                                  style={{
+                                    position: "absolute",
+                                    bottom: "calc(100% + 8px)",
+                                    left: colIdx <= 1 ? "0px" : colIdx >= 5 ? "auto" : "50%",
+                                    right: colIdx >= 5 ? "0px" : "auto",
+                                    transform: colIdx <= 1 || colIdx >= 5 ? "none" : "translateX(-50%)",
+                                    minWidth: "180px",
+                                    maxWidth: "min(230px, 78vw)",
+                                    zIndex: 60,
+                                    background: "#0f172a",
+                                    color: "#ffffff",
+                                    borderRadius: "10px",
+                                    padding: "10px 12px",
+                                    border: "1px solid rgba(192, 132, 252, 0.4)",
+                                    boxShadow: "0 14px 32px rgba(15, 23, 42, 0.35)",
+                                    textAlign: "left",
+                                    cursor: isClk ? "pointer" : "default",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                                    <span style={{ fontSize: "10px", fontWeight: 800, color: "#f0abfc", textTransform: "uppercase" }}>
+                                      {iso} • Purpose
+                                    </span>
+                                    {isClk && <span style={{ fontSize: "11px", fontWeight: 800, color: "#cbd5e1" }}>✕</span>}
+                                  </div>
+                                  {dayItems.map((it) => (
+                                    <div key={it.id} style={{ fontSize: "12px", marginTop: "3px", lineHeight: 1.35 }}>
+                                      <strong style={{ display: "block", color: "#ffffff" }}>{it.title}</strong>
+                                      {it.notes && <span style={{ color: "#cbd5e1", fontSize: "11px" }}>{it.notes}</span>}
+                                    </div>
+                                  ))}
+                                </div>
                               )}
-                            </button>
+                            </div>
                           );
                         })}
                       </div>

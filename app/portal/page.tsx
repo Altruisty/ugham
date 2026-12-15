@@ -5,10 +5,27 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EventEditionRecord } from "@/lib/editions";
 import CustomSelect from "@/components/CustomSelect";
+import { UghamLoader } from "@/components/UghamLoader";
+import RoundCountdown, { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
+import EventCalendarView, { type CalendarMilestone } from "@/components/EventCalendarView";
+import MobileMenuDropdown from "@/components/MobileMenuDropdown";
 
 interface RoundSubmissions {
-  round1?: { pptLink?: string; videoLink?: string; submittedAt?: string };
-  round2?: { prototypeLink?: string; videoLink?: string; submittedAt?: string };
+  round1?: {
+    domain?: string;
+    problemStatement?: string;
+    pptLink?: string;
+    videoLink?: string;
+    drivePublicConfirmed?: boolean;
+    submittedAt?: string;
+  };
+  round2?: {
+    prototypeLink?: string;
+    pptLink?: string;
+    videoLink?: string;
+    drivePublicConfirmed?: boolean;
+    submittedAt?: string;
+  };
   round3?: { deckLink?: string; notes?: string; submittedAt?: string };
 }
 
@@ -16,6 +33,9 @@ interface RegisteredEvent {
   id: string;
   event_name: string;
   track?: string;
+  team_category?: "Regular Team" | "Women's Only Team";
+  team_code?: string;
+  problem_statement?: string;
   domain: string;
   team_name: string;
   leader_name: string;
@@ -37,6 +57,15 @@ interface RegisteredEvent {
   certificate_issued?: boolean;
   certificate_title?: string;
   certificate_issued_at?: string;
+  checkin_id?: string;
+  attendance_checked_in?: boolean;
+  attendance_checked_in_at?: string;
+  presentation_schedule?: {
+    slotTime?: string;
+    juryName?: string;
+    roomName?: string;
+    tableNumber?: string;
+  };
   round_submissions?: RoundSubmissions;
 }
 
@@ -139,15 +168,51 @@ export default function ParticipantPortalPage() {
   // Deliverable submission modal
   const [submissionModal, setSubmissionModal] = useState<{
     regId: string;
+    eventSlug: string;
     eventTitle: string;
     roundNumber: number;
     roundLabel: string;
   } | null>(null);
   const [primaryLink, setPrimaryLink] = useState("");
   const [secondaryLink, setSecondaryLink] = useState("");
+  const [subDomain, setSubDomain] = useState("");
+  const [subProblem, setSubProblem] = useState("");
+  const [drivePublicConfirmed, setDrivePublicConfirmed] = useState(true);
   const [submissionNotes, setSubmissionNotes] = useState("");
   const [submittingLinks, setSubmittingLinks] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
+
+  // New Student Event Workspace Sub-views, Team Code Join, Round Results & Calendar
+  const [eventSubTab, setEventSubTab] = useState<"rounds" | "results" | "checkin" | "calendar">("rounds");
+  const [roundResults, setRoundResults] = useState<{
+    round1: Array<{ teamId: string; teamName: string; college: string; domain: string; teamCategory?: string }>;
+    round2: Array<{ teamId: string; teamName: string; college: string; domain: string; teamCategory?: string }>;
+    round3: Array<{ teamId: string; teamName: string; college: string; domain: string; teamCategory?: string }>;
+  }>({ round1: [], round2: [], round3: [] });
+  const [workCalendar, setWorkCalendar] = useState<Array<{ id: string; date: string; title: string; tag?: string; notes?: string }>>([]);
+  const [newCalDate, setNewCalDate] = useState("");
+  const [newCalTitle, setNewCalTitle] = useState("");
+  const [newCalNotes, setNewCalNotes] = useState("");
+  const [savingCal, setSavingCal] = useState(false);
+  const [showJoinTeamForm, setShowJoinTeamForm] = useState(false);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [joinMemberName, setJoinMemberName] = useState("");
+  const [joinMemberEmail, setJoinMemberEmail] = useState("");
+  const [joinMemberPhone, setJoinMemberPhone] = useState("");
+  const [joiningTeam, setJoiningTeam] = useState(false);
+  const [joinTeamFeedback, setJoinTeamFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [teamInviteMode, setTeamInviteMode] = useState<"invite" | "join">("invite");
+  const [teamInvites, setTeamInvites] = useState<any[]>([]);
+  const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
+
+  const loadTeamInvites = async (email: string) => {
+    try {
+      const res = await fetch(`/api/portal/team-invite?email=${encodeURIComponent(email)}`);
+      const d = await res.json();
+      if (d?.success && Array.isArray(d.invites)) setTeamInvites(d.invites);
+    } catch {}
+  };
 
   // Certificate preview modal
   const [previewCertificate, setPreviewCertificate] = useState<RegisteredEvent | null>(null);
@@ -247,6 +312,9 @@ export default function ParticipantPortalPage() {
         ])
           .then(([regData, profData]) => {
             const p = profData?.success && profData.profile ? profData.profile : null;
+            if (p && Array.isArray(p.workCalendar)) {
+              setWorkCalendar(p.workCalendar);
+            }
             const updatedUser = {
               ...parsed,
               name: p?.name || parsed.name,
@@ -278,6 +346,136 @@ export default function ParticipantPortalPage() {
     return () => window.removeEventListener("ugham_auth_change", onAuthChange);
   }, [router]);
 
+  const loadRoundResults = async (eventSlug: string) => {
+    try {
+      const res = await fetch(`/api/portal/results?event=${encodeURIComponent(eventSlug || "")}`);
+      const data = await res.json();
+      if (data.success && data.rounds) {
+        setRoundResults(data.rounds);
+      }
+    } catch {
+      // silent
+    }
+  };
+
+  useEffect(() => {
+    if (user?.email) {
+      void loadTeamInvites(user.email);
+    }
+    if (user?.registrations?.length) {
+      const firstActive = user.registrations.find((r) => !r.is_past_event) || user.registrations[0];
+      if (firstActive?.event_name) {
+        void loadRoundResults(firstActive.event_name);
+      }
+    } else {
+      void loadRoundResults("hackpick");
+    }
+  }, [user]);
+
+  const handleAddCalendarEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.email || !newCalDate || !newCalTitle.trim()) return;
+    setSavingCal(true);
+    const updated = [
+      ...workCalendar,
+      {
+        id: "cal-" + Date.now(),
+        date: newCalDate,
+        title: newCalTitle.trim(),
+        tag: "Work / Event",
+        notes: newCalNotes.trim() || undefined,
+      },
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    try {
+      await fetch("/api/portal/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, workCalendar: updated }),
+      });
+      setWorkCalendar(updated);
+      setNewCalDate("");
+      setNewCalTitle("");
+      setNewCalNotes("");
+    } finally {
+      setSavingCal(false);
+    }
+  };
+
+  const handleJoinTeamByCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!joinCodeInput.trim() || !user) return;
+    setJoiningTeam(true);
+    setJoinTeamFeedback(null);
+    try {
+      const isInviteMode = teamInviteMode === "invite";
+      const res = await fetch("/api/portal/team-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: isInviteMode ? "invite" : "request_join",
+          teamCode: joinCodeInput.trim(),
+          fromName: user.name,
+          fromEmail: user.email,
+          targetName: isInviteMode ? joinMemberName.trim() : "",
+          targetEmail: isInviteMode ? joinMemberEmail.trim() : "",
+          targetPhone: joinMemberPhone.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setJoinTeamFeedback({ ok: false, msg: data.error || "Unable to send team invite/request." });
+      } else {
+        setJoinTeamFeedback({
+          ok: true,
+          msg: isInviteMode
+            ? `Invitation sent to ${joinMemberEmail.trim()}! They can accept it from their portal.`
+            : `Join request sent to Team ${data.invite?.teamName || joinCodeInput}!`,
+        });
+        setJoinMemberName("");
+        setJoinMemberEmail("");
+        setJoinMemberPhone("");
+        await loadTeamInvites(user.email);
+      }
+    } catch (err: any) {
+      setJoinTeamFeedback({ ok: false, msg: err.message || "Connection error." });
+    } finally {
+      setJoiningTeam(false);
+    }
+  };
+
+  const handleRespondInvite = async (inviteId: string, decision: "accept" | "decline") => {
+    if (!user) return;
+    setRespondingInviteId(inviteId);
+    try {
+      const res = await fetch("/api/portal/team-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "respond", inviteId, decision }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setJoinTeamFeedback({ ok: false, msg: data.error || "Could not process invitation." });
+      } else {
+        setJoinTeamFeedback({
+          ok: true,
+          msg: decision === "accept" ? "Invitation accepted! Squad roster updated." : "Invitation declined.",
+        });
+        if (data.registration) {
+          const exists = user.registrations.some((r) => r.id === data.registration.id);
+          const updatedRegs = exists
+            ? user.registrations.map((r) => (r.id === data.registration.id ? data.registration : r))
+            : [data.registration, ...user.registrations];
+          const nextUser = { ...user, registrations: updatedRegs };
+          setUser(nextUser);
+          sessionStorage.setItem("ugham_portal_user", JSON.stringify(nextUser));
+        }
+        await loadTeamInvites(user.email);
+      }
+    } finally {
+      setRespondingInviteId(null);
+    }
+  };
+
   const switchPortalTab = (tab: PortalTab) => {
     setActiveTab(tab);
     const targetUrl = tab === "dashboard" ? "/portal" : `/portal?tab=${tab}`;
@@ -292,19 +490,25 @@ export default function ParticipantPortalPage() {
     if (roundNumber === 1) {
       setPrimaryLink(subs.round1?.pptLink || "");
       setSecondaryLink(subs.round1?.videoLink || "");
+      setSubDomain(subs.round1?.domain || reg.domain || "AI & ML");
+      setSubProblem(subs.round1?.problemStatement || reg.problem_statement || "");
+      setDrivePublicConfirmed(true);
       setSubmissionNotes("");
     } else if (roundNumber === 2) {
-      setPrimaryLink(subs.round2?.prototypeLink || "");
+      setPrimaryLink(subs.round2?.pptLink || subs.round2?.prototypeLink || "");
       setSecondaryLink(subs.round2?.videoLink || "");
+      setDrivePublicConfirmed(true);
       setSubmissionNotes("");
     } else {
       setPrimaryLink(subs.round3?.deckLink || "");
       setSecondaryLink("");
+      setDrivePublicConfirmed(true);
       setSubmissionNotes(subs.round3?.notes || "");
     }
     setSubmissionSuccess(false);
     setSubmissionModal({
       regId: reg.id,
+      eventSlug: reg.event_name,
       eventTitle: getEventDisplayTitle(reg.event_name, editions),
       roundNumber,
       roundLabel,
@@ -325,6 +529,9 @@ export default function ParticipantPortalPage() {
           roundNumber: submissionModal.roundNumber,
           primaryLink: primaryLink.trim(),
           secondaryLink: secondaryLink.trim(),
+          domain: subDomain.trim(),
+          problemStatement: subProblem.trim(),
+          drivePublicConfirmed,
           notes: submissionNotes.trim(),
         }),
       });
@@ -355,19 +562,7 @@ export default function ParticipantPortalPage() {
   if (loading) {
     return (
       <main style={{ minHeight: "80vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
-          <div
-            style={{
-              width: "40px",
-              height: "40px",
-              border: "3px solid #e2e8f0",
-              borderTopColor: "#7C3AED",
-              borderRadius: "50%",
-              animation: "spin 0.8s linear infinite",
-            }}
-          ></div>
-          <span style={{ fontSize: "14px", fontWeight: 700, color: "#64748b" }}>Loading Student Portal...</span>
-        </div>
+        <UghamLoader label="Loading Student Portal..." />
       </main>
     );
   }
@@ -387,7 +582,7 @@ export default function ParticipantPortalPage() {
       style={{
         minHeight: "100vh",
         background: "#f8fafc",
-        padding: "130px 18px 90px",
+        padding: "152px 24px 80px",
         position: "relative",
         overflowX: "hidden",
         width: "100%",
@@ -395,7 +590,7 @@ export default function ParticipantPortalPage() {
         boxSizing: "border-box",
       }}
     >
-      <div style={{ maxWidth: "1100px", margin: "0 auto", position: "relative", zIndex: 1 }}>
+      <div style={{ maxWidth: "1380px", margin: "0 auto", position: "relative", zIndex: 1 }}>
         {/* ═══════════════════════════════════════════════════════════════ */}
         {/* VIEW 1: HOME (SPLIT HERO WELCOME BOX + SUMMARY)                */}
         {/* ═══════════════════════════════════════════════════════════════ */}
@@ -426,9 +621,9 @@ export default function ParticipantPortalPage() {
                         gap: "6px",
                         padding: "5px 13px",
                         borderRadius: "999px",
-                        background: "rgba(16, 185, 129, 0.18)",
-                        border: "1px solid rgba(52, 211, 153, 0.28)",
-                        color: "#34d399",
+                        background: "rgba(192, 38, 211, 0.2)",
+                        border: "1px solid rgba(217, 70, 239, 0.4)",
+                        color: "#f0abfc",
                         fontSize: "11px",
                         fontWeight: 800,
                         letterSpacing: "0.7px",
@@ -506,83 +701,163 @@ export default function ParticipantPortalPage() {
                       My Profile →
                     </Link>
                   </div>
+
+                  {/* Left Box: Current Active Event or Upcoming Event Spotlight with Direct Rounds CTA */}
+                  {(() => {
+                    const spotlightReg = activeRegistrations[0];
+                    const nextEd = editions.find((e) => e.status === "active") || editions[0];
+                    if (spotlightReg) {
+                      const evTitle = getEventDisplayTitle(spotlightReg.event_name, editions);
+                      const isHpEv = evTitle.toLowerCase().includes("hackpick");
+                      return (
+                        <div
+                          style={{
+                            padding: "16px 18px",
+                            borderRadius: "16px",
+                            background: "rgba(255, 255, 255, 0.08)",
+                            border: isHpEv
+                              ? "1.5px solid rgba(96, 165, 250, 0.4)"
+                              : "1.5px solid rgba(244, 114, 182, 0.4)",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            gap: "12px",
+                          }}
+                        >
+                          <div>
+                            <span
+                              style={{
+                                fontSize: "10px",
+                                fontWeight: 800,
+                                letterSpacing: "0.08em",
+                                textTransform: "uppercase",
+                                color: isHpEv ? "#93c5fd" : "#f9a8d4",
+                                display: "block",
+                                marginBottom: "4px",
+                              }}
+                            >
+                              Current Enrolled Event • {spotlightReg.round_status || "Round 1 Active"}
+                            </span>
+                            <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>
+                              {evTitle}
+                            </strong>
+                            <span style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
+                              Squad: <strong style={{ color: "#ffffff" }}>{spotlightReg.team_name}</strong> • {spotlightReg.domain}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEventId(spotlightReg.id);
+                              setEventSubTab("rounds");
+                              setShowRoundsPanel(true);
+                              switchPortalTab("my-events");
+                            }}
+                            style={{
+                              padding: "10px 16px",
+                              borderRadius: "10px",
+                              background: isHpEv ? "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)" : LOGO_GRADIENT,
+                              border: "none",
+                              color: "#ffffff",
+                              fontSize: "12.5px",
+                              fontWeight: 800,
+                              cursor: "pointer",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            Open Rounds Page →
+                          </button>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        style={{
+                          padding: "16px 18px",
+                          borderRadius: "16px",
+                          background: "rgba(255, 255, 255, 0.08)",
+                          border: "1.5px solid rgba(192, 132, 252, 0.35)",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "12px",
+                        }}
+                      >
+                        <div>
+                          <span
+                            style={{
+                              fontSize: "10px",
+                              fontWeight: 800,
+                              letterSpacing: "0.08em",
+                              textTransform: "uppercase",
+                              color: "#f0abfc",
+                              display: "block",
+                              marginBottom: "4px",
+                            }}
+                          >
+                            Upcoming Event • Registration Open
+                          </span>
+                          <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>
+                            {nextEd?.title || "HackPick Chennai Edition"}
+                          </strong>
+                          <span style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
+                            {nextEd?.scheduleNote || "Register your squad to unlock rounds & deliverables"}
+                          </span>
+                        </div>
+                        <Link
+                          href={nextEd ? `/register?event=${encodeURIComponent(nextEd.slug)}` : "/events-hub"}
+                          style={{
+                            padding: "10px 16px",
+                            borderRadius: "10px",
+                            background: LOGO_GRADIENT,
+                            color: "#ffffff",
+                            fontSize: "12.5px",
+                            fontWeight: 800,
+                            textDecoration: "none",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          Go to Rounds Hub →
+                        </Link>
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                {/* Right: Premium Stat & Arena Highlights Grid */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                    gap: "12px",
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: "16px",
-                      background: "rgba(255, 255, 255, 0.08)",
-                      border: "1px solid rgba(255, 255, 255, 0.14)",
-                    }}
-                  >
-                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#a5b4fc", textTransform: "uppercase", letterSpacing: "0.6px", display: "block", marginBottom: "6px" }}>
-                      Competition Track
+                {/* Right: Calendar + Dynamic Next-Round / Upcoming Event Timer */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div style={{ padding: "12px 14px", borderRadius: "14px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.16)" }}>
+                    <span style={{ fontSize: "10px", fontWeight: 800, color: "#f0abfc", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "6px" }}>
+                      {activeRegistrations.length > 0 ? "YOUR NEXT ROUND TIMER" : "UPCOMING EVENT TIMER"}
                     </span>
-                    <strong style={{ fontSize: "16px", color: "#ffffff", display: "block", lineHeight: 1.3 }}>
-                      {(user as any).preferredDomain || activeRegistrations[0]?.domain || "Innovation Arena"}
-                    </strong>
-                    <span style={{ fontSize: "12px", color: "#cbd5e1" }}>Live Portal Synced</span>
+                    <SequentialEventTimer
+                      phases={
+                        activeRegistrations[0]?.event_name?.includes("shepitch")
+                          ? SHEPITCH_PHASES
+                          : HACKPICK_PHASES
+                      }
+                      accentColor="#C026D3"
+                    />
                   </div>
 
-                  <div
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: "16px",
-                      background: "rgba(16, 185, 129, 0.12)",
-                      border: "1px solid rgba(52, 211, 153, 0.25)",
-                    }}
-                  >
-                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#6ee7b7", textTransform: "uppercase", letterSpacing: "0.6px", display: "block", marginBottom: "6px" }}>
-                      Current Stage
-                    </span>
-                    <strong style={{ fontSize: "15.5px", color: "#ffffff", display: "block", lineHeight: 1.3 }}>
-                      {activeRegistrations[0]?.round_status || "Round 1 Active"}
-                    </strong>
-                    <span style={{ fontSize: "12px", color: "#a7f3d0" }}>Squad Verified</span>
-                  </div>
-
-                  <div
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: "16px",
-                      background: "rgba(124, 58, 237, 0.16)",
-                      border: "1px solid rgba(192, 132, 252, 0.28)",
-                    }}
-                  >
-                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#e9d5ff", textTransform: "uppercase", letterSpacing: "0.6px", display: "block", marginBottom: "6px" }}>
-                      Portal Passkey
-                    </span>
-                    <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>
-                      UGHAM2026
-                    </strong>
-                    <span style={{ fontSize: "12px", color: "#ddd6fe" }}>Single Sign-On</span>
-                  </div>
-
-                  <div
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: "16px",
-                      background: "rgba(255, 255, 255, 0.08)",
-                      border: "1px solid rgba(255, 255, 255, 0.14)",
-                    }}
-                  >
-                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.6px", display: "block", marginBottom: "6px" }}>
-                      Deliverables &amp; Juries
-                    </span>
-                    <strong style={{ fontSize: "15.5px", color: "#ffffff", display: "block", lineHeight: 1.3 }}>
-                      Direct Submissions
-                    </strong>
-                    <span style={{ fontSize: "12px", color: "#cbd5e1" }}>Manage in My Activities</span>
-                  </div>
+                  <EventCalendarView
+                    darkSurface
+                    milestones={[
+                      { id: "h-r1s", date: "2027-01-22", title: "Round 1 Starts", type: "event", notes: "HackPick Round 1 PPT Submission opens" },
+                      { id: "h-r1e", date: "2027-01-25", title: "Round 1 Ends", type: "event", notes: "Upload Google Drive PPT link" },
+                      { id: "h-r2s", date: "2027-02-01", title: "Round 2 Starts", type: "event", notes: "Prototype PPT + Video Submission" },
+                      { id: "h-r3f", date: "2027-02-27", title: "Grand Finale", type: "event", notes: "Offline Prototype Showcase" },
+                      ...workCalendar.map((w) => ({
+                        id: w.id,
+                        date: w.date,
+                        title: w.title,
+                        type: "personal" as const,
+                        notes: w.notes,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -613,7 +888,7 @@ export default function ParticipantPortalPage() {
                   <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase", display: "block" }}>
                     Certificates Received
                   </span>
-                  <strong style={{ fontSize: "24px", color: "#34d399" }}>{certificateRecords.length}</strong>
+                  <strong style={{ fontSize: "24px", color: "#d8b4fe" }}>{certificateRecords.length}</strong>
                 </div>
                 <div>
                   <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase", display: "block" }}>
@@ -678,7 +953,7 @@ export default function ParticipantPortalPage() {
                         <span style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED" }}>
                           {getEventDisplayTitle(reg.event_name, editions)}
                         </span>
-                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#059669" }}>₹{reg.amount_paid} Paid</span>
+                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#C026D3" }}>₹{reg.amount_paid} Paid</span>
                       </div>
                       <div style={{ fontSize: "15px", fontWeight: 800, color: "#0f172a", marginBottom: "4px" }}>
                         Team {reg.team_name}
@@ -691,6 +966,127 @@ export default function ParticipantPortalPage() {
                 </div>
               </div>
             )}
+
+            {/* Featured HackPick Flagship Spotlight + Student Calendar Overview */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
+              {/* HackPick Highlight */}
+              {(() => {
+                const hpEd = editions.find((e) => e.slug === "hackpick" || e.series === "hackpick");
+                return (
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      borderRadius: "22px",
+                      border: "1.5px solid #e2e8f0",
+                      padding: "24px",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      gap: "16px",
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "10px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 800, padding: "4px 10px", borderRadius: "999px", background: "#eff6ff", color: "#2563EB", textTransform: "uppercase" }}>
+                          Featured Flagship Hackathon
+                        </span>
+                        <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED" }}>
+                          ₹1,00,000 Prize Pool
+                        </span>
+                      </div>
+                      <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, color: "#0f172a", margin: "0 0 6px 0" }}>
+                        {hpEd?.title || "HACKPICK Chennai Edition"}
+                      </h3>
+                      <p style={{ fontSize: "13.5px", color: "#475569", margin: "0 0 12px 0", lineHeight: 1.55 }}>
+                        National-Level Industry Problem Solving Hackathon across 6 domains with Top 250 Finalists, dedicated Women&apos;s Only awards &amp; guaranteed project internships for 230 finalists.
+                      </p>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                        {["6 Domains", "3 Rounds", "₹299 / Team", "Feb 27 Finale"].map((chip) => (
+                          <span key={chip} style={{ fontSize: "11px", fontWeight: 700, padding: "4px 10px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0", color: "#334155" }}>
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => switchPortalTab("my-events")}
+                        className="glacier-btn"
+                        style={{ padding: "10px 18px", borderRadius: "10px", border: "none", background: LOGO_GRADIENT, color: "#ffffff", fontSize: "12.5px", fontWeight: 800, cursor: "pointer" }}
+                      >
+                        Open Event Workspace →
+                      </button>
+                      <a
+                        href="/api/resources/doc?type=guidebook&event=hackpick"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ padding: "10px 14px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: "12.5px", fontWeight: 700, textDecoration: "none" }}
+                      >
+                        Guide Book ↗
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Work & Event Calendar Preview */}
+              <div
+                style={{
+                  background: "#ffffff",
+                  borderRadius: "22px",
+                  border: "1.5px solid #e2e8f0",
+                  padding: "24px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: "14px",
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+                    <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: 0, display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.4">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                      </svg>
+                      Event &amp; Work Calendar
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEventSubTab("calendar");
+                        switchPortalTab("my-events");
+                      }}
+                      style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", background: "transparent", border: "none", cursor: "pointer" }}
+                    >
+                      Full Calendar →
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    {(editions.find((e) => e.slug === "hackpick")?.metadata?.timeline || [
+                      { activity: "Round 1 Start", schedule: "Jan 22, 2027" },
+                      { activity: "Round 2 Start", schedule: "Feb 01, 2027" },
+                      { activity: "Grand Finale", schedule: "Feb 27, 2027" },
+                    ]).slice(0, 4).map((t) => (
+                      <div key={t.activity} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{t.activity}</span>
+                        <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED" }}>{t.schedule}</span>
+                      </div>
+                    ))}
+                    {workCalendar.slice(0, 2).map((w) => (
+                      <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 12px", borderRadius: "10px", background: "#faf5ff", border: "1px solid #e9d5ff" }}>
+                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#581c87" }}>{w.title}</span>
+                        <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#9333EA" }}>{w.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -886,118 +1282,150 @@ export default function ParticipantPortalPage() {
                 {showRoundsPanel && currentSelectedEvent && (() => {
                   const reg = currentSelectedEvent;
                   const isShePitch = reg.event_name.includes("shepitch");
-                  const evAccent = isShePitch ? "#C026D3" : "#2563EB";
+                  const isWomensTeam = reg.team_category === "Women's Only Team";
+                  const evAccent = isShePitch ? "#C026D3" : isWomensTeam ? "#DB2777" : "#7C3AED";
                   const evGrad = isShePitch
                     ? "linear-gradient(135deg, #C026D3 0%, #7C3AED 100%)"
-                    : "linear-gradient(135deg, #2563EB 0%, #4F46E5 100%)";
-                  const evSoft = isShePitch ? "rgba(192, 38, 211, 0.08)" : "rgba(37, 99, 235, 0.08)";
-                  const evBorder = isShePitch ? "rgba(192, 38, 211, 0.3)" : "rgba(37, 99, 235, 0.3)";
+                    : isWomensTeam
+                      ? "linear-gradient(135deg, #EC4899 0%, #7C3AED 100%)"
+                      : LOGO_GRADIENT;
+                  const evSoft = isShePitch || isWomensTeam ? "rgba(192, 38, 211, 0.08)" : "rgba(124, 58, 237, 0.08)";
+                  const evBorder = isShePitch || isWomensTeam ? "rgba(192, 38, 211, 0.3)" : "rgba(124, 58, 237, 0.3)";
+                  const matchedEd = editions.find((e) => e.slug === reg.event_name) || editions.find((e) => e.slug === "hackpick");
                   const eventTitle = getEventDisplayTitle(reg.event_name, editions);
                   const activeStepIdx = getActiveStepIndex(reg.round_status);
                   const subs = reg.round_submissions || {};
+                  const teamCode = reg.team_code || `HP-${reg.id.slice(-6).toUpperCase()}`;
+                  const checkinId = reg.checkin_id || `CHK-${reg.id.slice(-8).toUpperCase()}`;
+                  const guideBookUrl = matchedEd?.metadata?.guideBookUrl || `/api/resources/doc?type=guidebook&event=${reg.event_name}`;
+                  const brochureUrl = matchedEd?.metadata?.brochureUrl || `/api/resources/doc?type=brochure&event=${reg.event_name}`;
+                  const r1SamplePpt = matchedEd?.metadata?.round1SamplePptUrl || `/api/resources/doc?type=round1-ppt&event=${reg.event_name}`;
+                  const r2SamplePpt = matchedEd?.metadata?.round2SamplePptUrl || `/api/resources/doc?type=round2-ppt&event=${reg.event_name}`;
+                  const r2SampleVideo = matchedEd?.metadata?.round2SampleVideoUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+                  const r2VideoChecklist = matchedEd?.metadata?.round2VideoRequirements || [
+                    "Team Introduction & Selected Problem Statement (0:00 – 0:45)",
+                    "System Architecture & Tech Stack Design Walkthrough (0:45 – 2:00)",
+                    "Live Prototype Demo & Workflows (2:00 – 3:30)",
+                    "Real-World Scalability & Impact Summary (3:30 – 4:30)",
+                    "Ensure Google Drive access is Open to View ('Anyone with the link can view')",
+                  ];
+                  const finaleGuideUrl = matchedEd?.metadata?.finaleGuideUrl || `/api/resources/doc?type=finale-guide&event=${reg.event_name}`;
+                  const finaleSamplePpt = matchedEd?.metadata?.finaleSamplePptUrl || `/api/resources/doc?type=finale-ppt&event=${reg.event_name}`;
 
                   const steps = isShePitch
                     ? [
                         {
                           roundNum: 1,
                           stepNum: "01",
-                          title: "( SAMPLE PPT ) PPT SUBMISSION & VIDEO SUBMISSION ( DRIVE LINK OR OTHER LINKS )",
-                          desc: "Download the official sample pitch PPT format and submit your Google Drive or pitch video link.",
+                          title: "ROUND 1 – IDEA / BUSINESS CONCEPT (SAMPLE PPT & DRIVE LINK)",
+                          desc: "Select domain & problem statement, prepare using the Official Sample PPT, and submit your Google Drive link (Note: Drive link must be open to view).",
                           certNote: "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2",
-                          hasSamplePpt: true,
+                          samplePptUrl: r1SamplePpt,
+                          sampleVideoUrl: "",
+                          videoChecklist: [] as string[],
+                          finaleGuideUrl: "",
                           canSubmit: true,
-                          submitLabel: subs.round1?.pptLink ? "Update Round 1 Links →" : "Upload PPT & Video Links →",
+                          submitLabel: subs.round1?.pptLink ? "Update Round 1 Links →" : "Select Domain & Submit Round 1 →",
                           existingLinks: subs.round1
                             ? [
-                                { label: "PPT / Drive Link", url: subs.round1.pptLink },
-                                { label: "Video Pitch Link", url: subs.round1.videoLink },
-                              ].filter((item) => item.url)
+                                subs.round1.problemStatement ? { label: `Problem: ${subs.round1.problemStatement}`, url: "" } : null,
+                                subs.round1.pptLink ? { label: "Google Drive PPT (Public Link)", url: subs.round1.pptLink } : null,
+                                subs.round1.videoLink ? { label: "Video Pitch Link", url: subs.round1.videoLink } : null,
+                              ].filter((x): x is { label: string; url: string } => Boolean(x))
                             : [],
                         },
                         {
                           roundNum: 2,
                           stepNum: "02",
-                          title: "PROTOTYPE SUBMISSION & VIDEO EXPLANATION ( LINKS )",
-                          desc: "Submit working codebase / prototype demonstration links with architectural walkthrough.",
+                          title: "ROUND 2 – CONCEPT PROTOTYPE PPT & VIDEO PRESENTATION (DRIVE LINKS)",
+                          desc: "Follow the sample video blueprint below and upload both your Prototype Design PPT and Video Presentation Google Drive links (Open to View).",
                           certNote: "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
-                          hasSamplePpt: false,
+                          samplePptUrl: r2SamplePpt,
+                          sampleVideoUrl: r2SampleVideo,
+                          videoChecklist: r2VideoChecklist,
+                          finaleGuideUrl: "",
                           canSubmit: true,
-                          submitLabel: subs.round2?.prototypeLink ? "Update Prototype Links →" : "Submit Prototype Links →",
+                          submitLabel: subs.round2?.prototypeLink ? "Update Round 2 Links →" : "Submit Round 2 Video & PPT →",
                           existingLinks: subs.round2
                             ? [
-                                { label: "Prototype Repo / Demo", url: subs.round2.prototypeLink },
-                                { label: "Explanation Video", url: subs.round2.videoLink },
-                              ].filter((item) => item.url)
+                                subs.round2.prototypeLink ? { label: "Drive Prototype / PPT Link", url: subs.round2.prototypeLink } : null,
+                                subs.round2.videoLink ? { label: "Drive Video Presentation", url: subs.round2.videoLink } : null,
+                              ].filter((x): x is { label: string; url: string } => Boolean(x))
                             : [],
                         },
                         {
                           roundNum: 3,
                           stepNum: "03",
-                          title: "OFFLINE GRAND FINALE",
-                          desc: "Physical on-stage pitch in Chennai before angel investors, venture partners & technical jury.",
+                          title: "OFFLINE GRAND FINALE — PREPARATION GUIDE & PITCH DECK",
+                          desc: "Review the official Grand Finale Preparation Guide & Sample Finale PPT deck, then check in with your Scan ID on Finale Day.",
                           certNote: "FINAL STAGE: GRANTS, INCUBATION & INTERNSHIPS",
-                          hasSamplePpt: false,
-                          canSubmit: false,
-                          submitLabel: "",
-                          existingLinks: [],
+                          samplePptUrl: finaleSamplePpt,
+                          sampleVideoUrl: "",
+                          videoChecklist: [] as string[],
+                          finaleGuideUrl,
+                          canSubmit: true,
+                          submitLabel: subs.round3?.deckLink ? "Update Finale Deck →" : "Upload Finale Deck →",
+                          existingLinks: subs.round3?.deckLink
+                            ? [{ label: "Finale Presentation Deck", url: subs.round3.deckLink }]
+                            : [],
                         },
                       ]
                     : [
                         {
                           roundNum: 1,
                           stepNum: "01",
-                          title: "( SAMPLE PPT ) PPT SUBMISSION & VIDEO SUBMISSION ( DRIVE LINK OR OTHER LINKS )",
-                          desc: "Download the official Sample PPT and upload solution architecture + Drive/Video link.",
-                          certNote: "AUTOMATIC PARTICIPATION CERTIFICATE FOR NOT SELECTED TO ROUND 2",
-                          hasSamplePpt: true,
+                          title: "ROUND 1 – DOMAIN, PROBLEM STATEMENT & DRIVE PPT SUBMISSION",
+                          desc: "Select your domain and industry problem statement, download the official Sample PPT, and submit your Google Drive PPT link (Note: Drive link should be open to view).",
+                          certNote: "ONLINE PPT SUBMISSION • OFFICIAL TEMPLATE REQUIRED",
+                          samplePptUrl: r1SamplePpt,
+                          sampleVideoUrl: "",
+                          videoChecklist: [] as string[],
+                          finaleGuideUrl: "",
                           canSubmit: true,
-                          submitLabel: subs.round1?.pptLink ? "Update Round 1 Links →" : "Submit Round 1 Links →",
-                          existingLinks: subs.round1
-                            ? [
-                                { label: "PPT / Drive Link", url: subs.round1.pptLink },
-                                { label: "Video Walkthrough", url: subs.round1.videoLink },
-                              ].filter((item) => item.url)
-                            : [],
+                          submitLabel: subs.round1?.pptLink ? "Update Round 1 Submission →" : "Choose Problem & Submit PPT →",
+                          existingLinks: [
+                            subs.round1?.domain ? { label: `Domain: ${subs.round1.domain}`, url: "" } : null,
+                            subs.round1?.problemStatement || reg.problem_statement
+                              ? { label: `Problem: ${subs.round1?.problemStatement || reg.problem_statement}`, url: "" }
+                              : null,
+                            subs.round1?.pptLink ? { label: "Google Drive PPT (Open to View)", url: subs.round1.pptLink } : null,
+                            subs.round1?.videoLink ? { label: "Optional Video Overview", url: subs.round1.videoLink } : null,
+                          ].filter((x): x is { label: string; url: string } => Boolean(x)),
                         },
                         {
                           roundNum: 2,
                           stepNum: "02",
-                          title: "PROTOTYPE SUBMISSION & VIDEO EXPLANATION ( LINKS )",
-                          desc: "Submit working code repository / hardware prototype & technical video demonstration.",
-                          certNote: "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
-                          hasSamplePpt: false,
+                          title: "ROUND 2 – PROTOTYPE PPT & VIDEO PRESENTATION (GOOGLE DRIVE LINKS)",
+                          desc: "Watch the Sample Video & cover all listed requirements. Upload both your Video Presentation Drive Link and Prototype PPT Drive Link (Note: Both Drive links should be open to view).",
+                          certNote: "TOP 250 TEAMS ADVANCE TO OFFLINE GRAND FINALE",
+                          samplePptUrl: r2SamplePpt,
+                          sampleVideoUrl: r2SampleVideo,
+                          videoChecklist: r2VideoChecklist,
+                          finaleGuideUrl: "",
                           canSubmit: true,
-                          submitLabel: subs.round2?.prototypeLink ? "Update Prototype Links →" : "Submit Prototype Links →",
+                          submitLabel: subs.round2?.prototypeLink ? "Update Round 2 Submission →" : "Submit Video & Prototype PPT →",
                           existingLinks: subs.round2
                             ? [
-                                { label: "Prototype Repo / Demo", url: subs.round2.prototypeLink },
-                                { label: "Explanation Video", url: subs.round2.videoLink },
-                              ].filter((item) => item.url)
+                                subs.round2.prototypeLink ? { label: "Drive Prototype PPT Link", url: subs.round2.prototypeLink } : null,
+                                subs.round2.videoLink ? { label: "Drive Video Presentation Link", url: subs.round2.videoLink } : null,
+                              ].filter((x): x is { label: string; url: string } => Boolean(x))
                             : [],
                         },
                         {
                           roundNum: 3,
                           stepNum: "03",
-                          title: "( SAMPLE PPT ) PRESENT TO JURIES",
-                          desc: "Present live system architecture and technical Q&A defense to industry jury panel.",
-                          certNote: "EXCELLENCE CERTIFICATE FOR NOT MOVED NEXT",
-                          hasSamplePpt: true,
+                          title: "ROUND 3 – OFFLINE GRAND FINALE (GUIDE & PREPARATION SAMPLE PPT)",
+                          desc: "Prepare your live working prototype demonstration using the Grand Finale Guide & Sample Preparation PPT. Check-in with your Scan ID at the venue to receive your Jury, Room & Table assignment.",
+                          certNote: "FEB 27, 2027 • TOP 3 WINNERS + WOMEN'S ONLY + TOP 15 + TOP 230 INTERNSHIPS",
+                          samplePptUrl: finaleSamplePpt,
+                          sampleVideoUrl: "",
+                          videoChecklist: [] as string[],
+                          finaleGuideUrl,
                           canSubmit: true,
-                          submitLabel: subs.round3?.deckLink ? "Update Jury Deck Link →" : "Upload Jury Deck Link →",
-                          existingLinks: subs.round3
-                            ? [{ label: "Jury Pitch Deck", url: subs.round3.deckLink }].filter((item) => item.url)
+                          submitLabel: subs.round3?.deckLink ? "Update Grand Finale Deck →" : "Submit Grand Finale Deck →",
+                          existingLinks: subs.round3?.deckLink
+                            ? [{ label: "Grand Finale Deck", url: subs.round3.deckLink }]
                             : [],
-                        },
-                        {
-                          roundNum: 4,
-                          stepNum: "04",
-                          title: "OFFLINE GRAND FINALE ( BEST TEAM, WINNER TEAM )",
-                          desc: "36-hour on-ground championship crowning Best Team & Winner Team with awards & internships.",
-                          certNote: "GRAND FINALE: BEST TEAM & WINNER TEAM",
-                          hasSamplePpt: false,
-                          canSubmit: false,
-                          submitLabel: "",
-                          existingLinks: [],
                         },
                       ];
 
@@ -1009,7 +1437,7 @@ export default function ParticipantPortalPage() {
                         borderRadius: "24px",
                         border: "1.5px solid #e2e8f0",
                         boxShadow: "0 8px 30px rgba(15, 23, 42, 0.04)",
-                        padding: "clamp(20px, 4vw, 34px)",
+                        padding: "clamp(18px, 4vw, 32px)",
                       }}
                     >
                       {/* Event Summary Header */}
@@ -1020,19 +1448,19 @@ export default function ParticipantPortalPage() {
                           alignItems: "flex-start",
                           flexWrap: "wrap",
                           gap: "16px",
-                          paddingBottom: "22px",
-                          marginBottom: "28px",
+                          paddingBottom: "20px",
+                          marginBottom: "20px",
                           borderBottom: "1.5px solid #f1f5f9",
                         }}
                       >
                         <div>
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
-                            <h3 style={{ fontSize: "21px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
+                            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
                               {eventTitle}
                             </h3>
                             <span
                               style={{
-                                fontSize: "11.5px",
+                                fontSize: "11px",
                                 fontWeight: 800,
                                 padding: "3px 10px",
                                 borderRadius: "6px",
@@ -1040,21 +1468,57 @@ export default function ParticipantPortalPage() {
                                 color: "#334155",
                               }}
                             >
-                              {reg.track || "Sprint"} • {reg.domain}
+                              {reg.track || reg.domain}
                             </span>
+                            {reg.team_category && (
+                              <span
+                                style={{
+                                  fontSize: "11px",
+                                  fontWeight: 800,
+                                  padding: "3px 10px",
+                                  borderRadius: "999px",
+                                  background: isWomensTeam ? "#fdf2f8" : "#eff6ff",
+                                  color: isWomensTeam ? "#db2777" : "#2563EB",
+                                  border: `1px solid ${isWomensTeam ? "#fbcfe8" : "#bfdbfe"}`,
+                                }}
+                              >
+                                {reg.team_category}
+                              </span>
+                            )}
                           </div>
-                          <div style={{ fontSize: "13.5px", color: "#64748b" }}>
-                            Squad: <strong style={{ color: "#0f172a" }}>{reg.team_name}</strong> • ID: <code style={{ color: "#7C3AED", fontWeight: 700 }}>{reg.id}</code>
+                          <div style={{ fontSize: "13px", color: "#64748b", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+                            <span>Squad: <strong style={{ color: "#0f172a" }}>{reg.team_name}</strong></span>
+                            <span>•</span>
+                            <span>Team ID: <code style={{ color: "#7C3AED", fontWeight: 800 }}>{reg.id}</code></span>
+                            <span>•</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(teamCode);
+                                setCopiedCode(true);
+                                setTimeout(() => setCopiedCode(false), 1800);
+                              }}
+                              style={{
+                                background: "#faf5ff",
+                                border: "1px solid #e9d5ff",
+                                color: "#7C3AED",
+                                padding: "3px 10px",
+                                borderRadius: "6px",
+                                fontSize: "11.5px",
+                                fontWeight: 800,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {copiedCode ? "Copied Code!" : `Team Code: ${teamCode} (Copy)`}
+                            </button>
                           </div>
                         </div>
 
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                        <div className="portal-uniform-row" style={{ flex: "1 1 360px", maxWidth: "540px" }}>
                           {(() => {
-                            const matchedEd = editions.find((e) => e.slug === reg.event_name);
-                            const isChennai = reg.event_name.includes("shepitch");
                             const groupLink =
                               matchedEd?.whatsappLink ||
-                              (isChennai
+                              (isShePitch
                                 ? "https://chat.whatsapp.com/invite/ugham-shepitch-chennai"
                                 : "https://chat.whatsapp.com/invite/ugham-hackpick-2026");
                             return (
@@ -1062,79 +1526,383 @@ export default function ParticipantPortalPage() {
                                 href={groupLink}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="glacier-btn"
+                                className="portal-uniform-btn"
                                 style={{
-                                  padding: "7px 14px",
-                                  borderRadius: "8px",
-                                  background: evGrad,
-                                  border: "1px solid transparent",
+                                  background: LOGO_GRADIENT,
+                                  border: "none",
                                   color: "#ffffff",
-                                  fontSize: "12px",
-                                  textDecoration: "none",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "6px",
                                 }}
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4">
                                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
                                 </svg>
-                                <span>Join WhatsApp Group →</span>
+                                <span>WhatsApp Group</span>
                               </a>
                             );
                           })()}
-
-                          {reg.internship_selected && (
-                            <span
-                              style={{
-                                padding: "6px 12px",
-                                borderRadius: "8px",
-                                background: evSoft,
-                                border: `1px solid ${evBorder}`,
-                                color: evAccent,
-                                fontSize: "12px",
-                                fontWeight: 700,
-                              }}
-                            >
-                              Internship Shortlisted
-                            </span>
-                          )}
-                          <span
+                          <button
+                            type="button"
+                            onClick={() => setShowJoinTeamForm((prev) => !prev)}
+                            className="portal-uniform-btn"
                             style={{
-                              padding: "6px 12px",
-                              borderRadius: "8px",
-                              background: "#f8fafc",
-                              border: "1px solid #cbd5e1",
-                              color: "#0f172a",
-                              fontSize: "12px",
-                              fontWeight: 800,
+                              background: showJoinTeamForm ? "#7C3AED" : "#ffffff",
+                              border: "1.5px solid #cbd5e1",
+                              color: showJoinTeamForm ? "#ffffff" : "#0f172a",
                             }}
                           >
-                            {reg.round_status || "Round 1 Active"}
-                          </span>
+                            + Add Member
+                          </button>
                           <button
                             type="button"
                             onClick={() => setShowRoundsPanel(false)}
                             aria-label="Close Event Rounds Box"
-                            className="glacier-btn"
+                            className="portal-uniform-btn"
                             style={{
-                              padding: "6px 12px",
-                              borderRadius: "8px",
                               background: "#f1f5f9",
                               border: "1px solid #cbd5e1",
                               color: "#475569",
-                              fontSize: "12px",
-                              fontWeight: 800,
-                              cursor: "pointer",
                             }}
                           >
-                            × Close
+                            × Close View
                           </button>
                         </div>
                       </div>
 
-                      {/* Vertical Step-by-Step Progressive Timeline (Only unlocks Next Round when Qualified) */}
-                      {(() => {
+                      {/* Uniform-Height Guide Book & Event Brochure Bar */}
+                      <div
+                        style={{
+                          padding: "14px 16px",
+                          borderRadius: "14px",
+                          background: "#f8fafc",
+                          border: "1px solid #e2e8f0",
+                          marginBottom: "20px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "10px",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase" }}>
+                            Official Handbook, Brochure &amp; Live Stage
+                          </span>
+                          <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED" }}>
+                            Stage: {reg.round_status || "Round 1 Active"}
+                          </span>
+                        </div>
+                        <div className="portal-uniform-row">
+                          <a
+                            href={guideBookUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="portal-uniform-btn"
+                            style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a" }}
+                          >
+                            View Guide Book
+                          </a>
+                          <a
+                            href={`${guideBookUrl}${guideBookUrl.includes("?") ? "&" : "?"}download=1`}
+                            className="portal-uniform-btn"
+                            style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED" }}
+                          >
+                            Download Guide ↓
+                          </a>
+                          <a
+                            href={brochureUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="portal-uniform-btn"
+                            style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a" }}
+                          >
+                            View Brochure
+                          </a>
+                          <a
+                            href={`${brochureUrl}${brochureUrl.includes("?") ? "&" : "?"}download=1`}
+                            className="portal-uniform-btn"
+                            style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED" }}
+                          >
+                            Download Brochure ↓
+                          </a>
+                        </div>
+                      </div>
+
+                      {/* Expandable Team Roster, Invite & Accept via Team Code Panel */}
+                      {showJoinTeamForm && (() => {
+                        const maxTeamSize = matchedEd?.teamSizeMax || (isShePitch ? 4 : 3);
+                        const filledCount = reg.members?.length || 1;
+                        const openSlots = Math.max(0, maxTeamSize - filledCount);
+                        const pendingInvites = teamInvites.filter((inv) => inv.status === "pending");
+
+                        return (
+                          <div
+                            style={{
+                              padding: "20px",
+                              borderRadius: "16px",
+                              background: "#faf5ff",
+                              border: "1.5px solid #e9d5ff",
+                              marginBottom: "22px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "14px",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                              <div>
+                                <strong style={{ fontSize: "15px", color: "#0f172a" }}>
+                                  Team Roster &amp; Invite / Join by Team Code
+                                </strong>
+                                <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                                  Team Code: <strong style={{ color: "#7C3AED" }}>{teamCode}</strong> • Filled: {filledCount}/{maxTeamSize} ({openSlots} Open {openSlots === 1 ? "Seat" : "Seats"})
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => setShowJoinTeamForm(false)}
+                                style={{
+                                  height: "34px",
+                                  padding: "0 14px",
+                                  borderRadius: "8px",
+                                  border: "1px solid #cbd5e1",
+                                  background: "#ffffff",
+                                  color: "#0f172a",
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                × Close
+                              </button>
+                            </div>
+
+                            {/* Current Members & Open Seats Slots */}
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px" }}>
+                              {(reg.members || []).map((m, idx) => (
+                                <div key={idx} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                  <div style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{m.role || "Member"}</div>
+                                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>{m.name}</div>
+                                  <div style={{ fontSize: "11.5px", color: "#64748b" }}>{m.email}</div>
+                                </div>
+                              ))}
+                              {Array.from({ length: openSlots }).map((_, oIdx) => (
+                                <div key={`open-${oIdx}`} style={{ padding: "10px 12px", borderRadius: "10px", background: "rgba(255,255,255,0.6)", border: "1.5px dashed #cbd5e1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: 700, color: "#64748b" }}>
+                                  Open Seat ({filledCount + oIdx + 1}/{maxTeamSize})
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Switcher: Invite Member OR Join Another Team */}
+                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTeamInviteMode("invite");
+                                  setJoinCodeInput(teamCode);
+                                }}
+                                style={{
+                                  height: "36px",
+                                  padding: "0 14px",
+                                  borderRadius: "8px",
+                                  border: teamInviteMode === "invite" ? "none" : "1px solid #cbd5e1",
+                                  background: teamInviteMode === "invite" ? LOGO_GRADIENT : "#ffffff",
+                                  color: teamInviteMode === "invite" ? "#ffffff" : "#334155",
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Invite Teammate to My Team
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTeamInviteMode("join");
+                                  if (joinCodeInput === teamCode) setJoinCodeInput("");
+                                }}
+                                style={{
+                                  height: "36px",
+                                  padding: "0 14px",
+                                  borderRadius: "8px",
+                                  border: teamInviteMode === "join" ? "none" : "1px solid #cbd5e1",
+                                  background: teamInviteMode === "join" ? LOGO_GRADIENT : "#ffffff",
+                                  color: teamInviteMode === "join" ? "#ffffff" : "#334155",
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Join Another Team via Code
+                              </button>
+                            </div>
+
+                            <form onSubmit={handleJoinTeamByCode} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder={teamInviteMode === "invite" ? `Your Code (${teamCode})` : "Enter Target Team Code (e.g. HP-...)"}
+                                  value={joinCodeInput}
+                                  onChange={(e) => setJoinCodeInput(e.target.value)}
+                                  style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                                />
+                                {teamInviteMode === "invite" && (
+                                  <>
+                                    <input
+                                      type="text"
+                                      required
+                                      placeholder="Invitee Full Name *"
+                                      value={joinMemberName}
+                                      onChange={(e) => setJoinMemberName(e.target.value)}
+                                      style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                                    />
+                                    <input
+                                      type="email"
+                                      required
+                                      placeholder="Invitee Email *"
+                                      value={joinMemberEmail}
+                                      onChange={(e) => setJoinMemberEmail(e.target.value)}
+                                      style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                                    />
+                                  </>
+                                )}
+                                <input
+                                  type="tel"
+                                  placeholder="Phone (optional)"
+                                  value={joinMemberPhone}
+                                  onChange={(e) => setJoinMemberPhone(e.target.value)}
+                                  style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                                />
+                              </div>
+
+                              {joinTeamFeedback && (
+                                <div style={{ fontSize: "12.5px", fontWeight: 700, color: joinTeamFeedback.ok ? "#7C3AED" : "#dc2626" }}>
+                                  {joinTeamFeedback.msg}
+                                </div>
+                              )}
+
+                              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                                <button
+                                  type="submit"
+                                  disabled={joiningTeam || (teamInviteMode === "invite" && openSlots === 0)}
+                                  style={{
+                                    height: "38px",
+                                    padding: "0 18px",
+                                    borderRadius: "9px",
+                                    border: "none",
+                                    background: LOGO_GRADIENT,
+                                    color: "#ffffff",
+                                    fontSize: "12.5px",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  {joiningTeam
+                                    ? "Sending..."
+                                    : teamInviteMode === "invite"
+                                      ? "Send Team Invite →"
+                                      : "Send Join Request →"}
+                                </button>
+                              </div>
+                            </form>
+
+                            {/* Incoming & Outgoing Pending Invitations with Accept / Decline */}
+                            {pendingInvites.length > 0 && (
+                              <div style={{ borderTop: "1px solid #e9d5ff", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                                <strong style={{ fontSize: "12.5px", color: "#581c87" }}>
+                                  Pending Team Invitations &amp; Join Requests ({pendingInvites.length})
+                                </strong>
+                                {pendingInvites.map((inv) => {
+                                  const canAccept = inv.targetEmail.toLowerCase() === user.email.toLowerCase();
+                                  return (
+                                    <div key={inv.id} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                                      <div style={{ fontSize: "12.5px", color: "#0f172a" }}>
+                                        {inv.kind === "invite" ? (
+                                          <span><strong>{inv.fromName}</strong> invited <strong>{inv.targetEmail}</strong> to <strong>{inv.teamName}</strong> ({inv.teamCode})</span>
+                                        ) : (
+                                          <span><strong>{inv.fromName}</strong> ({inv.fromEmail}) requested to join <strong>{inv.teamName}</strong></span>
+                                        )}
+                                      </div>
+                                      {canAccept ? (
+                                        <div style={{ display: "flex", gap: "8px" }}>
+                                          <button
+                                            type="button"
+                                            disabled={respondingInviteId === inv.id}
+                                            onClick={() => handleRespondInvite(inv.id, "accept")}
+                                            style={{ padding: "6px 12px", borderRadius: "7px", border: "none", background: LOGO_GRADIENT, color: "#ffffff", fontSize: "11.5px", fontWeight: 700, cursor: "pointer" }}
+                                          >
+                                            Accept
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={respondingInviteId === inv.id}
+                                            onClick={() => handleRespondInvite(inv.id, "decline")}
+                                            style={{ padding: "6px 12px", borderRadius: "7px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "11.5px", fontWeight: 700, cursor: "pointer" }}
+                                          >
+                                            Decline
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#7C3AED" }}>Pending Acceptance</span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Mobile Dropdown for >3 Sub-Tabs + Desktop Uniform Grid Row */}
+                      <MobileMenuDropdown
+                        label="Event Workspace Menu"
+                        options={[
+                          { id: "rounds", label: "Rounds & Submissions" },
+                          { id: "results", label: "Round Results" },
+                          { id: "checkin", label: "Check-In & Schedule" },
+                          { id: "calendar", label: "Schedule Calendar" },
+                        ]}
+                        value={eventSubTab}
+                        onChange={(val) => {
+                          const next = val as "rounds" | "results" | "checkin" | "calendar";
+                          setEventSubTab(next);
+                          if (next === "results") void loadRoundResults(reg.event_name);
+                        }}
+                      />
+                      <div className="portal-uniform-row ugham-desktop-menu-tabs" style={{ marginBottom: "22px" }}>
+                        {([
+                          { id: "rounds" as const, label: "Rounds & Submissions" },
+                          { id: "results" as const, label: "Round Results" },
+                          { id: "checkin" as const, label: "Check-In & Schedule" },
+                          { id: "calendar" as const, label: "Schedule Calendar" },
+                        ]).map((tabItem) => {
+                          const active = eventSubTab === tabItem.id;
+                          return (
+                            <button
+                              key={tabItem.id}
+                              type="button"
+                              className="portal-uniform-btn"
+                              onClick={() => {
+                                setEventSubTab(tabItem.id);
+                                if (tabItem.id === "results") void loadRoundResults(reg.event_name);
+                              }}
+                              style={{
+                                border: active ? "none" : "1.5px solid #e2e8f0",
+                                background: active ? LOGO_GRADIENT : "#ffffff",
+                                color: active ? "#ffffff" : "#475569",
+                              }}
+                            >
+                              {tabItem.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Two-Column Ergonomic Layout ONLY inside Rounds & Submissions */}
+                      <div className={eventSubTab === "rounds" ? "portal-two-col" : undefined}>
+                        <div style={{ minWidth: 0 }}>
+
+                      {/* SUB-VIEW A: ROUNDS & SUBMISSIONS */}
+                      {eventSubTab === "rounds" && (() => {
                         const isEliminated = (reg.round_status || "").toLowerCase().includes("not selected");
                         const visibleSteps = steps.slice(0, Math.min(steps.length, activeStepIdx + 1));
                         return (
@@ -1217,7 +1985,7 @@ export default function ParticipantPortalPage() {
                                   background: isCurrent || isCompleted ? evSoft : "#f8fafc",
                                 }}
                               >
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
                                   <span
                                     style={{
                                       fontSize: "11px",
@@ -1239,9 +2007,29 @@ export default function ParticipantPortalPage() {
                                     {isCompleted
                                       ? `ROUND ${step.stepNum} • CLEARED`
                                       : isCurrent
-                                      ? `ROUND ${step.stepNum} • CURRENTLY PROCESSING`
+                                      ? `ROUND ${step.stepNum} • CURRENTLY ACTIVE`
                                       : `ROUND ${step.stepNum} • UPCOMING`}
                                   </span>
+                                  {!isCompleted && (
+                                    <RoundCountdown
+                                      compact
+                                      accentColor={evAccent}
+                                      label={
+                                        step.roundNum === 1
+                                          ? "R1 Submission Ends"
+                                          : step.roundNum === 2
+                                            ? "R2 Video & PPT Ends"
+                                            : "Grand Finale Starts"
+                                      }
+                                      targetIso={
+                                        step.roundNum === 1
+                                          ? "2027-01-25T23:59:59+05:30"
+                                          : step.roundNum === 2
+                                            ? "2027-02-10T23:59:59+05:30"
+                                            : "2027-02-27T09:00:00+05:30"
+                                      }
+                                    />
+                                  )}
                                 </div>
 
                                 <h4 style={{ fontSize: "15.5px", fontWeight: 900, color: "#0f172a", margin: "0 0 6px 0", lineHeight: 1.4 }}>
@@ -1250,6 +2038,20 @@ export default function ParticipantPortalPage() {
                                 <p style={{ fontSize: "13.5px", color: "#475569", margin: "0 0 12px 0", lineHeight: 1.5 }}>
                                   {step.desc}
                                 </p>
+
+                                {/* Round 2 Video Requirements Checklist */}
+                                {step.videoChecklist.length > 0 && (
+                                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#ffffff", border: "1px solid #e2e8f0", marginBottom: "12px" }}>
+                                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                                      Required Things Inside Your Video Presentation:
+                                    </span>
+                                    <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12.5px", color: "#334155", lineHeight: 1.6 }}>
+                                      {step.videoChecklist.map((reqItem) => (
+                                        <li key={reqItem}>{reqItem}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
 
                                 <div
                                   style={{
@@ -1261,7 +2063,7 @@ export default function ParticipantPortalPage() {
                                     fontSize: "11.5px",
                                     fontWeight: 800,
                                     color: "#334155",
-                                    marginBottom: step.existingLinks.length > 0 || step.canSubmit || step.hasSamplePpt ? "14px" : "0",
+                                    marginBottom: "12px",
                                   }}
                                 >
                                   {step.certNote}
@@ -1281,71 +2083,88 @@ export default function ParticipantPortalPage() {
                                       gap: "12px",
                                     }}
                                   >
-                                    {step.existingLinks.map((lnk, lIdx) => (
-                                      <a
-                                        key={lIdx}
-                                        href={lnk.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        style={{ fontSize: "12px", fontWeight: 700, color: evAccent, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "5px" }}
-                                      >
-                                        <span>✓ {lnk.label}</span>
-                                        <span style={{ color: "#64748b", fontWeight: 500 }}>↗</span>
-                                      </a>
-                                    ))}
+                                    {step.existingLinks.map((lnk, lIdx) =>
+                                      lnk.url ? (
+                                        <a
+                                          key={lIdx}
+                                          href={lnk.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          style={{ fontSize: "12px", fontWeight: 700, color: evAccent, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "5px" }}
+                                        >
+                                          <span>✓ {lnk.label}</span>
+                                          <span style={{ color: "#64748b", fontWeight: 500 }}>↗</span>
+                                        </a>
+                                      ) : (
+                                        <span key={lIdx} style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a" }}>
+                                          ✓ {lnk.label}
+                                        </span>
+                                      )
+                                    )}
                                   </div>
                                 )}
 
-                                {(step.hasSamplePpt || step.canSubmit) && (
-                                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "4px" }}>
-                                    {step.hasSamplePpt && (
-                                      <a
-                                        href="https://drive.google.com"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="glacier-btn"
-                                        style={{
-                                          padding: "9px 14px",
-                                          borderRadius: "8px",
-                                          background: "#ffffff",
-                                          border: "1.5px solid #cbd5e1",
-                                          color: "#0f172a",
-                                          fontSize: "12.5px",
-                                          fontWeight: 700,
-                                          textDecoration: "none",
-                                          display: "inline-flex",
-                                          alignItems: "center",
-                                          gap: "6px",
-                                        }}
-                                      >
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                          <polyline points="14 2 14 8 20 8"></polyline>
-                                        </svg>
-                                        <span>Download Sample PPT</span>
-                                      </a>
-                                    )}
-                                    {step.canSubmit && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenSubmissionModal(reg, step.roundNum, `${eventTitle} - ROUND ${step.stepNum}`)}
-                                        className="glacier-btn"
-                                        style={{
-                                          padding: "9px 16px",
-                                          borderRadius: "8px",
-                                          background: evGrad,
-                                          border: "1.5px solid transparent",
-                                          color: "#ffffff",
-                                          fontSize: "12.5px",
-                                          cursor: "pointer",
-                                          boxShadow: `0 4px 12px ${evSoft}`,
-                                        }}
-                                      >
-                                        {step.submitLabel}
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
+                                <div className="portal-uniform-row" style={{ marginTop: "6px" }}>
+                                  {step.samplePptUrl && (
+                                    <a
+                                      href={step.samplePptUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="portal-uniform-btn"
+                                      style={{
+                                        background: "#ffffff",
+                                        border: "1.5px solid #cbd5e1",
+                                        color: "#0f172a",
+                                      }}
+                                    >
+                                      <span>{step.roundNum === 3 ? "Finale Sample PPT" : "Sample PPT Format"}</span>
+                                    </a>
+                                  )}
+                                  {step.sampleVideoUrl && (
+                                    <a
+                                      href={step.sampleVideoUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="portal-uniform-btn"
+                                      style={{
+                                        background: "#ffffff",
+                                        border: "1.5px solid #cbd5e1",
+                                        color: "#7C3AED",
+                                      }}
+                                    >
+                                      <span>Watch Sample Video</span>
+                                    </a>
+                                  )}
+                                  {step.finaleGuideUrl && (
+                                    <a
+                                      href={step.finaleGuideUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="portal-uniform-btn"
+                                      style={{
+                                        background: "#faf5ff",
+                                        border: "1.5px solid #e9d5ff",
+                                        color: "#7C3AED",
+                                      }}
+                                    >
+                                      Grand Finale Guide ↗
+                                    </a>
+                                  )}
+                                  {step.canSubmit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenSubmissionModal(reg, step.roundNum, `${eventTitle} - ROUND ${step.stepNum}`)}
+                                      className="portal-uniform-btn"
+                                      style={{
+                                        background: LOGO_GRADIENT,
+                                        border: "none",
+                                        color: "#ffffff",
+                                      }}
+                                    >
+                                      {step.submitLabel}
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           );
@@ -1386,6 +2205,282 @@ export default function ParticipantPortalPage() {
                           </>
                         );
                       })()}
+
+                      {/* SUB-VIEW B: ROUND RESULTS BOARD (SELECTED TEAM NAME + TEAM ID) */}
+                      {eventSubTab === "results" && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                          {([
+                            { title: "Round 1 Qualified Squads", list: roundResults.round1 },
+                            { title: "Round 2 Finalists (Top 250 Offline Grand Finale)", list: roundResults.round2 },
+                            { title: "Grand Finale Winners & Internship Recognition", list: roundResults.round3 },
+                          ]).map((grp) => (
+                            <div key={grp.title} style={{ padding: "18px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+                                <strong style={{ fontSize: "15px", color: "#0f172a" }}>{grp.title}</strong>
+                                <span style={{ fontSize: "11.5px", fontWeight: 800, padding: "4px 10px", borderRadius: "999px", background: "#faf5ff", color: "#7C3AED" }}>
+                                  {grp.list.length} Selected Teams
+                                </span>
+                              </div>
+                              {grp.list.length === 0 ? (
+                                <p style={{ fontSize: "13px", color: "#64748b", margin: 0 }}>
+                                  Selections will appear here once published by Admin &amp; Jury Panel.
+                                </p>
+                              ) : (
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "10px" }}>
+                                  {grp.list.map((t) => {
+                                    const isPink = t.teamCategory === "Women's Only Team";
+                                    return (
+                                      <div
+                                        key={t.teamId}
+                                        style={{
+                                          padding: "12px 14px",
+                                          borderRadius: "12px",
+                                          background: isPink ? "#fdf2f8" : "#ffffff",
+                                          border: isPink ? "1px solid #fbcfe8" : "1px solid #e2e8f0",
+                                        }}
+                                      >
+                                        <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>{t.teamName}</div>
+                                        <div style={{ fontSize: "11.5px", fontWeight: 800, color: isPink ? "#db2777" : "#7C3AED", marginTop: "2px" }}>
+                                          ID: {t.teamId}
+                                        </div>
+                                        <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "3px" }}>
+                                          {t.college} • {t.domain}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* SUB-VIEW C: CHECK-IN SCAN ID & ATTENDANCE + PRESENTATION SCHEDULE */}
+                      {eventSubTab === "checkin" && (
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
+                          {/* Digital Check-In Pass */}
+                          <div style={{ padding: "22px", borderRadius: "18px", background: "linear-gradient(135deg, #1e1b4b 0%, #3b0764 100%)", color: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                              <div>
+                                <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#f0abfc", letterSpacing: "0.8px", textTransform: "uppercase" }}>
+                                  ATTENDANCE CHECK-IN PASS
+                                </span>
+                                <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: "6px 0 4px 0" }}>
+                                  {reg.team_name}
+                                </h4>
+                                <div style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
+                                  Team ID: <strong style={{ color: "#ffffff" }}>{reg.id}</strong>
+                                </div>
+                              </div>
+                              {/* Crisp Vector Scan QR Icon */}
+                              <div style={{ width: "68px", height: "68px", borderRadius: "12px", background: "#ffffff", padding: "8px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                                <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="1.9">
+                                  <rect x="3" y="3" width="6" height="6" rx="1"></rect>
+                                  <rect x="15" y="3" width="6" height="6" rx="1"></rect>
+                                  <rect x="3" y="15" width="6" height="6" rx="1"></rect>
+                                  <path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2zM11 3v4M11 11h2v4M3 11h4M19 11h2"></path>
+                                </svg>
+                              </div>
+                            </div>
+                            <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,255,255,0.1)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                              <div>
+                                <span style={{ fontSize: "10.5px", color: "#e9d5ff", display: "block" }}>CHECK-IN SCAN ID</span>
+                                <strong style={{ fontSize: "16px", letterSpacing: "0.6px" }}>{checkinId}</strong>
+                              </div>
+                              <span
+                                style={{
+                                  fontSize: "11px",
+                                  fontWeight: 800,
+                                  padding: "5px 11px",
+                                  borderRadius: "999px",
+                                  background: reg.attendance_checked_in ? "#7C3AED" : "rgba(255,255,255,0.18)",
+                                  color: "#ffffff",
+                                }}
+                              >
+                                {reg.attendance_checked_in ? "Checked In Verified" : "Pending Desk Scan"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Presentation Schedule (Allotted Based on Attendance) */}
+                          <div style={{ padding: "22px", borderRadius: "18px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px" }}>
+                            <div>
+                              <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.6px" }}>
+                                PRESENTATION SCHEDULE ALLOTMENT
+                              </span>
+                              <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "4px 0 12px 0" }}>
+                                Jury, Room &amp; Table Assignment
+                              </h4>
+                              {reg.attendance_checked_in && reg.presentation_schedule && (reg.presentation_schedule.juryName || reg.presentation_schedule.roomName || reg.presentation_schedule.tableNumber) ? (
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px" }}>
+                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Jury Panel</span>
+                                    <strong style={{ fontSize: "13px", color: "#0f172a" }}>{reg.presentation_schedule.juryName || "TBA"}</strong>
+                                  </div>
+                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Time Slot</span>
+                                    <strong style={{ fontSize: "13px", color: "#0f172a" }}>{reg.presentation_schedule.slotTime || "TBA"}</strong>
+                                  </div>
+                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Room / Hall Name</span>
+                                    <strong style={{ fontSize: "13px", color: "#7C3AED" }}>{reg.presentation_schedule.roomName || "TBA"}</strong>
+                                  </div>
+                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Table Number</span>
+                                    <strong style={{ fontSize: "13px", color: "#C026D3" }}>{reg.presentation_schedule.tableNumber || "TBA"}</strong>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px dashed #cbd5e1", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
+                                  Present your Check-In Scan ID (<strong style={{ color: "#7C3AED" }}>{checkinId}</strong>) at the venue check-in desk. Once attendance is confirmed, your Jury Name, Room Name, Time Slot, and Table Number will unlock automatically here.
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* SUB-VIEW D: REAL INTERACTIVE MONTHLY CALENDAR & TIMELINE */}
+                      {eventSubTab === "calendar" && (() => {
+                        const officialMilestones: CalendarMilestone[] = [
+                          { id: "m-reg-open", date: "2026-12-08", title: "Registrations Open", type: "event", notes: "Official event portal live" },
+                          { id: "m-reg-close", date: "2027-01-15", title: "Registrations Close", type: "event", notes: "Team lock deadline" },
+                          { id: "m-r1-start", date: "2027-01-22", title: "Round 1 Starts", type: "event", notes: "Select problem statement & upload PPT" },
+                          { id: "m-r1-end", date: "2027-01-25", title: "Round 1 Submission Ends", type: "event", notes: "Google Drive open-to-view PPT deadline" },
+                          { id: "m-r1-res", date: "2027-01-30", title: "Round 1 Results", type: "event", notes: "Shortlisted teams announced" },
+                          { id: "m-r2-start", date: "2027-02-01", title: "Round 2 Starts", type: "event", notes: "Prototype PPT + Video presentation opens" },
+                          { id: "m-r2-end", date: "2027-02-10", title: "Round 2 Submission Ends", type: "event", notes: "Final deadline for Round 2 Drive links" },
+                          { id: "m-r2-res", date: "2027-02-12", title: "Round 2 Finalists Announced", type: "event", notes: "Top 250 Finalists selected" },
+                          { id: "m-finale", date: "2027-02-27", title: "Offline Grand Finale", type: "event", notes: "Physical prototype demo & Jury Q&A" },
+                        ];
+                        const personalMilestones: CalendarMilestone[] = workCalendar.map((w) => ({
+                          id: w.id,
+                          date: w.date,
+                          title: w.title,
+                          type: "personal",
+                          notes: w.notes,
+                        }));
+                        return (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                            <EventCalendarView
+                              milestones={[...officialMilestones, ...personalMilestones]}
+                              saving={savingCal}
+                              onAddPersonalDate={async ({ date, title, notes }) => {
+                                if (!user?.email) return;
+                                setSavingCal(true);
+                                const updated = [
+                                  ...workCalendar,
+                                  { id: "cal-" + Date.now(), date, title, tag: "Work / Event", notes },
+                                ].sort((a, b) => a.date.localeCompare(b.date));
+                                try {
+                                  await fetch("/api/portal/profile", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ email: user.email, workCalendar: updated }),
+                                  });
+                                  setWorkCalendar(updated);
+                                } finally {
+                                  setSavingCal(false);
+                                }
+                              }}
+                            />
+                            <div style={{ padding: "18px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                              <strong style={{ fontSize: "14px", color: "#0f172a", display: "block", marginBottom: "10px" }}>
+                                Quick Milestone Reference
+                              </strong>
+                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "8px" }}>
+                                {(matchedEd?.metadata?.timeline || []).map((item) => (
+                                  <div key={item.activity} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{item.activity}</span>
+                                    <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED" }}>{item.schedule}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                        </div>
+
+                        {/* RIGHT STICKY COLUMN: SHOWN ONLY IN ROUNDS & SUBMISSIONS */}
+                        {eventSubTab === "rounds" && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                          <EventCalendarView
+                            milestones={[
+                              { id: "r1e", date: "2027-01-25", title: "Round 1 PPT Deadline", type: "event", notes: "Submit Google Drive PPT" },
+                              { id: "r2s", date: "2027-02-01", title: "Round 2 Opens", type: "event", notes: "Video + Prototype Design" },
+                              { id: "r2e", date: "2027-02-10", title: "Round 2 Submission Ends", type: "event", notes: "Upload public Drive links" },
+                              { id: "r3f", date: "2027-02-27", title: "Grand Finale", type: "event", notes: "Offline Jury Evaluation" },
+                              ...workCalendar.map((w) => ({
+                                id: w.id,
+                                date: w.date,
+                                title: w.title,
+                                type: "personal" as const,
+                                notes: w.notes,
+                              })),
+                            ]}
+                            saving={savingCal}
+                            onAddPersonalDate={async ({ date, title, notes }) => {
+                              if (!user?.email) return;
+                              setSavingCal(true);
+                              const updated = [
+                                ...workCalendar,
+                                { id: "cal-" + Date.now(), date, title, tag: "Work / Event", notes },
+                              ].sort((a, b) => a.date.localeCompare(b.date));
+                              try {
+                                await fetch("/api/portal/profile", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ email: user.email, workCalendar: updated }),
+                                });
+                                setWorkCalendar(updated);
+                              } finally {
+                                setSavingCal(false);
+                              }
+                            }}
+                          />
+
+                          {/* Upcoming Round Deadlines Panel (hides completed/ended rounds automatically) */}
+                          {(() => {
+                            const stLower = (reg.round_status || "").toLowerCase();
+                            const isR1Done = stLower.includes("round 2") || stLower.includes("round 3") || stLower.includes("winner");
+                            const isR2Done = stLower.includes("round 3") || stLower.includes("winner");
+                            return (
+                              <div style={{ background: "#ffffff", borderRadius: "18px", border: "1px solid #e2e8f0", padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                                <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15.5px", color: "#0f172a" }}>
+                                  Upcoming Round Timers
+                                </strong>
+                                {!isR1Done && <RoundCountdown label="Round 1 Closes" targetIso="2027-01-25T23:59:59+05:30" />}
+                                {!isR2Done && <RoundCountdown label="Round 2 Closes" targetIso="2027-02-10T23:59:59+05:30" />}
+                                <RoundCountdown label="Grand Finale" targetIso="2027-02-27T09:00:00+05:30" />
+                              </div>
+                            );
+                          })()}
+
+                          {/* Team Quick Card */}
+                          <div style={{ background: "#ffffff", borderRadius: "18px", border: "1px solid #e2e8f0", padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15px", color: "#0f172a" }}>
+                                Team Roster ({reg.members?.length || 1})
+                              </strong>
+                              <code style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", background: "#faf5ff", padding: "3px 8px", borderRadius: "6px" }}>
+                                {checkinId}
+                              </code>
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                              {(reg.members || []).map((m, idx) => (
+                                <div key={idx} style={{ padding: "8px 10px", borderRadius: "9px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                  <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{m.name}</span>
+                                  <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#7C3AED" }}>{m.role || "Member"}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        )}
+                      </div>
 
                       {/* Jury Feedback & Internship Purpose */}
                       {(reg.jury_feedback || reg.internship_reason) && (
@@ -1565,7 +2660,7 @@ export default function ParticipantPortalPage() {
                         </div>
                         <div>
                           <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block" }}>Internship Status</span>
-                          <strong style={{ fontSize: "13.5px", color: ev.internship_selected ? "#059669" : "#475569" }}>
+                          <strong style={{ fontSize: "13.5px", color: ev.internship_selected ? "#7C3AED" : "#475569" }}>
                             {ev.internship_selected ? "Selected" : "Completed"}
                           </strong>
                         </div>
@@ -1680,7 +2775,7 @@ export default function ParticipantPortalPage() {
                             <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
                           </svg>
                         </div>
-                        <span style={{ fontSize: "11px", fontWeight: 800, padding: "4px 10px", borderRadius: "6px", background: "rgba(16, 185, 129, 0.1)", color: "#059669" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 800, padding: "4px 10px", borderRadius: "6px", background: "rgba(124, 58, 237, 0.1)", color: "#7C3AED" }}>
                           Verified &amp; Issued
                         </span>
                       </div>
@@ -1905,8 +3000,8 @@ export default function ParticipantPortalPage() {
                                 fontWeight: 800,
                                 padding: "3px 8px",
                                 borderRadius: "999px",
-                                background: tk.status === "solved" ? "#ecfdf5" : "#fef3c7",
-                                color: tk.status === "solved" ? "#059669" : "#b45309",
+                                background: tk.status === "solved" ? "#faf5ff" : "#fef3c7",
+                                color: tk.status === "solved" ? "#7C3AED" : "#b45309",
                                 textTransform: "uppercase",
                               }}
                             >
@@ -2166,23 +3261,71 @@ export default function ParticipantPortalPage() {
               Paste your shared Google Drive, GitHub repository, or video demonstration URLs. Submitted links immediately sync with Jury &amp; Admin review panels.
             </p>
             {submissionSuccess ? (
-              <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(16, 185, 129, 0.1)", border: "1.5px solid rgba(16, 185, 129, 0.3)", color: "#059669", fontWeight: 700, fontSize: "14px", textAlign: "center" }}>
-                ✓ Links saved and forwarded to Admin Teams Console!
+              <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(124, 58, 237, 0.08)", border: "1.5px solid rgba(124, 58, 237, 0.3)", color: "#7C3AED", fontWeight: 700, fontSize: "14px", textAlign: "center" }}>
+                ✓ Deliverable links saved and synced with Admin &amp; Jury Panels!
               </div>
             ) : (
               <form onSubmit={handleRoundLinksSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                {submissionModal.roundNumber === 1 && (() => {
+                  const edMatch = editions.find((e) => e.slug === submissionModal.eventSlug) || editions.find((e) => e.slug === "hackpick");
+                  const domainList = edMatch?.domains && edMatch.domains.length > 0 ? edMatch.domains : ["AI & ML", "Cloud Computing", "FinTech", "SAAS", "Cybersecurity", "Open Innovation"];
+                  const psMap = edMatch?.metadata?.problemStatementsByDomain || {};
+                  const currentProblems = psMap[subDomain] || [
+                    `${subDomain || "General"} — Industry Challenge 01`,
+                    `${subDomain || "General"} — Industry Challenge 02`,
+                    `${subDomain || "General"} — Open Problem Statement`,
+                  ];
+                  return (
+                    <>
+                      <div>
+                        <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
+                          Select Domain *
+                        </label>
+                        <select
+                          value={subDomain}
+                          onChange={(e) => {
+                            const nextDom = e.target.value;
+                            setSubDomain(nextDom);
+                            const nextList = psMap[nextDom] || [`${nextDom} — Industry Challenge 01`];
+                            setSubProblem(nextList[0] || "");
+                          }}
+                          style={{ width: "100%", height: "42px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                        >
+                          {domainList.map((d) => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
+                          Select Problem Statement *
+                        </label>
+                        <select
+                          value={subProblem || currentProblems[0]}
+                          onChange={(e) => setSubProblem(e.target.value)}
+                          style={{ width: "100%", height: "42px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
+                        >
+                          {currentProblems.map((p) => (
+                            <option key={p} value={p}>{p}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </>
+                  );
+                })()}
+
                 <div>
                   <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
                     {submissionModal.roundNumber === 1
-                      ? "PPT / Drive Presentation Link *"
+                      ? "Google Drive PPT Link (Open to View) *"
                       : submissionModal.roundNumber === 2
-                      ? "Prototype / Code Repo / Demo URL *"
-                      : "Jury Presentation Deck Link *"}
+                      ? "Prototype Design PPT Google Drive Link (Open to View) *"
+                      : "Grand Finale Presentation Deck Link *"}
                   </label>
                   <input
                     type="url"
                     required
-                    placeholder="https://drive.google.com/... or https://github.com/..."
+                    placeholder="https://drive.google.com/file/d/... (Set Viewer Access)"
                     value={primaryLink}
                     onChange={(e) => setPrimaryLink(e.target.value)}
                     style={{ width: "100%", height: "44px", padding: "10px 14px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", outline: "none", boxSizing: "border-box" }}
@@ -2193,17 +3336,31 @@ export default function ParticipantPortalPage() {
                   <div>
                     <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
                       {submissionModal.roundNumber === 1
-                        ? "Pitch Video Submission Link (Drive / YouTube)"
-                        : "Prototype Walkthrough Video Link (Drive / YouTube)"}
+                        ? "Optional Video Overview Drive Link"
+                        : "Video Presentation Google Drive Link (Open to View) *"}
                     </label>
                     <input
                       type="url"
-                      placeholder="https://youtu.be/... or https://drive.google.com/..."
+                      required={submissionModal.roundNumber === 2}
+                      placeholder="https://drive.google.com/file/d/... (Set Anyone with link can view)"
                       value={secondaryLink}
                       onChange={(e) => setSecondaryLink(e.target.value)}
                       style={{ width: "100%", height: "44px", padding: "10px 14px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", outline: "none", boxSizing: "border-box" }}
                     />
                   </div>
+                )}
+
+                {submissionModal.roundNumber !== 3 && (
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: "#faf5ff", border: "1px solid #e9d5ff", fontSize: "12px", color: "#581c87", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={drivePublicConfirmed}
+                      required
+                      onChange={(e) => setDrivePublicConfirmed(e.target.checked)}
+                      style={{ marginTop: "2px", accentColor: "#7C3AED" }}
+                    />
+                    <span>Note: My Google Drive link sharing is set to <strong>&ldquo;Anyone with the link can view&rdquo;</strong> so Jury can open it without permission blocks.</span>
+                  </label>
                 )}
 
                 {submissionModal.roundNumber === 3 && (

@@ -62,12 +62,14 @@ const SHEPITCH_HIGHLIGHTS = [
 ];
 
 const HACKPICK_HIGHLIGHTS = [
-  "National-Level Competition",
+  "National-Level Hackathon",
   "3 Rounds of Innovation",
-  "Top 100 Grand Finalists",
-  "Cash Prizes Worth ₹90,000",
-  "Stipend-Based Internships for Winner Teams",
-  "Guarantee Project Internship for All Finalists",
+  "299Rs Reg Fee for per Team",
+  "25+ Industry Partner for Intern & problem statement",
+  "6 Domain of problem statement",
+  "Cash Prizes Worth ₹1,00,000",
+  "Stipend-Based Internship Opportunities for Winner Teams",
+  "Guarantee Project Internship for all 230 finalists",
 ];
 
 const SHEPITCH_HOW_IT_WORKS = [
@@ -235,14 +237,14 @@ const HACKPICK_ROUNDS: RoundInfo[] = [
     title: "Prototype Design & Video Presentation",
     summary: "Transform Round 1 proposals into detailed prototype architecture with a technical video walkthrough explaining design and implementation.",
     mode: "Online Submission • Prototype Design & Video Presentation",
-    selection: "Top 100 teams advance to the Offline Grand Finale",
-    rewardNote: "Team of Excellence & Project Internship Eligibility for Top 100",
+    selection: "Top 250 teams advance to the Offline Grand Finale",
+    rewardNote: "Team of Excellence & Project Internship Eligibility for Top 230 Finalists",
     checklistTitle: "What You Need To Submit",
     checklist: [
       "Detailed prototype design",
       "Explanation of the prototype structure and functionality",
-      "Video explaining problem, solution, design & implementation approach",
-      "Online submission of both prototype design and video presentation",
+      "Video explaining problem, solution, design & implementation approach (Drive link open to view)",
+      "Online submission of both prototype design PPT and video presentation",
     ],
     scheduleNote: "Feb 01 – Feb 10, 2027 • Results: Feb 12, 2027",
   },
@@ -251,10 +253,10 @@ const HACKPICK_ROUNDS: RoundInfo[] = [
     shortDate: "Feb 27",
     tag: "Offline Grand Finale",
     title: "Working Prototype Development & Offline Grand Finale",
-    summary: "The Top 100 finalist teams build functional working prototypes and present live demonstrations and technical Q&A at the Offline Grand Finale.",
+    summary: "The Top 250 finalist teams build functional working prototypes and present live demonstrations and technical Q&A at the Offline Grand Finale.",
     mode: "Offline – Physical Prototype Demonstration & Presentation",
-    selection: "Top 100 Grand Finalists Compete for Top 3, Top 15 & Team of Excellence",
-    rewardNote: "₹90,000 Cash Prize Pool + Stipend, Product & Guaranteed Project Internships",
+    selection: "Top 250 Grand Finalists Compete for Top 3, Women's Only Top 3, Top 15 & Top 230 Team of Excellence",
+    rewardNote: "₹1,00,000 Cash Prize Pool + Stipend, Product & Guaranteed Project Internships",
     checklistTitle: "What You Need To Do",
     checklist: [
       "Develop a working prototype based on your submitted design",
@@ -264,7 +266,7 @@ const HACKPICK_ROUNDS: RoundInfo[] = [
       "Participate in the final jury evaluation and Q&A session",
     ],
     scheduleNote: "Grand Finale Date: Feb 27, 2027",
-    venueNote: "To be announced to selected Top 100 teams",
+    venueNote: "To be announced to selected Top 250 teams",
   },
 ];
 
@@ -313,8 +315,8 @@ const HACKPICK_WHY = [
   { title: "Innovation & Creativity", desc: "Explore challenges and develop original solutions using creativity and technical knowledge." },
   { title: "Hands-on Experience", desc: "Move beyond theoretical knowledge and gain practical experience through prototype development." },
   { title: "Industry Exposure", desc: "Showcase your work before an evaluation panel and gain exposure to industry-oriented challenges." },
-  { title: "Recognition & Rewards", desc: "Compete for ₹90,000 in cash prizes and national-level recognition." },
-  { title: "Career Opportunities", desc: "Unlock stipend-based internships (Top 3), Product Development (Top 15) & Project Internships (Finalists)." },
+  { title: "Recognition & Rewards", desc: "Compete for ₹1,00,000 in cash prizes, dedicated Women's Only awards, and national recognition." },
+  { title: "Career Opportunities", desc: "Unlock stipend-based internships (Top 3), Product Development (Top 15 & Top 3 Women's) & Project Internships (Top 230)." },
 ];
 
 const SHEPITCH_TIMELINE = [
@@ -1604,7 +1606,7 @@ export default function EventDetailsModal({
                     PRIZES &amp; INTERNSHIP REWARDS
                   </span>
                   <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 900, margin: "4px 0" }}>
-                    {meta?.prizeSummary ? meta.prizeSummary : isSp ? "₹60,000 Total Cash Prize Pool" : "₹90,000 Total Cash Prize Pool"}
+                    {meta?.prizeSummary ? meta.prizeSummary : isSp ? "₹60,000 Total Cash Prize Pool" : "₹1,00,000 Total Cash Prize Pool"}
                   </h4>
                   <p style={{ margin: 0, fontSize: "13px", color: "#e2e8f0" }}>
                     {isSp
@@ -1617,25 +1619,13 @@ export default function EventDetailsModal({
                   <>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
                       {meta.prizesList.map((p) => (
-                        <div key={p.label} style={{ padding: "16px", borderRadius: "14px", background: isSp ? "#faf5ff" : "#eff6ff", border: isSp ? "1.5px solid rgba(192,38,211,0.22)" : "1.5px solid rgba(37,99,235,0.22)" }}>
-                          <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex }}>{p.label}</span>
+                        <div key={p.label} style={{ padding: "16px", borderRadius: "14px", background: p.label.toLowerCase().includes("women") ? "#fdf2f8" : isSp ? "#faf5ff" : "#eff6ff", border: p.label.toLowerCase().includes("women") ? "1.5px solid rgba(236,72,153,0.35)" : isSp ? "1.5px solid rgba(192,38,211,0.22)" : "1.5px solid rgba(37,99,235,0.22)" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 800, color: p.label.toLowerCase().includes("women") ? "#db2777" : accentHex }}>{p.label}</span>
                           <div style={{ fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0" }}>{p.amount}</div>
                           <div style={{ fontSize: "12px", color: "#475569", fontWeight: 600, lineHeight: 1.45 }}>{p.note}</div>
                         </div>
                       ))}
                     </div>
-                    {!isSp && (
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
-                        <div style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-                          <strong style={{ fontSize: "13.5px", color: "#0f172a", display: "block", marginBottom: "4px" }}>Top 15 Best Teams</strong>
-                          <span style={{ fontSize: "12.5px", color: "#475569" }}>Cash Prize ₹3,000 + Product Development Internship for all 15 teams + Participation certificates.</span>
-                        </div>
-                        <div style={{ padding: "16px", borderRadius: "14px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                          <strong style={{ fontSize: "13.5px", color: "#065f46", display: "block", marginBottom: "4px" }}>Top 80 Team of Excellence (All 82 Remaining Finalists)</strong>
-                          <span style={{ fontSize: "12.5px", color: "#047857" }}>Project Internship for all 82 teams + Participation certificates. Your next opportunity could start here — build something meaningful!</span>
-                        </div>
-                      </div>
-                    )}
                   </>
                 ) : isSp ? (
                   <>
@@ -1661,9 +1651,9 @@ export default function EventDetailsModal({
                         <strong style={{ fontSize: "13.5px", color: "#0f172a", display: "block", marginBottom: "4px" }}>Recognition for Winning Teams</strong>
                         <span style={{ fontSize: "12.5px", color: "#475569" }}>Cash prizes, Recognition certificates, Opportunity to develop business ideas and innovations.</span>
                       </div>
-                      <div style={{ padding: "16px", borderRadius: "14px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                        <strong style={{ fontSize: "13.5px", color: "#065f46", display: "block", marginBottom: "4px" }}>Top 15 Best Teams</strong>
-                        <span style={{ fontSize: "12.5px", color: "#047857" }}>Product Development Internship opportunities + Participation certificates.</span>
+                      <div style={{ padding: "16px", borderRadius: "14px", background: "#faf5ff", border: "1px solid #e9d5ff" }}>
+                        <strong style={{ fontSize: "13.5px", color: "#7e22ce", display: "block", marginBottom: "4px" }}>Top 15 Best Teams</strong>
+                        <span style={{ fontSize: "12.5px", color: "#6b21a8" }}>Product Development Internship opportunities + Participation certificates.</span>
                       </div>
                     </div>
                   </>
@@ -1683,13 +1673,17 @@ export default function EventDetailsModal({
                       ))}
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+                      <div style={{ padding: "16px", borderRadius: "14px", background: "#fdf2f8", border: "1px solid #fbcfe8" }}>
+                        <strong style={{ fontSize: "13.5px", color: "#be185d", display: "block", marginBottom: "4px" }}>Top 3 Teams in Only Women&apos;s Category</strong>
+                        <span style={{ fontSize: "12.5px", color: "#9d174d" }}>Cash Prize ₹5,000 + Product Development Internship for all 3 teams + Participation certificates.</span>
+                      </div>
                       <div style={{ padding: "16px", borderRadius: "14px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
                         <strong style={{ fontSize: "13.5px", color: "#0f172a", display: "block", marginBottom: "4px" }}>Top 15 Best Teams</strong>
                         <span style={{ fontSize: "12.5px", color: "#475569" }}>Cash Prize ₹3,000 + Product Development Internship for all 15 teams + Participation certificates.</span>
                       </div>
-                      <div style={{ padding: "16px", borderRadius: "14px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                        <strong style={{ fontSize: "13.5px", color: "#065f46", display: "block", marginBottom: "4px" }}>Top 80 Team of Excellence (All 82 Remaining Finalists)</strong>
-                        <span style={{ fontSize: "12.5px", color: "#047857" }}>Recognised as Team of Excellence &amp; considered for Project Internship Opportunities + Participation certificates.</span>
+                      <div style={{ padding: "16px", borderRadius: "14px", background: "#eff6ff", border: "1px solid #bfdbfe" }}>
+                        <strong style={{ fontSize: "13.5px", color: "#1d4ed8", display: "block", marginBottom: "4px" }}>Top 230 Team of Excellence</strong>
+                        <span style={{ fontSize: "12.5px", color: "#1e40af" }}>Guaranteed Project Internship for all 230 teams + Participation certificates.</span>
                       </div>
                     </div>
                   </>
@@ -1776,7 +1770,7 @@ export default function EventDetailsModal({
                     </div>
                     <div style={{ fontSize: "12px", color: "#475569", marginTop: "3px" }}>
                       {meta?.calendarDate ? `Event Calendar Date: ${meta.calendarDate} • ` : ""}
-                      Final Venue: Will be revealed to the selected {isSp ? "finalist teams" : "Top 100 teams"}.
+                      Final Venue: Will be revealed to the selected {isSp ? "finalist teams" : "Top 250 teams"}.
                     </div>
                   </div>
                   <button

@@ -11,6 +11,8 @@ import type { SupportQueryRecord } from "@/lib/support";
 import AdminEventWorkspace, { matchesEventSeries } from "@/components/AdminEventWorkspace";
 import AdminFeedbackManager from "@/components/AdminFeedbackManager";
 import AdminReviewsManager from "@/components/AdminReviewsManager";
+import MobileMenuDropdown from "@/components/MobileMenuDropdown";
+import { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
 import type { JuryCredentialRecord } from "@/lib/juries";
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)";
@@ -280,6 +282,17 @@ export default function MyAdminPage() {
   const [newEdRegMailNote, setNewEdRegMailNote] = useState<string>("");
   const [newEdTracksText, setNewEdTracksText] = useState<string>("Innovation Track, Startup Concept Track");
   const [newEdRequireDomain, setNewEdRequireDomain] = useState<boolean>(true);
+  const [newEdEnableWomensCategory, setNewEdEnableWomensCategory] = useState<boolean>(true);
+  const [newEdGuideBookUrl, setNewEdGuideBookUrl] = useState<string>("/api/resources/doc?type=guidebook&event=hackpick");
+  const [newEdBrochureUrl, setNewEdBrochureUrl] = useState<string>("/api/resources/doc?type=brochure&event=hackpick");
+  const [newEdRound1SamplePptUrl, setNewEdRound1SamplePptUrl] = useState<string>("/api/resources/doc?type=round1-ppt&event=hackpick");
+  const [newEdRound2SamplePptUrl, setNewEdRound2SamplePptUrl] = useState<string>("/api/resources/doc?type=round2-ppt&event=hackpick");
+  const [newEdRound2SampleVideoUrl, setNewEdRound2SampleVideoUrl] = useState<string>("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const [newEdRound2VideoReqsText, setNewEdRound2VideoReqsText] = useState<string>(
+    "Team Introduction & Selected Problem Statement (0:00 – 0:45)\nSystem Architecture, Tech Stack & Design Walkthrough (0:45 – 2:00)\nLive Prototype Demonstration & Workflows (2:00 – 3:30)\nReal-World Scalability & Impact Summary (3:30 – 4:30)\nUpload MP4/Video to Google Drive with Open to View permission"
+  );
+  const [newEdFinaleGuideUrl, setNewEdFinaleGuideUrl] = useState<string>("/api/resources/doc?type=finale-guide&event=hackpick");
+  const [newEdFinaleSamplePptUrl, setNewEdFinaleSamplePptUrl] = useState<string>("/api/resources/doc?type=finale-ppt&event=hackpick");
   const [newEdDomainsText, setNewEdDomainsText] = useState<string>("AI, SAAS, FINTECH, EDUTECH, HEALTHCARE, IOT, OPEN INNOVATION");
   const [newEdCustomFields, setNewEdCustomFields] = useState<CustomFormFieldDef[]>([]);
 
@@ -378,6 +391,7 @@ export default function MyAdminPage() {
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [authError, setAuthError] = useState("");
 
   // Fetch registrations
@@ -746,9 +760,27 @@ export default function MyAdminPage() {
     setNewEdContactNote(meta.contactInfo?.collaborationNote || "Open for campus collaborations, sponsors & technical mentors.");
     setNewEdRegNotification(meta.regNotificationText || "");
     setNewEdRegMailNote(meta.regMailNote || "");
+    setNewEdEnableWomensCategory(meta.enableWomensCategory !== false);
+    setNewEdGuideBookUrl(meta.guideBookUrl || `/api/resources/doc?type=guidebook&event=${ed.slug}`);
+    setNewEdBrochureUrl(meta.brochureUrl || `/api/resources/doc?type=brochure&event=${ed.slug}`);
+    setNewEdRound1SamplePptUrl(meta.round1SamplePptUrl || `/api/resources/doc?type=round1-ppt&event=${ed.slug}`);
+    setNewEdRound2SamplePptUrl(meta.round2SamplePptUrl || `/api/resources/doc?type=round2-ppt&event=${ed.slug}`);
+    setNewEdRound2SampleVideoUrl(meta.round2SampleVideoUrl || "");
+    setNewEdRound2VideoReqsText(
+      (meta.round2VideoRequirements && meta.round2VideoRequirements.length > 0
+        ? meta.round2VideoRequirements
+        : [
+            "Team Introduction & Selected Problem Statement (0:00 – 0:45)",
+            "System Architecture & Tech Stack Design Walkthrough (0:45 – 2:00)",
+            "Live Prototype Demonstration & Workflows (2:00 – 3:30)",
+            "Real-World Scalability & Impact Summary (3:30 – 4:30)",
+          ]
+      ).join("\n")
+    );
+    setNewEdFinaleGuideUrl(meta.finaleGuideUrl || `/api/resources/doc?type=finale-guide&event=${ed.slug}`);
+    setNewEdFinaleSamplePptUrl(meta.finaleSamplePptUrl || `/api/resources/doc?type=finale-ppt&event=${ed.slug}`);
     setNewEdCustomFields(meta.customFields || []);
     setShowCreateEditionForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCreateNextEdition = async (e: React.FormEvent) => {
@@ -839,6 +871,15 @@ export default function MyAdminPage() {
             regNotificationText: newEdRegNotification.trim(),
             regMailNote: newEdRegMailNote.trim(),
             requireDomain: newEdRequireDomain,
+            enableWomensCategory: newEdEnableWomensCategory,
+            guideBookUrl: newEdGuideBookUrl.trim(),
+            brochureUrl: newEdBrochureUrl.trim(),
+            round1SamplePptUrl: newEdRound1SamplePptUrl.trim(),
+            round2SamplePptUrl: newEdRound2SamplePptUrl.trim(),
+            round2SampleVideoUrl: newEdRound2SampleVideoUrl.trim(),
+            round2VideoRequirements: newEdRound2VideoReqsText.split("\n").map((s) => s.trim()).filter(Boolean),
+            finaleGuideUrl: newEdFinaleGuideUrl.trim(),
+            finaleSamplePptUrl: newEdFinaleSamplePptUrl.trim(),
             customFields: newEdCustomFields.filter((f) => f.label.trim()),
           },
         }),
@@ -888,7 +929,6 @@ export default function MyAdminPage() {
     setStudioSection("identity");
     applyEditionSeriesDefaults(series);
     setShowCreateEditionForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBulkResendEventEmails = async (scope: string, onlyUnsent: boolean) => {
@@ -1746,112 +1786,201 @@ export default function MyAdminPage() {
     emailsPage * PAGE_SIZE
   );
 
-  // Login Gate
+  // Login Gate (2-column desktop view matching Portal Login + bottom-border input + Uiverse button)
   if (!isAuthenticated) {
     return (
       <div
         style={{
           minHeight: "100vh",
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: "160px 20px 80px",
-          background: "radial-gradient(circle at center, rgba(124,58,237,0.08) 0%, transparent 70%)",
+          padding: "136px 20px 64px",
+          background: "linear-gradient(135deg, #f8fafc 0%, #f3e8ff 50%, #eef2ff 100%)",
+          position: "relative",
         }}
       >
-        <div
-          style={{
-            maxWidth: "440px",
-            width: "100%",
-            padding: "44px 36px",
-            borderRadius: "28px",
-            textAlign: "center",
-            background: "#ffffff",
-            border: "1.5px solid rgba(124,58,237,0.2)",
-            boxShadow: "0 25px 60px rgba(124,58,237,0.12)",
-          }}
-        >
-          <div
-            style={{
-              width: "60px",
-              height: "60px",
-              borderRadius: "16px",
-              background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)",
-              color: "white",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              margin: "0 auto 20px",
-              boxShadow: "0 8px 20px rgba(124,58,237,0.3)",
-            }}
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
-          </div>
-          <h2 style={{ fontSize: "22px", fontWeight: 900, marginBottom: "8px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-            MyAdmin Executive Gate
-          </h2>
-          <p style={{ color: "var(--muted)", fontSize: "14px", marginBottom: "26px", lineHeight: "1.6" }}>
-            Enter your admin passkey to manage real-time registrations, college directory, and export student reports.
-          </p>
-
-          {authError && (
-            <div
-              style={{
-                color: "#dc2626",
-                background: "rgba(239,68,68,0.08)",
-                padding: "10px 14px",
-                borderRadius: "10px",
-                fontSize: "13px",
-                fontWeight: 700,
-                marginBottom: "18px",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-              <span>{authError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleLogin}>
-            <div style={{ textAlign: "left", marginBottom: "20px" }}>
-              <input
-                type="password"
-                placeholder="Enter Admin Password (ugham@admin2026)"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                required
+        <div className="login-two-col-shell">
+          {/* Left Column: Admin Command Brand Panel */}
+          <div className="login-two-col-brand">
+            <div>
+              <div
                 style={{
-                  width: "100%",
-                  height: "52px",
-                  padding: "14px 18px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "10px 18px",
                   borderRadius: "14px",
-                  border: "1.5px solid #e2e8f0",
-                  fontSize: "15px",
-                  outline: "none",
+                  background: "#ffffff",
+                  marginBottom: "28px",
                 }}
-              />
+              >
+                <img
+                  src="/assets/img/logo.png"
+                  alt="UGHAM Logo"
+                  style={{ height: "42px", width: "auto", objectFit: "contain" }}
+                />
+              </div>
+
+              <span
+                style={{
+                  display: "inline-block",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "#f0abfc",
+                  marginBottom: "8px",
+                }}
+              >
+                Executive Operations Center
+              </span>
+
+              <h1
+                style={{
+                  fontSize: "clamp(28px, 3.6vw, 38px)",
+                  fontWeight: 900,
+                  color: "#ffffff",
+                  margin: "0 0 14px 0",
+                  letterSpacing: "-0.02em",
+                  lineHeight: 1.15,
+                  fontFamily: "'Outfit', sans-serif",
+                }}
+              >
+                MyAdmin Executive Gate
+              </h1>
+              <p
+                style={{
+                  color: "rgba(255,255,255,0.84)",
+                  fontSize: "15px",
+                  margin: 0,
+                  lineHeight: 1.65,
+                  fontFamily: "'Inter', sans-serif",
+                }}
+              >
+                Manage live competition workspaces for HackPick and ShePitch editions, track payments, verify squads, configure juries, and publish edition updates in real time.
+              </p>
             </div>
-            <button
-              type="submit"
-              className="btn-primary"
-              style={{ width: "100%", justifyContent: "center", padding: "16px", borderRadius: "14px" }}
-            >
-              <span>Unlock Admin Desk</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            </button>
-          </form>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px", borderTop: "1px solid rgba(255,255,255,0.16)", paddingTop: "22px" }}>
+              {[
+                "HackPick & ShePitch full-lifecycle edition controls",
+                "Real-time team round progression, email relay & juries",
+                "Feedback, review desk, support tickets & Excel exports",
+              ].map((item) => (
+                <div key={item} style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", color: "#e9d5ff", fontWeight: 600 }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f0abfc" strokeWidth="2.6" style={{ flexShrink: 0 }}>
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Column: Clean Bottom-Border Passkey Form */}
+          <div className="login-two-col-form">
+            <div style={{ marginBottom: "28px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", color: "#7C3AED", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                Authorized Access Only
+              </span>
+              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                Unlock Admin Desk
+              </h2>
+            </div>
+
+            {authError && (
+              <div
+                style={{
+                  color: "#dc2626",
+                  background: "#fef2f2",
+                  border: "1.5px solid #fecaca",
+                  padding: "12px 16px",
+                  borderRadius: "10px",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  marginBottom: "20px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <label style={{ fontSize: "11.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Admin Passkey *
+                  </label>
+                  <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 600 }}>Case sensitive</span>
+                </div>
+                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                  <span style={{ position: "absolute", left: "2px", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                  </span>
+                  <input
+                    type={showAdminPassword ? "text" : "password"}
+                    placeholder="Enter admin password..."
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    required
+                    className="login-bottom-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword((v) => !v)}
+                    style={{
+                      position: "absolute",
+                      right: "4px",
+                      background: "transparent",
+                      border: "none",
+                      color: "#94a3b8",
+                      cursor: "pointer",
+                      padding: "6px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                    aria-label={showAdminPassword ? "Hide password" : "Show password"}
+                  >
+                    {showAdminPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Adapted Uiverse Button by adamgiebl */}
+              <button type="submit" className="ugham-io-button">
+                <span>Unlock Admin Desk</span>
+                <div className="ugham-io-icon">
+                  <svg height="24" width="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M0 0h24v24H0z" fill="none"></path>
+                    <path d="M16.172 11l-5.364-5.364 1.414-1.414L20 12l-7.778 7.778-1.414-1.414L16.172 13H4v-2z" fill="currentColor"></path>
+                  </svg>
+                </div>
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     );
@@ -1928,35 +2057,7 @@ export default function MyAdminPage() {
                 </div>
               </button>
 
-              {/* Menu 2: ShePitch Event Workspace (Chennai & Coimbatore Editions) */}
-              <button
-                type="button"
-                onClick={() => setActiveTab("shepitch")}
-                className={`admin-nav-item ${activeTab === "shepitch" ? "active" : ""}`}
-                style={
-                  activeTab === "shepitch"
-                    ? { background: "linear-gradient(135deg, rgba(124,58,237,0.12), rgba(236,72,153,0.12))", color: "#9333EA", borderColor: "rgba(192,38,211,0.35)" }
-                    : undefined
-                }
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-                    <path d="M2 17l10 5 10-5"></path>
-                    <path d="M2 12l10 5 10-5"></path>
-                  </svg>
-                  <span>ShePitch Event</span>
-                </div>
-                <span className="admin-nav-badge">
-                  {visibleRegistrations.filter(
-                    (r) =>
-                      matchesEventSeries(r.event_name, "shepitch_chennai") ||
-                      matchesEventSeries(r.event_name, "shepitch_coimbatore")
-                  ).length}
-                </span>
-              </button>
-
-              {/* Menu 3: HackPick Current Edition Workspace */}
+              {/* Menu 2: HackPick First (Brand on top + Edition below) */}
               <button
                 type="button"
                 onClick={() => setActiveTab("hackpick")}
@@ -1967,15 +2068,54 @@ export default function MyAdminPage() {
                     : undefined
                 }
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="16 18 22 12 16 6"></polyline>
-                    <polyline points="8 6 2 12 8 18"></polyline>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                    <path d="M2 17l10 5 10-5"></path>
+                    <path d="M2 12l10 5 10-5"></path>
                   </svg>
-                  <span>{currentHackPickTitle}</span>
+                  <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+                    <span style={{ fontWeight: 800 }}>HackPick</span>
+                    <span style={{ fontSize: "10.5px", fontWeight: 600, opacity: 0.78 }}>
+                      {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
+                    </span>
+                  </div>
                 </div>
                 <span className="admin-nav-badge">
                   {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
+                </span>
+              </button>
+
+              {/* Menu 3: ShePitch Event Workspace (Chennai & Coimbatore Editions) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("shepitch")}
+                className={`admin-nav-item ${activeTab === "shepitch" ? "active" : ""}`}
+                style={
+                  activeTab === "shepitch"
+                    ? { background: "linear-gradient(135deg, rgba(124,58,237,0.12), rgba(236,72,153,0.12))", color: "#9333EA", borderColor: "rgba(192,38,211,0.35)" }
+                    : undefined
+                }
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                    <path d="M2 17l10 5 10-5"></path>
+                    <path d="M2 12l10 5 10-5"></path>
+                  </svg>
+                  <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+                    <span style={{ fontWeight: 800 }}>ShePitch</span>
+                    <span style={{ fontSize: "10.5px", fontWeight: 600, opacity: 0.78 }}>
+                      Chennai &amp; Coimbatore
+                    </span>
+                  </div>
+                </div>
+                <span className="admin-nav-badge">
+                  {visibleRegistrations.filter(
+                    (r) =>
+                      matchesEventSeries(r.event_name, "shepitch_chennai") ||
+                      matchesEventSeries(r.event_name, "shepitch_coimbatore")
+                  ).length}
                 </span>
               </button>
 
@@ -2148,35 +2288,35 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
-                {/* 2. ShePitch Event */}
-                <button
-                  type="button"
-                  onClick={() => { setActiveTab("shepitch"); setMobileMenuOpen(false); }}
-                  className={`admin-speed-dial-pill ${activeTab === "shepitch" ? "active" : ""}`}
-                  style={{ animationDelay: "0.19s" }}
-                >
-                  <span className="speed-dial-label">ShePitch Event</span>
-                  <span className="speed-dial-badge">
-                    {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai") || matchesEventSeries(r.event_name, "shepitch_coimbatore")).length}
-                  </span>
-                  <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
-                  </span>
-                </button>
-
-                {/* 3. HackPick Event */}
+                {/* 2. HackPick Event (First) */}
                 <button
                   type="button"
                   onClick={() => { setActiveTab("hackpick"); setMobileMenuOpen(false); }}
                   className={`admin-speed-dial-pill ${activeTab === "hackpick" ? "active" : ""}`}
-                  style={{ animationDelay: "0.16s" }}
+                  style={{ animationDelay: "0.19s" }}
                 >
                   <span className="speed-dial-label">{currentHackPickTitle}</span>
                   <span className="speed-dial-badge">
                     {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
                   </span>
                   <span className="speed-dial-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
+                  </span>
+                </button>
+
+                {/* 3. ShePitch Event */}
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab("shepitch"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "shepitch" ? "active" : ""}`}
+                  style={{ animationDelay: "0.16s" }}
+                >
+                  <span className="speed-dial-label">ShePitch</span>
+                  <span className="speed-dial-badge">
+                    {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai") || matchesEventSeries(r.event_name, "shepitch_coimbatore")).length}
+                  </span>
+                  <span className="speed-dial-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
                   </span>
                 </button>
 
@@ -2279,6 +2419,26 @@ export default function MyAdminPage() {
 
           {/* ── MAIN CONTENT AREA ── */}
           <main style={{ minWidth: 0 }}>
+            <MobileMenuDropdown
+              options={[
+                { id: "overview", label: "Overview & Metrics" },
+                { id: "hackpick", label: "HackPick", badge: visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length },
+                { id: "shepitch", label: "ShePitch Event", badge: visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai") || matchesEventSeries(r.event_name, "shepitch_coimbatore")).length },
+                { id: "support-queries", label: "Support Desk", badge: openSupportCount },
+                { id: "feedback", label: "Feedback Desk" },
+                { id: "reviews", label: "Reviews Desk" },
+                { id: "brevo-db", label: "Brevo Mail & Database" },
+                { id: "warning", label: "Warning Zone" },
+              ]}
+              value={activeTab}
+              onChange={(val) => {
+                setActiveTab(val as any);
+                if (val === "support-queries") fetchSupportQueries();
+                if (val === "brevo-db") fetchSmtpStatus();
+                if (val === "warning") setWarningSelectedIds([]);
+              }}
+              label="Admin Desk Workspace"
+            />
             {/* Header Title & Quick Actions */}
             <div
               style={{
@@ -3293,82 +3453,101 @@ export default function MyAdminPage() {
                   </div>
                 )}
 
-                {/* Overview Quick Stats & Navigation Cards */}
+                {/* Overview Quick Stats & Navigation Cards (HackPick First, ShePitch Second) */}
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
                     gap: "20px",
                     marginBottom: "28px",
                   }}
                 >
-                  {/* Card 1: Registrations Quick Access */}
+                  {/* Card 1: HackPick Console (First) */}
                   <div
                     style={{
                       background: "#ffffff",
                       borderRadius: "20px",
-                      border: "1.5px solid #e2e8f0",
+                      border: "1.5px solid #dbeafe",
                       padding: "24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
+                      boxShadow: "0 4px 16px rgba(37, 99, 235, 0.05)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                      <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
-                        ShePitch Event Console
-                      </h3>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.08)", padding: "3px 10px", borderRadius: "6px" }}>
-                        {shepitchChennaiCount + shepitchCoimbatoreCount} Teams
-                      </span>
-                    </div>
-                    <p style={{ fontSize: "13.5px", color: "#64748b", margin: "0 0 18px 0", lineHeight: "1.6" }}>
-                      Manage Chennai &amp; Coimbatore editions: registrations, payments, colleges, emails, juries, and launches.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("shepitch")}
-                      className="btn-primary"
-                      style={{ padding: "10px 18px", borderRadius: "10px", fontSize: "13px" }}
-                    >
-                      Open ShePitch Console &rarr;
-                    </button>
-                  </div>
-
-                  {/* Card 2: HackPick Console */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      borderRadius: "20px",
-                      border: "1.5px solid #e2e8f0",
-                      padding: "24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                      <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
-                        {currentHackPickTitle}
-                      </h3>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "3px 10px", borderRadius: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 900, color: "#0f172a" }}>
+                          HackPick
+                        </h3>
+                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#2563EB" }}>
+                          {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "4px 10px", borderRadius: "6px" }}>
                         {hackpickCount} Teams
                       </span>
                     </div>
-                    <p style={{ fontSize: "13.5px", color: "#64748b", margin: "0 0 18px 0", lineHeight: "1.6" }}>
+                    <p style={{ fontSize: "13px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
                       Manage HackPick registrations, payments, colleges, email resends, jury logins, and edition lifecycle.
                     </p>
+                    <SequentialEventTimer phases={HACKPICK_PHASES} size="sm" accentColor="#2563EB" />
                     <button
                       type="button"
                       onClick={() => setActiveTab("hackpick")}
                       style={{
+                        alignSelf: "flex-start",
                         padding: "10px 18px",
                         borderRadius: "10px",
                         fontSize: "13px",
                         fontWeight: 700,
-                        border: "1px solid rgba(37, 99, 235, 0.3)",
-                        background: "#ffffff",
-                        color: "#2563eb",
+                        border: "none",
+                        background: HACKPICK_BLUE_GRADIENT,
+                        color: "#ffffff",
                         cursor: "pointer",
                       }}
                     >
                       Open HackPick Console &rarr;
+                    </button>
+                  </div>
+
+                  {/* Card 2: ShePitch Event Console */}
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      borderRadius: "20px",
+                      border: "1.5px solid #f3e8ff",
+                      padding: "24px",
+                      boxShadow: "0 4px 16px rgba(124, 58, 237, 0.05)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 900, color: "#0f172a" }}>
+                          ShePitch
+                        </h3>
+                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#9333EA" }}>
+                          Chennai &amp; Coimbatore Editions
+                        </span>
+                      </div>
+                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.08)", padding: "4px 10px", borderRadius: "6px" }}>
+                        {shepitchChennaiCount + shepitchCoimbatoreCount} Teams
+                      </span>
+                    </div>
+                    <p style={{ fontSize: "13px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
+                      Manage Chennai &amp; Coimbatore editions: registrations, payments, colleges, emails, juries, and launches.
+                    </p>
+                    <SequentialEventTimer phases={SHEPITCH_PHASES} size="sm" accentColor="#9333EA" />
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("shepitch")}
+                      className="btn-primary"
+                      style={{ alignSelf: "flex-start", padding: "10px 18px", borderRadius: "10px", fontSize: "13px", background: LOGO_GRADIENT }}
+                    >
+                      Open ShePitch Console &rarr;
                     </button>
                   </div>
                 </div>
@@ -3386,10 +3565,7 @@ export default function MyAdminPage() {
                 ✓ {emailSendSuccessMsg}
               </div>
             )}
-            {(activeTab === "shepitch" || activeTab === "hackpick") && (
-              <div style={{ marginBottom: showCreateEditionForm ? "24px" : 0 }}>
-                  {/* Section-Wise Professional Event Creation & Editing Studio */}
-                  {showCreateEditionForm && (() => {
+            {(activeTab === "shepitch" || activeTab === "hackpick") && showCreateEditionForm && (() => {
                     const STUDIO_STEPS: Array<{
                       id: "identity" | "content" | "rounds" | "criteria_prizes" | "partners_gallery" | "registration";
                       num: string;
@@ -3405,66 +3581,116 @@ export default function MyAdminPage() {
                     const curStepIdx = STUDIO_STEPS.findIndex((s) => s.id === studioSection);
                     const prevStep = curStepIdx > 0 ? STUDIO_STEPS[curStepIdx - 1] : null;
                     const nextStep = curStepIdx < STUDIO_STEPS.length - 1 ? STUDIO_STEPS[curStepIdx + 1] : null;
+                    const isHackPickModal = newEdSeries === "hackpick";
+                    const modalAccentHex = isHackPickModal ? "#2563EB" : "#9333EA";
+                    const modalAccentGrad = isHackPickModal ? HACKPICK_BLUE_GRADIENT : LOGO_GRADIENT;
 
                     return (
-                      <form onSubmit={handleCreateNextEdition} className="admin-studio-shell modal-animate-in">
-                        {/* Top Studio Banner */}
-                        <div className="admin-studio-header">
-                          <div>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                fontSize: "10.5px",
-                                fontWeight: 800,
-                                letterSpacing: "0.08em",
-                                textTransform: "uppercase",
-                                padding: "4px 10px",
-                                borderRadius: "999px",
-                                background: editingSlug ? "rgba(16, 185, 129, 0.2)" : "rgba(192, 38, 211, 0.25)",
-                                color: editingSlug ? "#a7f3d0" : "#f5d0fe",
-                                marginBottom: "6px",
-                              }}
-                            >
-                              {editingSlug ? `MODIFYING EXISTING EVENT • ${editingSlug}` : "CREATE NEXT EVENT EDITION"}
-                            </span>
-                            <h3 className="admin-studio-title">
-                              {editingSlug ? `Edit Details: ${newEdTitle || editingSlug}` : "Launch New Event Edition Studio"}
-                            </h3>
-                            <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#cbd5e1" }}>
-                              Configure every showcase block, competition round, partner card, and registration field section by section.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className="admin-studio-btn sm"
-                            onClick={() => {
-                              setShowCreateEditionForm(false);
-                              setEditingSlug(null);
+                      <div
+                        style={{
+                          position: "fixed",
+                          inset: 0,
+                          background: "rgba(15, 23, 42, 0.62)",
+                          backdropFilter: "blur(10px)",
+                          WebkitBackdropFilter: "blur(10px)",
+                          zIndex: 9999,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: "20px",
+                          overflowY: "auto",
+                        }}
+                        onClick={(e) => {
+                          if (e.target === e.currentTarget) {
+                            setShowCreateEditionForm(false);
+                            setEditingSlug(null);
+                          }
+                        }}
+                      >
+                        <form
+                          onSubmit={handleCreateNextEdition}
+                          className="admin-studio-shell modal-animate-in"
+                          style={{
+                            width: "100%",
+                            maxWidth: "1040px",
+                            maxHeight: "90vh",
+                            overflowY: "auto",
+                            margin: "auto",
+                            border: `1.5px solid ${isHackPickModal ? "rgba(37, 99, 235, 0.35)" : "rgba(192, 38, 211, 0.35)"}`,
+                            boxShadow: isHackPickModal
+                              ? "0 28px 70px rgba(37, 99, 235, 0.25)"
+                              : "0 28px 70px rgba(124, 58, 237, 0.25)",
+                          }}
+                        >
+                          {/* Top Studio Banner in Event Color */}
+                          <div
+                            className="admin-studio-header"
+                            style={{
+                              background: isHackPickModal
+                                ? "linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563EB 100%)"
+                                : "linear-gradient(135deg, #1e1b4b 0%, #6b21a8 60%, #EC4899 100%)",
                             }}
-                            style={{ background: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.22)", color: "#ffffff" }}
                           >
-                            ✕ Close Studio
-                          </button>
-                        </div>
-
-                        {/* Section Tabs (Desktop & Mobile) */}
-                        <div className="admin-studio-nav hide-scrollbar" role="tablist" aria-label="Event Studio Sections">
-                          {STUDIO_STEPS.map((st) => {
-                            const isAct = studioSection === st.id;
-                            return (
-                              <button
-                                key={st.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={isAct}
-                                className={`admin-studio-tab ${isAct ? "active" : ""}`}
-                                onClick={() => setStudioSection(st.id)}
+                            <div>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  fontSize: "10.5px",
+                                  fontWeight: 800,
+                                  letterSpacing: "0.08em",
+                                  textTransform: "uppercase",
+                                  padding: "4px 10px",
+                                  borderRadius: "999px",
+                                  background: "rgba(255, 255, 255, 0.18)",
+                                  color: "#ffffff",
+                                  marginBottom: "6px",
+                                }}
                               >
-                                <span className="admin-studio-tab-num">{st.num}</span>
-                                <span>{st.label}</span>
-                              </button>
-                            );
-                          })}
+                                {editingSlug ? `MODIFYING EXISTING EVENT • ${editingSlug}` : "CREATE NEXT EVENT EDITION"}
+                              </span>
+                              <h3 className="admin-studio-title">
+                                {editingSlug ? `Edit Details: ${newEdTitle || editingSlug}` : "Launch New Event Edition Studio"}
+                              </h3>
+                              <p style={{ margin: "4px 0 0", fontSize: "13px", color: "rgba(255,255,255,0.82)" }}>
+                                Configure every showcase block, competition round, partner card, and registration field section by section.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="admin-studio-btn sm"
+                              onClick={() => {
+                                setShowCreateEditionForm(false);
+                                setEditingSlug(null);
+                              }}
+                              style={{ background: "rgba(255,255,255,0.16)", borderColor: "rgba(255,255,255,0.3)", color: "#ffffff" }}
+                            >
+                              ✕ Close Studio
+                            </button>
+                          </div>
+
+                          {/* Section Tabs (Desktop & Mobile) */}
+                          <div className="admin-studio-nav hide-scrollbar" role="tablist" aria-label="Event Studio Sections">
+                            {STUDIO_STEPS.map((st) => {
+                              const isAct = studioSection === st.id;
+                              return (
+                                <button
+                                  key={st.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={isAct}
+                                  className={`admin-studio-tab ${isAct ? "active" : ""}`}
+                                  style={
+                                    isAct
+                                      ? { background: modalAccentGrad, borderColor: "transparent", color: "#ffffff" }
+                                      : undefined
+                                  }
+                                  onClick={() => setStudioSection(st.id)}
+                                >
+                                  <span className="admin-studio-tab-num">{st.num}</span>
+                                  <span>{st.label}</span>
+                                </button>
+                              );
+                            })}
                         </div>
 
                         {/* Active Section Workspace */}
@@ -3852,6 +4078,58 @@ export default function MyAdminPage() {
                                   onChange={(e) => setNewEdTimelineText(e.target.value)}
                                 />
                               </div>
+
+                              <div style={{ borderTop: "1.5px dashed #cbd5e1", paddingTop: "18px", display: "flex", flexDirection: "column", gap: "14px" }}>
+                                <div>
+                                  <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                                    Official Resource Links, Sample PPTs, Sample Video &amp; Finale Guide
+                                  </h5>
+                                  <p className="admin-studio-section-sub">Students see and download these directly inside their Event Workspace &amp; Rounds Flow.</p>
+                                </div>
+                                <div className="admin-studio-grid-2">
+                                  <div>
+                                    <label className="admin-studio-label">Event Guide Book URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdGuideBookUrl} onChange={(e) => setNewEdGuideBookUrl(e.target.value)} placeholder="/api/resources/doc?type=guidebook&event=hackpick" />
+                                  </div>
+                                  <div>
+                                    <label className="admin-studio-label">Event Brochure URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdBrochureUrl} onChange={(e) => setNewEdBrochureUrl(e.target.value)} placeholder="/api/resources/doc?type=brochure&event=hackpick" />
+                                  </div>
+                                </div>
+                                <div className="admin-studio-grid-3">
+                                  <div>
+                                    <label className="admin-studio-label">Round 1 Sample PPT URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdRound1SamplePptUrl} onChange={(e) => setNewEdRound1SamplePptUrl(e.target.value)} />
+                                  </div>
+                                  <div>
+                                    <label className="admin-studio-label">Round 2 Sample PPT URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdRound2SamplePptUrl} onChange={(e) => setNewEdRound2SamplePptUrl(e.target.value)} />
+                                  </div>
+                                  <div>
+                                    <label className="admin-studio-label">Round 2 Sample Video URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdRound2SampleVideoUrl} onChange={(e) => setNewEdRound2SampleVideoUrl(e.target.value)} />
+                                  </div>
+                                </div>
+                                <div className="admin-studio-grid-2">
+                                  <div>
+                                    <label className="admin-studio-label">Grand Finale Preparation Guide URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdFinaleGuideUrl} onChange={(e) => setNewEdFinaleGuideUrl(e.target.value)} />
+                                  </div>
+                                  <div>
+                                    <label className="admin-studio-label">Grand Finale Sample PPT URL</label>
+                                    <input type="text" className="admin-studio-input" value={newEdFinaleSamplePptUrl} onChange={(e) => setNewEdFinaleSamplePptUrl(e.target.value)} />
+                                  </div>
+                                </div>
+                                <div>
+                                  <label className="admin-studio-label">Round 2 Video Presentation Checklist (One item per line)</label>
+                                  <textarea
+                                    rows={4}
+                                    className="admin-studio-textarea"
+                                    value={newEdRound2VideoReqsText}
+                                    onChange={(e) => setNewEdRound2VideoReqsText(e.target.value)}
+                                  />
+                                </div>
+                              </div>
                             </div>
                           )}
 
@@ -4151,7 +4429,13 @@ export default function MyAdminPage() {
 
                               <div className="admin-studio-grid-2">
                                 <div>
-                                  <label className="admin-studio-label">Category / Event Types (Comma-Separated)</label>
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "7px" }}>
+                                    <label className="admin-studio-label" style={{ marginBottom: 0 }}>Category / Event Types (Comma-Separated)</label>
+                                    <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#be185d", cursor: "pointer" }}>
+                                      <input type="checkbox" checked={newEdEnableWomensCategory} onChange={(e) => setNewEdEnableWomensCategory(e.target.checked)} />
+                                      Enable Regular vs Women&apos;s Only Team
+                                    </label>
+                                  </div>
                                   <input type="text" className="admin-studio-input" value={newEdTracksText} onChange={(e) => setNewEdTracksText(e.target.value)} placeholder="e.g. Business Pitch, Innovation Pitch" />
                                 </div>
                                 <div>
@@ -4286,7 +4570,7 @@ export default function MyAdminPage() {
                               </button>
                             )}
                             {nextStep && (
-                              <button type="button" className="admin-studio-btn" onClick={() => setStudioSection(nextStep.id)} style={{ borderColor: "#7C3AED", color: "#7C3AED" }}>
+                              <button type="button" className="admin-studio-btn" onClick={() => setStudioSection(nextStep.id)} style={{ borderColor: modalAccentHex, color: modalAccentHex }}>
                                 Next: {nextStep.num} {nextStep.label} →
                               </button>
                             )}
@@ -4303,7 +4587,12 @@ export default function MyAdminPage() {
                             >
                               Cancel
                             </button>
-                            <button type="submit" disabled={editionSaving} className="admin-studio-btn primary">
+                            <button
+                              type="submit"
+                              disabled={editionSaving}
+                              className="admin-studio-btn primary"
+                              style={{ background: modalAccentGrad, borderColor: "transparent", color: "#ffffff" }}
+                            >
                               {editionSaving
                                 ? "Saving Event..."
                                 : editingSlug
@@ -4313,11 +4602,9 @@ export default function MyAdminPage() {
                           </div>
                         </div>
                       </form>
+                      </div>
                     );
                   })()}
-
-              </div>
-            )}
 
             {/* ── TAB 2: SHEPITCH EVENT WORKSPACE (CHENNAI EDITION | COIMBATORE EDITION) ── */}
             {activeTab === "shepitch" && (
@@ -4337,7 +4624,7 @@ export default function MyAdminPage() {
                 >
                   <div>
                     <div style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                      Select ShePitch Edition Workspace
+                      ShePitch Event Editions
                     </div>
                     <div style={{ fontSize: "13px", color: "#64748b" }}>
                       Each edition manages its own registrations, payments, colleges, emails, jury logins, and lifecycle.
@@ -4354,7 +4641,7 @@ export default function MyAdminPage() {
                           : undefined
                       }
                     >
-                      {currentShePitchChennaiTitle} (
+                      ShePitch • {currentShePitchChennaiTitle.replace(/^ShePitch\s*/i, "").trim() || "Chennai Edition"} (
                       {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai")).length}
                       )
                     </button>
@@ -4368,7 +4655,7 @@ export default function MyAdminPage() {
                           : undefined
                       }
                     >
-                      {currentShePitchCoimbatoreTitle} (
+                      ShePitch • {currentShePitchCoimbatoreTitle.replace(/^ShePitch\s*/i, "").trim() || "Coimbatore Edition"} (
                       {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_coimbatore")).length}
                       )
                     </button>

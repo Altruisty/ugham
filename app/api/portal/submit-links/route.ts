@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const { id, roundNumber, primaryLink, secondaryLink, notes } = await req.json();
+    const { id, roundNumber, primaryLink, secondaryLink, domain, problemStatement, drivePublicConfirmed, notes } = await req.json();
     if (!id || !roundNumber || !primaryLink) {
       return NextResponse.json(
         { success: false, error: "Registration ID, round number, and primary link are required." },
@@ -16,6 +16,9 @@ export async function POST(req: Request) {
     const updated = await saveRoundSubmission(id, Number(roundNumber), {
       primaryLink: String(primaryLink).trim(),
       secondaryLink: secondaryLink ? String(secondaryLink).trim() : "",
+      domain: domain ? String(domain).trim() : "",
+      problemStatement: problemStatement ? String(problemStatement).trim() : "",
+      drivePublicConfirmed: Boolean(drivePublicConfirmed),
       notes: notes ? String(notes).trim() : "",
       submittedAt: new Date().toISOString(),
     });

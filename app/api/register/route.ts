@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { saveRegistration, updateEmailStatus, RegistrationRecord, TeamMember } from "@/lib/db";
+import { saveRegistration, updateEmailStatus, RegistrationRecord, TeamMember, deriveTeamCode, deriveCheckinId } from "@/lib/db";
 import { sendMemberWelcomeEmail, sendSequentialEmails } from "@/lib/email";
 import { getEventEditions } from "@/lib/editions";
 
@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
       teamSize,
       members,
       paymentId,
+      teamCategory,
       customFields,
     } = body;
 
@@ -95,11 +96,21 @@ export async function POST(req: NextRequest) {
     }
 
     const regId = "UGH-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+    const isHackpick = eventName === "hackpick" || eventName.startsWith("hackpick") || matchedEdition?.series === "hackpick";
+    const resolvedCategory =
+      teamCategory === "Women's Only Team" || teamCategory === "Regular Team"
+        ? teamCategory
+        : isHackpick
+          ? "Regular Team"
+          : undefined;
 
     const record: RegistrationRecord = {
       id: regId,
       event_name: eventName,
       track: isShePitch || (matchedEdition?.tracks && matchedEdition.tracks.length > 0) ? track : undefined,
+      team_category: resolvedCategory,
+      team_code: deriveTeamCode(regId, eventName),
+      checkin_id: deriveCheckinId(regId),
       domain: effectiveDomain,
       team_name: teamName,
       leader_name: leaderName,

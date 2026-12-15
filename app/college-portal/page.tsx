@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import * as XLSX from "xlsx";
+import { UghamLoader } from "@/components/UghamLoader";
+import MobileMenuDropdown from "@/components/MobileMenuDropdown";
 
 interface CollegeUser {
   collegeName: string;
@@ -133,20 +135,7 @@ export default function CollegePortalPage() {
   if (loading) {
     return (
       <main style={{ minHeight: "80vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ textAlign: "center" }}>
-          <div
-            style={{
-              width: "42px",
-              height: "42px",
-              border: "3px solid #e2e8f0",
-              borderTopColor: "#7C3AED",
-              borderRadius: "50%",
-              animation: "spin 0.8s linear infinite",
-              margin: "0 auto 16px",
-            }}
-          ></div>
-          <span style={{ fontSize: "14px", fontWeight: 700, color: "#64748b" }}>Loading College Dashboard...</span>
-        </div>
+        <UghamLoader label="Loading College Dashboard..." />
       </main>
     );
   }
@@ -331,7 +320,21 @@ export default function CollegePortalPage() {
             marginBottom: "24px",
           }}
         >
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <div style={{ width: "100%", flex: "1 1 100%" }}>
+            <MobileMenuDropdown
+              label="Institution Section"
+              options={[
+                { id: "teams", label: "All Squads & Students", badge: teams.length },
+                { id: "rounds", label: "Rounds Progression" },
+                { id: "internships", label: "Internship Selected", badge: totalInternships },
+                { id: "feedback", label: "Jury Feedback" },
+                { id: "certificates", label: "Student Certificates" },
+              ]}
+              value={activeTab}
+              onChange={(v) => setActiveTab(v as any)}
+            />
+          </div>
+          <div className="ugham-desktop-menu-tabs" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <button
               type="button"
               onClick={() => setActiveTab("teams")}

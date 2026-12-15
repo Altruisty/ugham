@@ -5,6 +5,8 @@ import Link from "next/link";
 import * as XLSX from "xlsx";
 import CustomSelect from "@/components/CustomSelect";
 import AnimatedCheckbox from "@/components/AnimatedCheckbox";
+import MobileMenuDropdown from "@/components/MobileMenuDropdown";
+import { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
 import type { RegistrationRecord } from "@/lib/db";
 import type { EventEditionRecord } from "@/lib/editions";
 import type { JuryCredentialRecord } from "@/lib/juries";
@@ -129,6 +131,7 @@ export default function AdminEventWorkspace({
 
   // Teams & Rounds sub-view
   const [teamsView, setTeamsView] = useState<"statuses" | "links">("statuses");
+  const [teamCategoryFilter, setTeamCategoryFilter] = useState<"all" | "Regular Team" | "Women's Only Team">("all");
 
   // Juries login form state
   const [juryName, setJuryName] = useState("");
@@ -181,6 +184,10 @@ export default function AdminEventWorkspace({
   }, [scopedEditions]);
 
   const workspaceDisplayTitle = currentPrimaryEdition?.title || title;
+  const brandLabel = scope === "hackpick" ? "HackPick" : "ShePitch";
+  const editionSubLabel = workspaceDisplayTitle
+    .replace(new RegExp(`^${brandLabel}\\s*`, "i"), "")
+    .trim() || (scope === "shepitch_coimbatore" ? "Coimbatore Edition" : "Chennai Edition");
   const softTint = scope === "hackpick" ? "rgba(37, 99, 235, 0.08)" : "rgba(192, 38, 211, 0.08)";
   const softBorder = scope === "hackpick" ? "rgba(37, 99, 235, 0.25)" : "rgba(192, 38, 211, 0.25)";
 
@@ -282,6 +289,10 @@ export default function AdminEventWorkspace({
 
   const q = searchQuery.trim().toLowerCase();
   const filteredRegs = scopedRegistrations.filter((r) => {
+    if (teamCategoryFilter !== "all" && scope === "hackpick") {
+      const cat = r.team_category || "Regular Team";
+      if (cat !== teamCategoryFilter) return false;
+    }
     if (!q) return true;
     return (
       r.id.toLowerCase().includes(q) ||
@@ -290,6 +301,8 @@ export default function AdminEventWorkspace({
       r.leader_email.toLowerCase().includes(q) ||
       r.college_name.toLowerCase().includes(q) ||
       r.domain.toLowerCase().includes(q) ||
+      (r.team_code || "").toLowerCase().includes(q) ||
+      (r.checkin_id || "").toLowerCase().includes(q) ||
       (r.payment_id || "").toLowerCase().includes(q)
     );
   });
@@ -447,8 +460,8 @@ export default function AdminEventWorkspace({
             >
               EVENT MANAGEMENT WORKSPACE
             </span>
-            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, margin: 0, color: "#0f172a", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-              <span>{workspaceDisplayTitle}</span>
+            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, margin: 0, color: "#0f172a", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", lineHeight: 1.15 }}>
+              <span>{brandLabel}</span>
               {currentPrimaryEdition && (
                 <span
                   style={{
@@ -485,10 +498,41 @@ export default function AdminEventWorkspace({
                 </span>
               )}
             </h2>
-            <p style={{ margin: "3px 0 0", fontSize: "13px", color: "#64748b" }}>{subtitle}</p>
+            <div style={{ fontSize: "13.5px", fontWeight: 800, color: accentHex, marginTop: "3px" }}>
+              {editionSubLabel}
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>{subtitle}</p>
           </div>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            {currentPrimaryEdition && (
+              <button
+                type="button"
+                className="admin-studio-btn"
+                style={{
+                  background: accentGrad,
+                  borderColor: "transparent",
+                  color: "#ffffff",
+                  padding: "13px 24px",
+                  fontSize: "14.5px",
+                  fontWeight: 800,
+                  borderRadius: "12px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  boxShadow: scope === "hackpick"
+                    ? "0 8px 20px rgba(37, 99, 235, 0.25)"
+                    : "0 8px 20px rgba(147, 51, 234, 0.25)",
+                }}
+                onClick={() => onEditEdition(currentPrimaryEdition)}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+                <span>Edit Event Details</span>
+              </button>
+            )}
             {currentPrimaryEdition && currentPrimaryEdition.status === "draft" && (
               <button
                 type="button"
@@ -497,20 +541,29 @@ export default function AdminEventWorkspace({
                   background: accentGrad,
                   borderColor: "transparent",
                   color: "#ffffff",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
                 }}
                 onClick={() => openLaunchChecklist(currentPrimaryEdition)}
               >
-                🚀 Launch Event to Hub
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14"></path>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+                <span>Launch Event to Hub</span>
               </button>
             )}
             <button
               type="button"
               className="admin-studio-btn"
-              style={
-                currentPrimaryEdition?.status === "draft"
-                  ? { borderColor: softBorder, color: accentHex, background: softTint }
-                  : { background: accentGrad, borderColor: "transparent", color: "#ffffff" }
-              }
+              style={{
+                borderColor: softBorder,
+                color: accentHex,
+                background: softTint,
+                padding: "12px 18px",
+                fontWeight: 700,
+              }}
               onClick={() => {
                 setSubTab("edition");
                 onLaunchNextEdition(scope);
@@ -560,10 +613,21 @@ export default function AdminEventWorkspace({
               <button
                 type="button"
                 className="admin-studio-btn sm"
-                style={{ background: accentGrad, borderColor: "transparent", color: "#ffffff" }}
+                style={{
+                  background: accentGrad,
+                  borderColor: "transparent",
+                  color: "#ffffff",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
                 onClick={() => openLaunchChecklist(currentPrimaryEdition)}
               >
-                🚀 Review Missing Details &amp; Launch
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14"></path>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+                <span>Review Missing Details &amp; Launch</span>
               </button>
             </div>
           </div>
@@ -593,8 +657,21 @@ export default function AdminEventWorkspace({
           </div>
         </div>
 
+        {/* Live Sequential Round Timer */}
+        <SequentialEventTimer
+          phases={scope === "hackpick" ? HACKPICK_PHASES : SHEPITCH_PHASES}
+          size="md"
+          accentColor={accentHex}
+        />
+
         {/* Clean Responsive Inner Sub-Tabs */}
-        <div className="hide-scrollbar" style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
+        <MobileMenuDropdown
+          options={NAV_ITEMS}
+          value={subTab}
+          onChange={(val) => setSubTab(val as EventSubTab)}
+          label={`${brandLabel} Management Section`}
+        />
+        <div className="ugham-desktop-menu-tabs hide-scrollbar" style={{ gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
           {NAV_ITEMS.map((item) => {
             const active = subTab === item.id;
             return (
@@ -645,17 +722,49 @@ export default function AdminEventWorkspace({
       {subTab === "registrations" && (
         <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <input
-              type="text"
-              className="admin-studio-input"
-              placeholder={`Search squads, colleges, leaders in ${title}...`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ maxWidth: "360px" }}
-            />
-            <button type="button" className="admin-studio-btn" onClick={() => handleExportScopedExcel("registrations")}>
-              Export Registrations (.xlsx)
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", flex: "1 1 320px" }}>
+              <input
+                type="text"
+                className="admin-studio-input"
+                placeholder={`Search squads, colleges, check-in IDs in ${title}...`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ maxWidth: "320px" }}
+              />
+              {scope === "hackpick" && (
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {(["all", "Regular Team", "Women's Only Team"] as const).map((catOpt) => {
+                    const active = teamCategoryFilter === catOpt;
+                    const isWomen = catOpt === "Women's Only Team";
+                    const isReg = catOpt === "Regular Team";
+                    return (
+                      <button
+                        key={catOpt}
+                        type="button"
+                        onClick={() => setTeamCategoryFilter(catOpt)}
+                        className="admin-studio-btn sm"
+                        style={
+                          active
+                            ? {
+                                background: isWomen ? "#EC4899" : isReg ? "#2563EB" : accentGrad,
+                                borderColor: "transparent",
+                                color: "#ffffff",
+                              }
+                            : undefined
+                        }
+                      >
+                        {catOpt === "all" ? "All Categories" : catOpt}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" className="admin-studio-btn" onClick={() => handleExportScopedExcel("registrations")}>
+                Export Registrations (.xlsx)
+              </button>
+            </div>
           </div>
 
           {filteredRegs.length === 0 ? (
@@ -666,14 +775,38 @@ export default function AdminEventWorkspace({
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {filteredRegs.map((reg) => {
                 const isOpen = expandedTeamId === reg.id;
+                const isHp = scope === "hackpick";
+                const isWomen = reg.team_category === "Women's Only Team";
+                const rowBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
+                const rowBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
+                const catColor = isWomen ? "#be185d" : "#1d4ed8";
                 return (
-                  <div key={reg.id} style={{ borderRadius: "16px", border: "1.5px solid #e2e8f0", background: "#f8fafc", padding: "16px 18px" }}>
+                  <div key={reg.id} style={{ borderRadius: "16px", border: `1.5px solid ${rowBorder}`, background: rowBg, padding: "16px 18px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                       <div>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                           <strong style={{ fontSize: "16px", color: "#0f172a" }}>{reg.team_name}</strong>
-                          <code style={{ fontSize: "11px", color: accentHex, background: "#ffffff", border: "1px solid #e2e8f0", padding: "2px 7px", borderRadius: "6px" }}>{reg.id}</code>
-                          <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "999px", background: reg.email_status === "sent" ? "#ecfdf5" : "#fef2f2", color: reg.email_status === "sent" ? "#059669" : "#dc2626" }}>
+                          <code style={{ fontSize: "11px", color: isHp ? catColor : accentHex, background: "#ffffff", border: `1px solid ${rowBorder}`, padding: "2px 7px", borderRadius: "6px" }}>{reg.id}</code>
+                          {isHp && (
+                            <span
+                              style={{
+                                fontSize: "11px",
+                                fontWeight: 800,
+                                padding: "2px 9px",
+                                borderRadius: "999px",
+                                background: isWomen ? "#EC4899" : "#2563EB",
+                                color: "#ffffff",
+                              }}
+                            >
+                              {reg.team_category || "Regular Team"}
+                            </span>
+                          )}
+                          {reg.team_code && (
+                            <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#334155" }}>
+                              Code: {reg.team_code}
+                            </span>
+                          )}
+                          <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "999px", background: reg.email_status === "sent" ? "#f3e8ff" : "#fef2f2", color: reg.email_status === "sent" ? "#7C3AED" : "#dc2626" }}>
                             Email: {(reg.email_status || "sent").toUpperCase()}
                           </span>
                         </div>
@@ -1328,14 +1461,42 @@ export default function AdminEventWorkspace({
             <div style={{ padding: "36px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px" }}>No squads registered yet.</div>
           ) : teamsView === "statuses" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              {filteredRegs.map((team) => (
-                <div key={team.id} style={{ padding: "16px", borderRadius: "16px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+              {filteredRegs.map((team) => {
+                const isHp = scope === "hackpick";
+                const isWomen = team.team_category === "Women's Only Team";
+                const cardBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
+                const cardBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
+                const ps = team.presentation_schedule || {};
+                return (
+                <div key={team.id} style={{ padding: "18px", borderRadius: "16px", background: cardBg, border: `1.5px solid ${cardBorder}`, display: "flex", flexDirection: "column", gap: "12px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                    <div>
-                      <strong style={{ fontSize: "15.5px", color: "#0f172a" }}>{team.team_name}</strong>{" "}
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                      <strong style={{ fontSize: "15.5px", color: "#0f172a" }}>{team.team_name}</strong>
+                      <code style={{ fontSize: "11px", background: "#ffffff", padding: "2px 7px", borderRadius: "6px", border: "1px solid #cbd5e1", color: "#334155" }}>
+                        {team.id}
+                      </code>
+                      {isHp && (
+                        <span
+                          style={{
+                            fontSize: "10.5px",
+                            fontWeight: 800,
+                            padding: "2px 9px",
+                            borderRadius: "999px",
+                            background: isWomen ? "#EC4899" : "#2563EB",
+                            color: "#ffffff",
+                          }}
+                        >
+                          {team.team_category || "Regular Team"}
+                        </span>
+                      )}
+                      {team.checkin_id && (
+                        <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#475569" }}>
+                          Scan ID: {team.checkin_id}
+                        </span>
+                      )}
                       <span style={{ fontSize: "12px", color: "#64748b" }}>({team.college_name} • {team.domain})</span>
                     </div>
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: accentHex }}>{team.round_status || "Round 1"}</span>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: isWomen ? "#be185d" : accentHex }}>{team.round_status || "Round 1"}</span>
                   </div>
 
                   <div className="admin-studio-grid-3">
@@ -1377,6 +1538,96 @@ export default function AdminEventWorkspace({
                     </div>
                   </div>
 
+                  {/* Check-In Attendance & Presentation Schedule Allotment */}
+                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#ffffff", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                      <strong style={{ fontSize: "12px", color: "#0f172a", textTransform: "uppercase" }}>
+                        Attendance Check-In &amp; Presentation Allotment
+                      </strong>
+                      <AnimatedCheckbox
+                        checked={Boolean(team.attendance_checked_in)}
+                        disabled={updatingTeamId === team.id}
+                        onChange={() =>
+                          void onUpdateTeamStatus(team.id, {
+                            attendance_checked_in: !team.attendance_checked_in,
+                            attendance_checked_in_at: !team.attendance_checked_in ? new Date().toISOString() : "",
+                          })
+                        }
+                        label={team.attendance_checked_in ? "Attendance Checked In ✓" : "Mark Venue Attendance Check-In"}
+                      />
+                    </div>
+                    <div className="admin-studio-grid-4">
+                      <div>
+                        <label className="admin-studio-label">Time Slot</label>
+                        <input
+                          type="text"
+                          className="admin-studio-input"
+                          defaultValue={ps.slotTime || ""}
+                          placeholder="Feb 27 • 10:30 AM"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (ps.slotTime || "")) {
+                              void onUpdateTeamStatus(team.id, {
+                                presentation_schedule: { ...ps, slotTime: val },
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-studio-label">Jury Name</label>
+                        <input
+                          type="text"
+                          className="admin-studio-input"
+                          defaultValue={ps.juryName || ""}
+                          placeholder="e.g. Dr. Arvind / Jury 04"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (ps.juryName || "")) {
+                              void onUpdateTeamStatus(team.id, {
+                                presentation_schedule: { ...ps, juryName: val },
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-studio-label">Room Name</label>
+                        <input
+                          type="text"
+                          className="admin-studio-input"
+                          defaultValue={ps.roomName || ""}
+                          placeholder="e.g. Innovation Hall A"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (ps.roomName || "")) {
+                              void onUpdateTeamStatus(team.id, {
+                                presentation_schedule: { ...ps, roomName: val },
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-studio-label">Table Number</label>
+                        <input
+                          type="text"
+                          className="admin-studio-input"
+                          defaultValue={ps.tableNumber || ""}
+                          placeholder="e.g. Table 07"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (ps.tableNumber || "")) {
+                              void onUpdateTeamStatus(team.id, {
+                                presentation_schedule: { ...ps, tableNumber: val },
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="admin-studio-grid-2">
                     <AnimatedCheckbox
                       checked={Boolean(team.internship_selected)}
@@ -1402,25 +1653,33 @@ export default function AdminEventWorkspace({
                     />
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {filteredRegs.map((team) => {
                 const subs = team.round_submissions || {};
+                const isHp = scope === "hackpick";
+                const isWomen = team.team_category === "Women's Only Team";
                 return (
-                  <div key={team.id} style={{ padding: "16px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                  <div key={team.id} style={{ padding: "16px", borderRadius: "16px", background: isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc", border: `1.5px solid ${isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0"}` }}>
                     <strong style={{ fontSize: "15px", color: "#0f172a" }}>{team.team_name}</strong>{" "}
-                    <span style={{ fontSize: "12px", color: "#64748b" }}>({team.college_name})</span>
+                    <span style={{ fontSize: "12px", color: "#64748b" }}>({team.college_name} • {team.team_category || team.domain})</span>
+                    {(subs.round1?.problemStatement || team.problem_statement) && (
+                      <div style={{ fontSize: "12px", color: "#334155", marginTop: "6px", fontWeight: 700 }}>
+                        Problem Statement: {subs.round1?.problemStatement || team.problem_statement}
+                      </div>
+                    )}
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px", marginTop: "10px" }}>
                       <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
                         <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 1</div>
-                        {subs.round1?.pptLink ? <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>PPT Deck ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
+                        {subs.round1?.pptLink ? <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Drive PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
                         {subs.round1?.videoLink && <a href={subs.round1.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block" }}>Video ↗</a>}
                       </div>
                       <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
                         <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 2</div>
-                        {subs.round2?.prototypeLink ? <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Prototype ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
+                        {subs.round2?.prototypeLink ? <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Prototype PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
                         {subs.round2?.videoLink && <a href={subs.round2.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block" }}>Demo Video ↗</a>}
                       </div>
                       <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>

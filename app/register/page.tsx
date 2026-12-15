@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
 import CustomSelect from "@/components/CustomSelect";
+import { UghamLoader } from "@/components/UghamLoader";
 import type { EventEditionRecord } from "@/lib/editions";
 
 const SHEPITCH_DOMAINS = [
@@ -76,6 +77,7 @@ function RegisterContent() {
   // HackPick specific
   const [hackpickTeamSize, setHackpickTeamSize] = useState<number>(2);
   const [hackpickDomain, setHackpickDomain] = useState<string>(queryDomain || "AI & ML");
+  const [hackpickTeamCategory, setHackpickTeamCategory] = useState<"Regular Team" | "Women's Only Team">("Regular Team");
 
   // Common Fields
   const [teamName, setTeamName] = useState("");
@@ -272,6 +274,7 @@ function RegisterContent() {
         body: JSON.stringify({
           eventName: currentEdition.slug,
           track: effectiveTrack,
+          teamCategory: isShepitch ? undefined : hackpickTeamCategory,
           domain: isDomainRequired ? currentDomain : "Open Track",
           teamName: teamName.trim(),
           leaderName: leaderName.trim(),
@@ -473,75 +476,13 @@ function RegisterContent() {
             </span>
           </div>
 
-          <div className="text-center" style={{ marginBottom: "32px" }}>
-            <span className="section-label">OFFICIAL SQUAD REGISTRATION</span>
+          <div className="text-center" style={{ marginBottom: "28px" }}>
             <h1 className="section-title" style={{ marginBottom: "10px" }}>
-              LOCK YOUR SQUAD ENTRY
+              Register Your Team
             </h1>
             <p style={{ color: "var(--muted)", margin: "0 auto", fontSize: "15.5px", maxWidth: "600px", lineHeight: 1.6 }}>
-              Selected Event: <strong style={{ color: accentHex }}>{currentEdition?.title}</strong>. Complete accurate squad credentials to generate portal access immediately.
+              Selected Event: <strong style={{ color: accentHex }}>{currentEdition?.title}</strong>. Enter your team details below to complete registration and receive portal access.
             </p>
-          </div>
-
-          {/* Active Launched Event Selector Tabs */}
-          <div
-            className="hub-event-tabs"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: "12px",
-              maxWidth: "880px",
-              marginBottom: "24px",
-            }}
-          >
-            {activeEditionsList.map((ed) => {
-              const isSelected = currentEdition?.slug === ed.slug;
-              const isSp = ed.series.includes("shepitch");
-              return (
-                <button
-                  key={ed.slug}
-                  type="button"
-                  className={`hub-event-tab ${isSelected ? (isSp ? "active-shepitch" : "active-hackpick") : ""}`}
-                  style={
-                    isSelected
-                      ? {
-                          borderColor: isSp ? "#9333EA" : "#2563EB",
-                          boxShadow: isSp ? "0 10px 24px rgba(147,51,234,0.16)" : "0 10px 24px rgba(37,99,235,0.16)",
-                        }
-                      : undefined
-                  }
-                  onClick={() => setSelectedEvent(ed.slug)}
-                >
-                  <div className="hub-tab-icon">
-                    {isSp ? (
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                        <path d="M12 2a7 7 0 0 1 7 7c0 3-2 5.5-5 6.6V18h3v2h-3v2h-2v-2h-3v-2h3v-2.4C7 14.5 5 12 5 9a7 7 0 0 1 7-7z"></path>
-                      </svg>
-                    ) : (
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                        <polyline points="16 18 22 12 16 6"></polyline>
-                        <polyline points="8 6 2 12 8 18"></polyline>
-                      </svg>
-                    )}
-                  </div>
-                  <div className="hub-tab-text">
-                    <span className="hub-tab-name">
-                      {ed.title}
-                      {ed.registrationClosed && (
-                        <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: 800, padding: "2px 7px", borderRadius: "6px", background: "rgba(239,68,68,0.14)", color: "#dc2626" }}>
-                          CLOSED
-                        </span>
-                      )}
-                    </span>
-                    <span className="hub-tab-meta">
-                      {ed.registrationClosed
-                        ? "Registrations Stopped by Admin"
-                        : `${ed.teamSizeMin}–${ed.teamSizeMax} Members • ₹${ed.feeAmount}${ed.pricingMode === "per_member" ? " / student" : " / team"}`}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
           </div>
 
           <div className="hub-form-card">
@@ -590,8 +531,8 @@ function RegisterContent() {
                 <div className="hub-section-heading">
                   <div className="hub-section-num" style={{ background: accentGrad }}>1</div>
                   <div>
-                    <h3 className="hub-section-title">{currentEdition?.title} Specifications</h3>
-                    <p className="hub-section-subtitle">Configure your squad track, size, and problem domain.</p>
+                    <h3 className="hub-section-title">{currentEdition?.title} Details</h3>
+                    <p className="hub-section-subtitle">Select your team category, team size, and problem domain.</p>
                   </div>
                 </div>
 
@@ -621,6 +562,100 @@ function RegisterContent() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {!isShepitch && (currentEdition?.metadata?.enableWomensCategory !== false) && (
+                  <div className="hub-field" style={{ marginBottom: "20px" }}>
+                    <label className="hub-label">Team Category <span className="req-star">*</span></label>
+                    <div className="hub-grid-2" style={{ gap: "14px", marginTop: "8px" }}>
+                      {([
+                        {
+                          key: "Regular Team" as const,
+                          title: "Regular Team",
+                          badge: "Open Category",
+                          desc: "Mixed or open student squads competing across the national prize pool & internships.",
+                          activeBorder: "#2563EB",
+                          activeBg: "rgba(37, 99, 235, 0.06)",
+                          badgeColor: "#2563EB",
+                        },
+                        {
+                          key: "Women's Only Team" as const,
+                          title: "Women's Only Team",
+                          badge: "Special Top 3 Prize Pool",
+                          desc: "All-women squads eligible for both General Awards + Dedicated Top 3 Women's ₹5,000 Cash & Internships.",
+                          activeBorder: "#EC4899",
+                          activeBg: "rgba(236, 72, 153, 0.07)",
+                          badgeColor: "#DB2777",
+                        },
+                      ]).map((cat) => {
+                        const isActive = hackpickTeamCategory === cat.key;
+                        return (
+                          <div
+                            key={cat.key}
+                            onClick={() => setHackpickTeamCategory(cat.key)}
+                            style={{
+                              cursor: "pointer",
+                              padding: "16px 18px",
+                              borderRadius: "16px",
+                              border: isActive ? `2px solid ${cat.activeBorder}` : "1.5px solid #e2e8f0",
+                              background: isActive ? cat.activeBg : "#ffffff",
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "space-between",
+                              gap: "12px",
+                              transition: "all 0.2s ease",
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
+                                <strong style={{ fontSize: "14.5px", color: "#0f172a" }}>{cat.title}</strong>
+                                <span
+                                  style={{
+                                    fontSize: "10px",
+                                    fontWeight: 800,
+                                    padding: "3px 8px",
+                                    borderRadius: "999px",
+                                    background: isActive ? cat.badgeColor : "#f1f5f9",
+                                    color: isActive ? "#ffffff" : "#64748b",
+                                    textTransform: "uppercase",
+                                  }}
+                                >
+                                  {cat.badge}
+                                </span>
+                              </div>
+                              <span style={{ fontSize: "12.5px", color: "#475569", lineHeight: 1.5, display: "block" }}>
+                                {cat.desc}
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                width: "20px",
+                                height: "20px",
+                                borderRadius: "50%",
+                                border: `2px solid ${isActive ? cat.activeBorder : "#cbd5e1"}`,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexShrink: 0,
+                                marginTop: "2px",
+                              }}
+                            >
+                              {isActive && (
+                                <div
+                                  style={{
+                                    width: "10px",
+                                    height: "10px",
+                                    borderRadius: "50%",
+                                    background: cat.activeBorder,
+                                  }}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -799,8 +834,8 @@ function RegisterContent() {
                 <div className="hub-section-heading">
                   <div className="hub-section-num" style={{ background: accentGrad }}>3</div>
                   <div>
-                    <h3 className="hub-section-title">Participant Squad</h3>
-                    <p className="hub-section-subtitle">Each participant receives individual portal credentials via email immediately.</p>
+                    <h3 className="hub-section-title">Team Members</h3>
+                    <p className="hub-section-subtitle">Each member will receive their own login credentials by email right after registration.</p>
                   </div>
                 </div>
 
@@ -931,27 +966,49 @@ function RegisterContent() {
                   </div>
                 )}
 
+                {/* Adapted Uiverse Pay Now Button by fthisilak */}
                 <button
                   type="submit"
                   disabled={!isFormValid || isProcessingPayment || isCurrentEditionClosed}
-                  className="btn-primary"
-                  style={{
-                    width: "100%",
-                    justifyContent: "center",
-                    padding: "17px",
-                    fontSize: "15.5px",
-                    fontWeight: 700,
-                    borderRadius: "14px",
-                    opacity: isFormValid && !isCurrentEditionClosed ? 1 : 0.5,
-                    cursor: isFormValid && !isCurrentEditionClosed ? "pointer" : "not-allowed",
-                    background: isFormValid && !isCurrentEditionClosed ? accentGrad : "#475569",
-                  }}
+                  className="ugham-pay-btn"
                 >
-                  {isCurrentEditionClosed
-                    ? "REGISTRATIONS CLOSED"
-                    : isRazorpayTestMode
-                    ? `OPEN RAZORPAY TEST CHECKOUT (₹${totalAmount})`
-                    : `PAY ₹${totalAmount} & COMPLETE REGISTRATION`}
+                  <span className="ugham-pay-text">
+                    {isCurrentEditionClosed ? "Registrations Closed" : `Pay Now — ₹${totalAmount}`}
+                  </span>
+                  {!isCurrentEditionClosed && (
+                    <div className="ugham-pay-icon-container">
+                      <svg viewBox="0 0 24 24" className="ugham-pay-icon ugham-pay-card">
+                        <path
+                          d="M20,8H4V6H20M20,18H4V12H20M20,4H4C2.89,4 2,4.89 2,6V18C2,19.11 2.89,20 4,20H20C21.11,20 22,19.11 22,18V6C22,4.89 21.11,4 20,4Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                      <svg viewBox="0 0 24 24" className="ugham-pay-icon ugham-pay-payment">
+                        <path
+                          d="M2,17H22V21H2V17M6.25,7H9V6H6V3H18V6H15V7H17.75L19,17H5L6.25,7M9,10H15V8H9V10M9,13H15V11H9V13Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                      <svg viewBox="0 0 24 24" className="ugham-pay-icon ugham-pay-dollar">
+                        <path
+                          d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                      <svg viewBox="0 0 24 24" className="ugham-pay-icon ugham-pay-wallet ugham-pay-default-icon">
+                        <path
+                          d="M21,18V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5A2,2 0 0,1 5,3H19A2,2 0 0,1 21,5V6H12C10.89,6 10,6.9 10,8V16A2,2 0 0,0 12,18M12,16H22V8H12M16,13.5A1.5,1.5 0 0,1 14.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,12A1.5,1.5 0 0,1 16,13.5Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                      <svg viewBox="0 0 24 24" className="ugham-pay-icon ugham-pay-check">
+                        <path
+                          d="M9,16.17L4.83,12L3.41,13.41L9,19L21,7L19.59,5.59L9,16.17Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                    </div>
+                  )}
                 </button>
 
                 {isRazorpayTestMode && !isCurrentEditionClosed && (
@@ -987,21 +1044,21 @@ function RegisterContent() {
             position: "fixed",
             inset: 0,
             zIndex: 99999,
-            background: "rgba(11, 15, 25, 0.88)",
+            background: "rgba(248, 250, 252, 0.94)",
             backdropFilter: "blur(20px)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
             padding: "24px",
-            color: "#ffffff",
+            color: "#0f172a",
           }}
         >
-          <h3 style={{ fontSize: "20px", fontWeight: 900, marginBottom: "14px" }}>SECURING YOUR SQUAD ENTRY</h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px" }}>
-            <div style={{ color: processingStep >= 1 ? "#38bdf8" : "#64748b" }}>1. Verifying Razorpay Transaction...</div>
-            <div style={{ color: processingStep >= 2 ? "#38bdf8" : "#64748b" }}>2. Persisting Team Record...</div>
-            <div style={{ color: processingStep >= 3 ? "#38bdf8" : "#64748b" }}>3. Generating Member Credentials...</div>
+          <UghamLoader label="Completing Registration & Generating Team Access..." />
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13.5px", fontWeight: 700, marginTop: "8px" }}>
+            <div style={{ color: processingStep >= 1 ? "#7C3AED" : "#94a3b8" }}>1. Verifying Payment Transaction...</div>
+            <div style={{ color: processingStep >= 2 ? "#7C3AED" : "#94a3b8" }}>2. Saving Team Registration...</div>
+            <div style={{ color: processingStep >= 3 ? "#7C3AED" : "#94a3b8" }}>3. Creating Member Login Credentials...</div>
           </div>
         </div>
       )}

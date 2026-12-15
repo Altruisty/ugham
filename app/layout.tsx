@@ -3,6 +3,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimator from "@/components/ScrollAnimator";
+import GlobalPageLoader from "@/components/GlobalPageLoader";
 
 export const metadata: Metadata = {
   title: "Ugham — Where Evolution Starts",
@@ -38,6 +39,7 @@ export default function RootLayout({
         />
       </head>
       <body>
+        <GlobalPageLoader />
         <Navbar />
         {children}
         <Footer />

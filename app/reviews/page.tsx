@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import CustomSelect from "@/components/CustomSelect";
+import { UghamCardSkeleton } from "@/components/UghamLoader";
 import type { EventEditionRecord } from "@/lib/editions";
 import type { StudentReviewRecord, ReviewsSummary } from "@/lib/reviews";
 
@@ -361,9 +362,7 @@ export default function CommunityReviewsPage() {
             </h2>
 
             {loading ? (
-              <div style={{ padding: "40px", textAlign: "center", background: "#ffffff", borderRadius: "20px", border: "1px solid #e2e8f0", color: "#64748b" }}>
-                Loading community reviews...
-              </div>
+              <UghamCardSkeleton count={2} />
             ) : reviews.length === 0 ? (
               <div style={{ padding: "44px 24px", textAlign: "center", background: "#ffffff", borderRadius: "20px", border: "1.5px dashed #cbd5e1", color: "#64748b" }}>
                 No community reviews yet — be the first student to rate your UGHAM experience!

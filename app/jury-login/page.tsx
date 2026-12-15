@@ -54,120 +54,93 @@ export default function JuryLoginPage() {
         justifyContent: "center",
       }}
     >
-      <div
-        className="modal-animate-in"
-        style={{
-          maxWidth: "440px",
-          width: "100%",
-          background: "#ffffff",
-          borderRadius: "28px",
-          padding: "40px 32px",
-          boxShadow: "0 28px 70px rgba(0, 0, 0, 0.45)",
-          border: "1.5px solid #e2e8f0",
-        }}
-      >
-        <div style={{ textAlign: "center", marginBottom: "26px" }}>
-          <span
-            style={{
-              display: "inline-block",
-              fontSize: "10.5px",
-              fontWeight: 800,
-              letterSpacing: "0.9px",
-              textTransform: "uppercase",
-              color: "#7C3AED",
-              background: "rgba(124, 58, 237, 0.1)",
-              padding: "5px 12px",
-              borderRadius: "999px",
-              marginBottom: "12px",
-            }}
-          >
-            UGHAM EVALUATION BOARD
-          </span>
-          <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "26px", fontWeight: 900, margin: "0 0 8px", color: "#0f172a" }}>
-            Jury Panel Sign In
-          </h1>
-          <p style={{ fontSize: "13.5px", color: "#64748b", margin: 0, lineHeight: 1.55 }}>
-            Enter your event-assigned Jury username and passkey issued by Ugham Admin.
-          </p>
+      <div className="login-two-col-shell">
+        <div className="login-two-col-brand">
+          <div>
+            <div style={{ display: "inline-flex", alignItems: "center", padding: "10px 18px", borderRadius: "14px", background: "#ffffff", marginBottom: "28px" }}>
+              <img src="/assets/img/logo.png" alt="UGHAM Logo" style={{ height: "42px", width: "auto", objectFit: "contain" }} />
+            </div>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(28px, 3.6vw, 36px)", fontWeight: 900, margin: "0 0 12px", color: "#ffffff" }}>
+              Jury Evaluation Panel
+            </h1>
+            <p style={{ fontSize: "15px", color: "rgba(255,255,255,0.84)", margin: 0, lineHeight: 1.65 }}>
+              Sign in with your assigned jury credentials to review submissions, score teams, and provide technical evaluation feedback.
+            </p>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", borderTop: "1px solid rgba(255,255,255,0.16)", paddingTop: "20px", fontSize: "13.5px", color: "#e9d5ff", fontWeight: 600 }}>
+            <span>• Inspect Round 1 PPT decks &amp; Round 2 video demos</span>
+            <span>• Submit live jury feedback &amp; finalist selections</span>
+          </div>
         </div>
 
-        {error && (
-          <div
-            style={{
-              padding: "11px 14px",
-              borderRadius: "12px",
-              background: "rgba(239, 68, 68, 0.08)",
-              border: "1px solid rgba(239, 68, 68, 0.25)",
-              color: "#dc2626",
-              fontSize: "13px",
-              fontWeight: 700,
-              marginBottom: "18px",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div>
-            <label className="admin-studio-label">Jury Username *</label>
-            <input
-              type="text"
-              className="admin-studio-input"
-              placeholder="e.g. jury_hackpick_01"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-            />
+        <div className="login-two-col-form">
+          <div style={{ marginBottom: "24px" }}>
+            <span style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", color: "#7C3AED", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+              UGHAM Evaluation Desk
+            </span>
+            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+              Jury Sign In
+            </h2>
           </div>
 
-          <div>
-            <label className="admin-studio-label">Passkey / Password *</label>
-            <div style={{ position: "relative" }}>
-              <input
-                type={showPass ? "text" : "password"}
-                className="admin-studio-input"
-                placeholder="Enter Jury Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                style={{ paddingRight: "64px" }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((p) => !p)}
-                style={{
-                  position: "absolute",
-                  right: "10px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "none",
-                  border: "none",
-                  color: "#7C3AED",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                {showPass ? "Hide" : "Show"}
-              </button>
+          {error && (
+            <div style={{ padding: "11px 14px", borderRadius: "10px", background: "rgba(239, 68, 68, 0.08)", border: "1px solid rgba(239, 68, 68, 0.25)", color: "#dc2626", fontSize: "13px", fontWeight: 700, marginBottom: "18px" }}>
+              {error}
             </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+            <div>
+              <label className="admin-studio-label">Jury Username *</label>
+              <input
+                type="text"
+                className="login-bottom-input"
+                style={{ paddingLeft: "4px" }}
+                placeholder="e.g. jury_hackpick_01"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="admin-studio-label">Passkey / Password *</label>
+              <div style={{ position: "relative" }}>
+                <input
+                  type={showPass ? "text" : "password"}
+                  className="login-bottom-input"
+                  style={{ paddingLeft: "4px", paddingRight: "56px" }}
+                  placeholder="Enter Jury Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((p) => !p)}
+                  style={{ position: "absolute", right: "4px", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "#7C3AED", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                >
+                  {showPass ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" disabled={loading} className="ugham-io-button">
+              <span>{loading ? "Signing In..." : "Sign In to Evaluation Desk"}</span>
+              <div className="ugham-io-icon">
+                <svg height="24" width="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M0 0h24v24H0z" fill="none"></path>
+                  <path d="M16.172 11l-5.364-5.364 1.414-1.414L20 12l-7.778 7.778-1.414-1.414L16.172 13H4v-2z" fill="currentColor"></path>
+                </svg>
+              </div>
+            </button>
+          </form>
+
+          <div style={{ marginTop: "22px", paddingTop: "16px", borderTop: "1px solid #f1f5f9", fontSize: "13px" }}>
+            <Link href="/login" style={{ color: "#7C3AED", fontWeight: 700, textDecoration: "none" }}>
+              ← Back to Participant &amp; Institution Login
+            </Link>
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary"
-            style={{ width: "100%", justifyContent: "center", padding: "14px", borderRadius: "12px", marginTop: "6px" }}
-          >
-            {loading ? "Verifying Jury Credentials..." : "Open Evaluation Desk →"}
-          </button>
-        </form>
-
-        <div style={{ textAlign: "center", marginTop: "22px", fontSize: "12.5px", color: "#64748b" }}>
-          <Link href="/login" style={{ color: "#7C3AED", fontWeight: 700, textDecoration: "none" }}>
-            ← Back to Student &amp; Institution Login
-          </Link>
         </div>
       </div>
     </main>

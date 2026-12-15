@@ -23,15 +23,38 @@ export interface TeamMember {
 }
 
 export interface RoundSubmissions {
-  round1?: { pptLink?: string; videoLink?: string; submittedAt?: string };
-  round2?: { prototypeLink?: string; videoLink?: string; submittedAt?: string };
+  round1?: {
+    domain?: string;
+    problemStatement?: string;
+    pptLink?: string;
+    videoLink?: string;
+    drivePublicConfirmed?: boolean;
+    submittedAt?: string;
+  };
+  round2?: {
+    prototypeLink?: string;
+    pptLink?: string;
+    videoLink?: string;
+    drivePublicConfirmed?: boolean;
+    submittedAt?: string;
+  };
   round3?: { deckLink?: string; notes?: string; submittedAt?: string };
+}
+
+export interface PresentationSchedule {
+  slotTime?: string;
+  juryName?: string;
+  roomName?: string;
+  tableNumber?: string;
 }
 
 export interface RegistrationRecord {
   id: string;
   event_name: string;
   track?: string; // "Project Pitch" | "Idea Pitch"
+  team_category?: "Regular Team" | "Women's Only Team";
+  team_code?: string;
+  problem_statement?: string;
   domain: string;
   team_name: string;
   leader_name: string;
@@ -54,6 +77,10 @@ export interface RegistrationRecord {
   certificate_issued?: boolean;
   certificate_title?: string;
   certificate_issued_at?: string;
+  checkin_id?: string;
+  attendance_checked_in?: boolean;
+  attendance_checked_in_at?: string;
+  presentation_schedule?: PresentationSchedule;
   round_submissions?: RoundSubmissions;
   custom_fields?: Record<string, string>;
   submission_links?: {
@@ -64,6 +91,47 @@ export interface RegistrationRecord {
     submittedAt?: string;
   };
   created_at: string;
+}
+
+export function deriveTeamCode(id: string, eventName: string): string {
+  const prefix = String(eventName || "").toLowerCase().includes("hackpick") ? "HP" : "SP";
+  const cleaned = String(id || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const suffix = cleaned.slice(-6) || "TEAM01";
+  return `${prefix}-${suffix}`;
+}
+
+export function deriveCheckinId(id: string): string {
+  const cleaned = String(id || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return `CHK-${cleaned.slice(-8) || "UGHAM01"}`;
+}
+
+export function normalizeRegistrationRecord(row: RegistrationRecord): RegistrationRecord {
+  const isHackpick = String(row.event_name || "").toLowerCase().includes("hackpick");
+  const isWomenDemo =
+    row.id === "UGH-TEST-HP06" ||
+    String(row.team_category || "").toLowerCase().includes("women") ||
+    String(row.track || "").toLowerCase().includes("women");
+  return {
+    ...row,
+    team_category:
+      row.team_category || (isHackpick ? (isWomenDemo ? "Women's Only Team" : "Regular Team") : undefined),
+    team_code: row.team_code || deriveTeamCode(row.id, row.event_name),
+    checkin_id: row.checkin_id || deriveCheckinId(row.id),
+    attendance_checked_in:
+      row.attendance_checked_in !== undefined
+        ? Boolean(row.attendance_checked_in)
+        : row.id === "UGH-TEST-HP02",
+    presentation_schedule:
+      row.presentation_schedule ||
+      (row.id === "UGH-TEST-HP02"
+        ? {
+            slotTime: "Feb 27 • 10:30 AM – 10:50 AM",
+            juryName: "Dr. Arvind Narayanan & Priya K.",
+            roomName: "Innovation Hall A",
+            tableNumber: "Table 07",
+          }
+        : undefined),
+  };
 }
 
 export function getEventDisplayName(eventName: string): string {
@@ -368,6 +436,13 @@ export async function initDb() {
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS certificate_issued_at TIMESTAMP WITH TIME ZONE;
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS round_submissions JSONB DEFAULT '{}';
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS custom_fields JSONB DEFAULT '{}';
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS team_category VARCHAR(80);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS team_code VARCHAR(40);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS problem_statement TEXT;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS checkin_id VARCHAR(64);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in BOOLEAN DEFAULT FALSE;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in_at TIMESTAMP WITH TIME ZONE;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS presentation_schedule JSONB DEFAULT '{}';
         `);
 
         // One-time demo dataset seed tracker so empty cloud DB gets test colleges & squads immediately
@@ -433,44 +508,55 @@ export async function initDb() {
 }
 
 export async function saveRegistration(record: RegistrationRecord): Promise<void> {
+  const normalized = normalizeRegistrationRecord(record);
   if (pool) {
     try {
       await initDb();
       await pool.query(
         `INSERT INTO event_registrations (
-          id, event_name, track, domain, team_name, leader_name, leader_email,
+          id, event_name, track, team_category, team_code, problem_statement, domain, team_name, leader_name, leader_email,
           mobile, college_name, year_of_study, department, team_size,
           amount_paid, payment_id, members, email_status, round_status, internship_selected, jury_feedback,
-          is_past_event, certificate_issued, certificate_title, certificate_issued_at, custom_fields, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+          is_past_event, certificate_issued, certificate_title, certificate_issued_at,
+          checkin_id, attendance_checked_in, presentation_schedule, custom_fields, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
         ON CONFLICT (id) DO UPDATE SET
-          email_status = EXCLUDED.email_status`,
+          email_status = EXCLUDED.email_status,
+          team_category = COALESCE(EXCLUDED.team_category, event_registrations.team_category),
+          team_code = COALESCE(EXCLUDED.team_code, event_registrations.team_code),
+          checkin_id = COALESCE(EXCLUDED.checkin_id, event_registrations.checkin_id)`,
         [
-          record.id,
-          record.event_name,
-          record.track || null,
-          record.domain,
-          record.team_name,
-          record.leader_name,
-          record.leader_email,
-          record.mobile,
-          record.college_name,
-          record.year_of_study,
-          record.department,
-          record.team_size,
-          record.amount_paid,
-          record.payment_id,
-          JSON.stringify(record.members),
-          record.email_status,
-          record.round_status || "Round 1 (PPT & Video Submission)",
-          Boolean(record.internship_selected),
-          record.jury_feedback || null,
-          Boolean(record.is_past_event),
-          Boolean(record.certificate_issued),
-          record.certificate_title || null,
-          record.certificate_issued_at || null,
-          JSON.stringify(record.custom_fields || {}),
-          record.created_at,
+          normalized.id,
+          normalized.event_name,
+          normalized.track || null,
+          normalized.team_category || null,
+          normalized.team_code || null,
+          normalized.problem_statement || null,
+          normalized.domain,
+          normalized.team_name,
+          normalized.leader_name,
+          normalized.leader_email,
+          normalized.mobile,
+          normalized.college_name,
+          normalized.year_of_study,
+          normalized.department,
+          normalized.team_size,
+          normalized.amount_paid,
+          normalized.payment_id,
+          JSON.stringify(normalized.members),
+          normalized.email_status,
+          normalized.round_status || "Round 1 (PPT & Video Submission)",
+          Boolean(normalized.internship_selected),
+          normalized.jury_feedback || null,
+          Boolean(normalized.is_past_event),
+          Boolean(normalized.certificate_issued),
+          normalized.certificate_title || null,
+          normalized.certificate_issued_at || null,
+          normalized.checkin_id || null,
+          Boolean(normalized.attendance_checked_in),
+          JSON.stringify(normalized.presentation_schedule || {}),
+          JSON.stringify(normalized.custom_fields || {}),
+          normalized.created_at,
         ]
       );
       return;
@@ -483,11 +569,11 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
   ensureLocalFallback();
   const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
   const list: RegistrationRecord[] = JSON.parse(content || "[]");
-  const index = list.findIndex((r) => r.id === record.id);
+  const index = list.findIndex((r) => r.id === normalized.id);
   if (index >= 0) {
-    list[index] = record;
+    list[index] = normalized;
   } else {
-    list.unshift(record);
+    list.unshift(normalized);
   }
   fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
 }
@@ -499,41 +585,55 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
       const res = await pool.query(
         `SELECT * FROM event_registrations ORDER BY created_at DESC`
       );
-      return res.rows.map((row) => ({
-        id: row.id,
-        event_name: row.event_name,
-        track: row.track,
-        domain: row.domain,
-        team_name: row.team_name,
-        leader_name: row.leader_name,
-        leader_email: row.leader_email,
-        mobile: row.mobile,
-        college_name: row.college_name,
-        year_of_study: row.year_of_study,
-        department: row.department,
-        team_size: row.team_size,
-        amount_paid: row.amount_paid,
-        payment_id: row.payment_id,
-        members: typeof row.members === "string" ? JSON.parse(row.members) : row.members,
-        email_status: row.email_status,
-        round_status: row.round_status || undefined,
-        internship_selected: Boolean(row.internship_selected),
-        internship_reason: row.internship_reason || undefined,
-        jury_feedback: row.jury_feedback || undefined,
-        is_past_event: Boolean(row.is_past_event),
-        certificate_issued: Boolean(row.certificate_issued),
-        certificate_title: row.certificate_title || undefined,
-        certificate_issued_at: row.certificate_issued_at ? new Date(row.certificate_issued_at).toISOString() : undefined,
-        round_submissions:
-          typeof row.round_submissions === "string"
-            ? JSON.parse(row.round_submissions)
-            : row.round_submissions || undefined,
-        custom_fields:
-          typeof row.custom_fields === "string"
-            ? JSON.parse(row.custom_fields)
-            : row.custom_fields || undefined,
-        created_at: new Date(row.created_at).toISOString(),
-      }));
+      return res.rows.map((row) =>
+        normalizeRegistrationRecord({
+          id: row.id,
+          event_name: row.event_name,
+          track: row.track,
+          team_category: row.team_category || undefined,
+          team_code: row.team_code || undefined,
+          problem_statement: row.problem_statement || undefined,
+          domain: row.domain,
+          team_name: row.team_name,
+          leader_name: row.leader_name,
+          leader_email: row.leader_email,
+          mobile: row.mobile,
+          college_name: row.college_name,
+          year_of_study: row.year_of_study,
+          department: row.department,
+          team_size: row.team_size,
+          amount_paid: row.amount_paid,
+          payment_id: row.payment_id,
+          members: typeof row.members === "string" ? JSON.parse(row.members) : row.members,
+          email_status: row.email_status,
+          round_status: row.round_status || undefined,
+          internship_selected: Boolean(row.internship_selected),
+          internship_reason: row.internship_reason || undefined,
+          jury_feedback: row.jury_feedback || undefined,
+          is_past_event: Boolean(row.is_past_event),
+          certificate_issued: Boolean(row.certificate_issued),
+          certificate_title: row.certificate_title || undefined,
+          certificate_issued_at: row.certificate_issued_at ? new Date(row.certificate_issued_at).toISOString() : undefined,
+          checkin_id: row.checkin_id || undefined,
+          attendance_checked_in: row.attendance_checked_in !== null && row.attendance_checked_in !== undefined ? Boolean(row.attendance_checked_in) : undefined,
+          attendance_checked_in_at: row.attendance_checked_in_at ? new Date(row.attendance_checked_in_at).toISOString() : undefined,
+          presentation_schedule:
+            typeof row.presentation_schedule === "string"
+              ? JSON.parse(row.presentation_schedule)
+              : row.presentation_schedule && Object.keys(row.presentation_schedule).length > 0
+                ? row.presentation_schedule
+                : undefined,
+          round_submissions:
+            typeof row.round_submissions === "string"
+              ? JSON.parse(row.round_submissions)
+              : row.round_submissions || undefined,
+          custom_fields:
+            typeof row.custom_fields === "string"
+              ? JSON.parse(row.custom_fields)
+              : row.custom_fields || undefined,
+          created_at: new Date(row.created_at).toISOString(),
+        })
+      );
     } catch (err) {
       console.error("Postgres select error, reading from local backup:", err);
     }
@@ -541,7 +641,8 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
 
   ensureLocalFallback();
   const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  return JSON.parse(content || "[]");
+  const parsed: RegistrationRecord[] = JSON.parse(content || "[]");
+  return parsed.map(normalizeRegistrationRecord);
 }
 
 export async function updateEmailStatus(
@@ -581,6 +682,10 @@ export async function updateTeamStatus(
     certificate_issued?: boolean;
     certificate_title?: string;
     certificate_issued_at?: string;
+    team_category?: "Regular Team" | "Women's Only Team";
+    attendance_checked_in?: boolean;
+    attendance_checked_in_at?: string;
+    presentation_schedule?: PresentationSchedule;
   }
 ): Promise<void> {
   if (pool) {
@@ -595,8 +700,12 @@ export async function updateTeamStatus(
           is_past_event = COALESCE($5, is_past_event),
           certificate_issued = COALESCE($6, certificate_issued),
           certificate_title = COALESCE($7, certificate_title),
-          certificate_issued_at = COALESCE($8, certificate_issued_at)
-         WHERE id = $9`,
+          certificate_issued_at = COALESCE($8, certificate_issued_at),
+          team_category = COALESCE($9, team_category),
+          attendance_checked_in = COALESCE($10, attendance_checked_in),
+          attendance_checked_in_at = COALESCE($11, attendance_checked_in_at),
+          presentation_schedule = COALESCE($12, presentation_schedule)
+         WHERE id = $13`,
         [
           updates.round_status !== undefined ? updates.round_status : null,
           updates.internship_selected !== undefined ? updates.internship_selected : null,
@@ -606,6 +715,10 @@ export async function updateTeamStatus(
           updates.certificate_issued !== undefined ? updates.certificate_issued : null,
           updates.certificate_title !== undefined ? updates.certificate_title : null,
           updates.certificate_issued_at !== undefined ? updates.certificate_issued_at : null,
+          updates.team_category !== undefined ? updates.team_category : null,
+          updates.attendance_checked_in !== undefined ? updates.attendance_checked_in : null,
+          updates.attendance_checked_in_at !== undefined ? updates.attendance_checked_in_at : null,
+          updates.presentation_schedule !== undefined ? JSON.stringify(updates.presentation_schedule) : null,
           id,
         ]
       );
@@ -627,6 +740,10 @@ export async function updateTeamStatus(
     if (updates.certificate_issued !== undefined) item.certificate_issued = updates.certificate_issued;
     if (updates.certificate_title !== undefined) item.certificate_title = updates.certificate_title;
     if (updates.certificate_issued_at !== undefined) item.certificate_issued_at = updates.certificate_issued_at;
+    if (updates.team_category !== undefined) item.team_category = updates.team_category;
+    if (updates.attendance_checked_in !== undefined) item.attendance_checked_in = updates.attendance_checked_in;
+    if (updates.attendance_checked_in_at !== undefined) item.attendance_checked_in_at = updates.attendance_checked_in_at;
+    if (updates.presentation_schedule !== undefined) item.presentation_schedule = updates.presentation_schedule;
     fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
   }
 }
@@ -634,7 +751,15 @@ export async function updateTeamStatus(
 export async function saveRoundSubmission(
   id: string,
   roundNumber: number,
-  payload: { primaryLink: string; secondaryLink?: string; notes?: string; submittedAt: string }
+  payload: {
+    primaryLink: string;
+    secondaryLink?: string;
+    domain?: string;
+    problemStatement?: string;
+    drivePublicConfirmed?: boolean;
+    notes?: string;
+    submittedAt: string;
+  }
 ): Promise<RegistrationRecord | null> {
   const all = await getRegistrations();
   const existing = all.find((r) => r.id === id);
@@ -644,16 +769,26 @@ export async function saveRoundSubmission(
     ...(existing.round_submissions || {}),
   };
 
+  let nextDomain = existing.domain;
+  let nextProblem = existing.problem_statement;
+
   if (roundNumber === 1) {
+    if (payload.domain?.trim()) nextDomain = payload.domain.trim();
+    if (payload.problemStatement?.trim()) nextProblem = payload.problemStatement.trim();
     updatedSubmissions.round1 = {
+      domain: nextDomain,
+      problemStatement: nextProblem,
       pptLink: payload.primaryLink,
       videoLink: payload.secondaryLink || undefined,
+      drivePublicConfirmed: Boolean(payload.drivePublicConfirmed),
       submittedAt: payload.submittedAt,
     };
   } else if (roundNumber === 2) {
     updatedSubmissions.round2 = {
+      pptLink: payload.primaryLink,
       prototypeLink: payload.primaryLink,
       videoLink: payload.secondaryLink || undefined,
+      drivePublicConfirmed: Boolean(payload.drivePublicConfirmed),
       submittedAt: payload.submittedAt,
     };
   } else if (roundNumber === 3) {
@@ -668,8 +803,8 @@ export async function saveRoundSubmission(
     try {
       await initDb();
       await pool.query(
-        `UPDATE event_registrations SET round_submissions = $1 WHERE id = $2`,
-        [JSON.stringify(updatedSubmissions), id]
+        `UPDATE event_registrations SET round_submissions = $1, domain = $2, problem_statement = $3 WHERE id = $4`,
+        [JSON.stringify(updatedSubmissions), nextDomain, nextProblem || null, id]
       );
     } catch (err) {
       console.error("Postgres saveRoundSubmission error:", err);
@@ -682,10 +817,82 @@ export async function saveRoundSubmission(
   const idx = list.findIndex((r) => r.id === id);
   if (idx >= 0) {
     list[idx].round_submissions = updatedSubmissions;
+    list[idx].domain = nextDomain;
+    if (nextProblem) list[idx].problem_statement = nextProblem;
     fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
   }
 
-  return { ...existing, round_submissions: updatedSubmissions };
+  return normalizeRegistrationRecord({
+    ...existing,
+    domain: nextDomain,
+    problem_statement: nextProblem,
+    round_submissions: updatedSubmissions,
+  });
+}
+
+export async function joinTeamByCode(
+  teamCode: string,
+  member: { name: string; email: string; phone?: string }
+): Promise<{ ok: boolean; error?: string; registration?: RegistrationRecord }> {
+  const code = String(teamCode || "").trim().toUpperCase();
+  if (!code) return { ok: false, error: "Please enter a valid team code." };
+
+  const all = await getRegistrations();
+  const target = all.find((r) => (r.team_code || "").toUpperCase() === code || r.id.toUpperCase() === code);
+  if (!target) {
+    return { ok: false, error: "No registered squad matched that team code." };
+  }
+
+  const normalizedEmail = member.email.trim().toLowerCase();
+  const currentMembers = Array.isArray(target.members) ? [...target.members] : [];
+  if (currentMembers.some((m) => (m.email || "").trim().toLowerCase() === normalizedEmail)) {
+    return { ok: false, error: "This email is already a member of this squad." };
+  }
+  if (currentMembers.length >= 4) {
+    return { ok: false, error: "Squad has already reached the maximum size of 4 members." };
+  }
+
+  const nextMembers: TeamMember[] = [
+    ...currentMembers,
+    {
+      name: member.name.trim(),
+      email: normalizedEmail,
+      phone: member.phone?.trim() || undefined,
+      role: "Member",
+    },
+  ];
+  const nextSize = nextMembers.length;
+
+  if (pool) {
+    try {
+      await initDb();
+      await pool.query(
+        `UPDATE event_registrations SET members = $1, team_size = $2 WHERE id = $3`,
+        [JSON.stringify(nextMembers), nextSize, target.id]
+      );
+    } catch (err) {
+      console.error("Postgres joinTeamByCode error:", err);
+    }
+  }
+
+  ensureLocalFallback();
+  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
+  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const idx = list.findIndex((r) => r.id === target.id);
+  if (idx >= 0) {
+    list[idx].members = nextMembers;
+    list[idx].team_size = nextSize;
+    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  }
+
+  return {
+    ok: true,
+    registration: normalizeRegistrationRecord({
+      ...target,
+      members: nextMembers,
+      team_size: nextSize,
+    }),
+  };
 }
 
 export async function deleteRegistrationsByIds(ids: string[]): Promise<number> {
@@ -779,4 +986,197 @@ export async function getDatabaseStatus(): Promise<DatabaseStatus> {
       error: err.message || "Failed to reach PostgreSQL server",
     };
   }
+}
+
+export interface TeamInviteRecord {
+  id: string;
+  teamId: string;
+  teamCode: string;
+  teamName: string;
+  eventName: string;
+  kind: "invite" | "join_request"; // "invite": team invites email; "join_request": student requests to join via teamCode
+  fromName: string;
+  fromEmail: string;
+  targetName: string;
+  targetEmail: string;
+  targetPhone?: string;
+  status: "pending" | "accepted" | "declined";
+  createdAt: string;
+}
+
+const INVITES_FALLBACK_FILE = path.join(DATA_DIR, "team_invites.json");
+
+function ensureInvitesFile() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(INVITES_FALLBACK_FILE)) {
+    fs.writeFileSync(INVITES_FALLBACK_FILE, "[]", "utf-8");
+  }
+}
+
+async function initInvitesDb() {
+  if (!pool) return;
+  return runOnceInitialized("team_invites_init", async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS team_invites (
+        id VARCHAR(64) PRIMARY KEY,
+        team_id VARCHAR(64) NOT NULL,
+        team_code VARCHAR(40) NOT NULL,
+        team_name VARCHAR(150) NOT NULL,
+        event_name VARCHAR(80) NOT NULL,
+        kind VARCHAR(30) NOT NULL,
+        from_name VARCHAR(150) NOT NULL,
+        from_email VARCHAR(150) NOT NULL,
+        target_name VARCHAR(150) NOT NULL,
+        target_email VARCHAR(150) NOT NULL,
+        target_phone VARCHAR(40),
+        status VARCHAR(30) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+  });
+}
+
+export async function getTeamInvites(): Promise<TeamInviteRecord[]> {
+  if (pool) {
+    try {
+      await initInvitesDb();
+      const res = await pool.query(`SELECT * FROM team_invites ORDER BY created_at DESC`);
+      return res.rows.map((r) => ({
+        id: r.id,
+        teamId: r.team_id,
+        teamCode: r.team_code,
+        teamName: r.team_name,
+        eventName: r.event_name,
+        kind: r.kind,
+        fromName: r.from_name,
+        fromEmail: r.from_email,
+        targetName: r.target_name,
+        targetEmail: r.target_email,
+        targetPhone: r.target_phone || undefined,
+        status: r.status,
+        createdAt: new Date(r.created_at).toISOString(),
+      }));
+    } catch (err) {
+      console.error("Postgres getTeamInvites error, falling back to local:", err);
+    }
+  }
+  ensureInvitesFile();
+  return JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+}
+
+export async function createTeamInvite(payload: {
+  teamCode: string;
+  kind: "invite" | "join_request";
+  fromName: string;
+  fromEmail: string;
+  targetName: string;
+  targetEmail: string;
+  targetPhone?: string;
+}): Promise<{ ok: boolean; error?: string; invite?: TeamInviteRecord }> {
+  const code = String(payload.teamCode || "").trim().toUpperCase();
+  const all = await getRegistrations();
+  const team = all.find((r) => (r.team_code || "").toUpperCase() === code || r.id.toUpperCase() === code);
+  if (!team) {
+    return { ok: false, error: "No team found matching that Team Code." };
+  }
+  const currentMembers = Array.isArray(team.members) ? team.members : [];
+  if (currentMembers.length >= 4) {
+    return { ok: false, error: "This team already has no remaining member seats." };
+  }
+  const candidateEmail =
+    payload.kind === "invite"
+      ? payload.targetEmail.trim().toLowerCase()
+      : payload.fromEmail.trim().toLowerCase();
+  if (currentMembers.some((m) => (m.email || "").toLowerCase() === candidateEmail)) {
+    return { ok: false, error: "This student is already a member of the team." };
+  }
+
+  const record: TeamInviteRecord = {
+    id: "INV-" + Date.now().toString(36).toUpperCase(),
+    teamId: team.id,
+    teamCode: team.team_code || deriveTeamCode(team.id, team.event_name),
+    teamName: team.team_name,
+    eventName: team.event_name,
+    kind: payload.kind,
+    fromName: payload.fromName.trim(),
+    fromEmail: payload.fromEmail.trim().toLowerCase(),
+    targetName: (payload.kind === "invite" ? payload.targetName : team.leader_name).trim(),
+    targetEmail: (payload.kind === "invite" ? payload.targetEmail : team.leader_email).trim().toLowerCase(),
+    targetPhone: payload.targetPhone?.trim() || undefined,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+
+  if (pool) {
+    try {
+      await initInvitesDb();
+      await pool.query(
+        `INSERT INTO team_invites (
+          id, team_id, team_code, team_name, event_name, kind, from_name, from_email, target_name, target_email, target_phone, status, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          record.id,
+          record.teamId,
+          record.teamCode,
+          record.teamName,
+          record.eventName,
+          record.kind,
+          record.fromName,
+          record.fromEmail,
+          record.targetName,
+          record.targetEmail,
+          record.targetPhone || null,
+          record.status,
+          record.createdAt,
+        ]
+      );
+    } catch (err) {
+      console.error("Postgres createTeamInvite error:", err);
+    }
+  }
+
+  ensureInvitesFile();
+  const list: TeamInviteRecord[] = JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+  list.unshift(record);
+  fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  return { ok: true, invite: record };
+}
+
+export async function respondTeamInvite(
+  inviteId: string,
+  decision: "accept" | "decline"
+): Promise<{ ok: boolean; error?: string; registration?: RegistrationRecord }> {
+  const all = await getTeamInvites();
+  const target = all.find((x) => x.id === inviteId);
+  if (!target) return { ok: false, error: "Invitation not found." };
+
+  let updatedReg: RegistrationRecord | undefined;
+  if (decision === "accept") {
+    const memberInfo =
+      target.kind === "invite"
+        ? { name: target.targetName, email: target.targetEmail, phone: target.targetPhone }
+        : { name: target.fromName, email: target.fromEmail, phone: target.targetPhone };
+    const joined = await joinTeamByCode(target.teamCode, memberInfo);
+    if (!joined.ok) return { ok: false, error: joined.error };
+    updatedReg = joined.registration;
+  }
+
+  const nextStatus: TeamInviteRecord["status"] = decision === "accept" ? "accepted" : "declined";
+  if (pool) {
+    try {
+      await initInvitesDb();
+      await pool.query(`UPDATE team_invites SET status = $1 WHERE id = $2`, [nextStatus, inviteId]);
+    } catch (err) {
+      console.error("Postgres respondTeamInvite error:", err);
+    }
+  }
+  ensureInvitesFile();
+  const list: TeamInviteRecord[] = JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+  const idx = list.findIndex((x) => x.id === inviteId);
+  if (idx >= 0) {
+    list[idx].status = nextStatus;
+    fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  }
+
+  return { ok: true, registration: updatedReg };
 }

@@ -46,6 +46,16 @@ export interface EventEditionMetadata {
   regNotificationText?: string;
   regMailNote?: string;
   requireDomain?: boolean;
+  enableWomensCategory?: boolean;
+  guideBookUrl?: string;
+  brochureUrl?: string;
+  round1SamplePptUrl?: string;
+  round2SampleVideoUrl?: string;
+  round2SamplePptUrl?: string;
+  round2VideoRequirements?: string[];
+  finaleGuideUrl?: string;
+  finaleSamplePptUrl?: string;
+  problemStatementsByDomain?: Record<string, string[]>;
   customFields?: CustomFormFieldDef[];
 }
 
@@ -116,14 +126,14 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
         title: "ROUND 2 – Prototype Design & Video Presentation",
         description:
           "The best teams will move to the prototype design stage, where they must transform their proposed solutions into detailed prototype designs.",
-        certificateNote: "Top 100 teams advance to the Offline Grand Finale",
+        certificateNote: "Top 250 teams advance to the Offline Grand Finale",
         mode: "Online Submission",
-        selection: "Top 100 teams advance to the Offline Grand Finale",
+        selection: "Top 250 teams advance to the Offline Grand Finale",
         checklist: [
           "Detailed prototype design.",
           "Explanation of the prototype structure and functionality.",
           "Video presentation explaining the problem, proposed solution, design, and implementation approach.",
-          "Online submission of both the prototype design and video presentation.",
+          "Online submission of both the prototype design and video presentation (Drive link open to view).",
         ],
       },
       {
@@ -131,10 +141,10 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
         shortDate: "Feb 27",
         title: "ROUND 3 – Working Prototype Development & Offline Grand Finale",
         description:
-          "The Top 100 finalist teams will build and demonstrate their functional working prototypes at the offline Grand Finale.",
-        certificateNote: "₹90,000 Prize Pool + Stipend, Product & Project Internships",
+          "The Top 250 finalist teams will build and demonstrate their functional working prototypes at the offline Grand Finale.",
+        certificateNote: "₹1,00,000 Prize Pool + Stipend, Product & Guaranteed Project Internships",
         mode: "Offline – Physical prototype demonstration and presentation",
-        selection: "Top 3 Winners, Top 15 Best Teams & Top 80 Team of Excellence",
+        selection: "Top 3 Winners, Top 3 Women's Only Teams, Top 15 Best Teams & Top 230 Team of Excellence",
         checklist: [
           "Develop a working prototype based on your submitted design.",
           "Demonstrate the functionality of your prototype.",
@@ -146,13 +156,62 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
     ],
     metadata: {
       bannerImage: "/assets/img/hackpick-logo-dummy.svg",
+      enableWomensCategory: true,
+      guideBookUrl: "/api/resources/doc?type=guidebook&event=hackpick",
+      brochureUrl: "/api/resources/doc?type=brochure&event=hackpick",
+      round1SamplePptUrl: "/api/resources/doc?type=round1-ppt&event=hackpick",
+      round2SamplePptUrl: "/api/resources/doc?type=round2-ppt&event=hackpick",
+      round2SampleVideoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      round2VideoRequirements: [
+        "1. Team Introduction & Selected Industry Problem Statement (0:00 – 0:45)",
+        "2. System Architecture, Tech Stack & Design Walkthrough (0:45 – 2:00)",
+        "3. Live / Simulated Prototype Demonstration & Key Workflows (2:00 – 3:30)",
+        "4. Real-World Scalability, Security & Impact Summary (3:30 – 4:30)",
+        "5. Upload MP4/Video to Google Drive with 'Anyone with the link can view' enabled",
+      ],
+      finaleGuideUrl: "/api/resources/doc?type=finale-guide&event=hackpick",
+      finaleSamplePptUrl: "/api/resources/doc?type=finale-ppt&event=hackpick",
+      problemStatementsByDomain: {
+        "AI & ML": [
+          "HP-AI-01: Real-Time Vernacular Customer Support & Ticket Auto-Triage Copilot",
+          "HP-AI-02: Predictive Equipment Maintenance using Edge Anomaly Detection",
+          "HP-AI-03: Automated Resume Verification & Skill Gap Matching Engine",
+        ],
+        "Cloud Computing": [
+          "HP-CLD-01: Multi-Cloud Cost Optimizer & Idle Container Auto-Scaler",
+          "HP-CLD-02: Zero-Downtime Blue/Green Microservice Deployment Dashboard",
+          "HP-CLD-03: Serverless Edge Function Cold-Start Reducer for SMEs",
+        ],
+        "FinTech": [
+          "HP-FIN-01: Real-Time UPI Phishing & Mule-Account Anomaly Blocker",
+          "HP-FIN-02: MSME Invoice Financing & GST Cash-Flow Predictor",
+          "HP-FIN-03: Gamified Micro-Savings & Financial Literacy Engine for Gen-Z",
+        ],
+        "SAAS": [
+          "HP-SAAS-01: No-Code Workflow Automation Builder for College & Campus Placement Cells",
+          "HP-SAAS-02: Unified Client Onboarding & Milestone Billing Portal for Agencies",
+          "HP-SAAS-03: Collaborative QA Bug-Reproduction Recorder with DOM Snapshots",
+        ],
+        "Cybersecurity": [
+          "HP-SEC-01: Real-Time Deepfake Voice & Scam Call Detector for Consumer Devices",
+          "HP-SEC-02: Automated API Endpoint Secrets & Vulnerability Scanner in CI/CD",
+          "HP-SEC-03: Campus Wi-Fi Zero-Trust Device Fingerprinting & Threat Monitor",
+        ],
+        "Open Innovation": [
+          "HP-OPEN-01: Smart Assistive Navigation & Braille Reader for Visually Impaired Learners",
+          "HP-OPEN-02: Hyper-Local Farm-to-Market Cold Chain IoT Tracker",
+          "HP-OPEN-03: Smart Solid-Waste Segregation & Municipal Route Optimizer",
+        ],
+      },
       quickHighlights: [
-        "National-Level Competition",
+        "National-Level Hackathon",
         "3 Rounds of Innovation",
-        "Top 100 Grand Finalists",
-        "Cash Prizes Worth ₹90,000",
+        "299Rs Reg Fee for per Team",
+        "25+ Industry Partner for Intern & problem statement",
+        "6 Domain of problem statement",
+        "Cash Prizes Worth ₹1,00,000",
         "Stipend-Based Internship Opportunities for Winner Teams",
-        "Guarantee Project Internship for all finalists",
+        "Guarantee Project Internship for all 230 finalists",
       ],
       aboutText:
         "HACKPICK is an innovation-driven event designed to bridge the gap between academic knowledge and real-world industry challenges.\nThe event provides students with an opportunity to work on practical problem statements, think critically, develop creative solutions, and demonstrate their technical abilities.\nUnlike conventional competitions that focus only on presenting ideas, HACKPICK follows a structured approach that takes participants through problem identification, solution development, prototype designing, and working model implementation.\nOur objective is to encourage students to move beyond theoretical knowledge and develop solutions that have practical applications and industry relevance.",
@@ -164,7 +223,7 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
         { step: "05", title: "Build Your Working Prototype", desc: "Finalist teams develop functional prototypes and prepare for the offline Grand Finale." },
         { step: "06", title: "Present, Compete & Win", desc: "Demonstrate your innovation before the jury and compete for prizes and internship opportunities." },
       ],
-      eligibilityCriteria: "Open to students and aspiring innovators across India (2–3 members per team).",
+      eligibilityCriteria: "Open to students and aspiring innovators across India (Regular Team or Women's Only Team • 2–3 members).",
       evaluationCriteria: [
         { param: "Innovation", detail: "Originality and creativity of the idea" },
         { param: "Problem Understanding", detail: "Understanding of the selected challenge" },
@@ -173,11 +232,14 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
         { param: "Prototype Quality", detail: "Design, functionality and execution" },
         { param: "Presentation", detail: "Clarity and communication" },
       ],
-      prizeSummary: "₹90,000 Total Cash Prize Pool",
+      prizeSummary: "₹1,00,000 Total Cash Prize Pool",
       prizesList: [
         { label: "01 • 1st Prize", amount: "₹20,000", note: "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates" },
         { label: "02 • 2nd Prize", amount: "₹15,000", note: "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates" },
         { label: "03 • 3rd Prize", amount: "₹10,000", note: "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates" },
+        { label: "Women's Only • Top 3 Teams", amount: "₹5,000", note: "Cash Prize ₹5,000 + Product Development Internship for all 3 teams + Participation certificates" },
+        { label: "Top 15 Best Teams", amount: "₹3,000", note: "Cash Prize ₹3,000 + Product Development Internship for all 15 teams + Participation certificates" },
+        { label: "Top 230 Team of Excellence", amount: "Internship", note: "Project Internship for all 230 teams + Participation certificates" },
       ],
       whyEvent: [
         { title: "Innovation & Creativity", desc: "Explore challenges and develop original solutions using your creativity and technical knowledge." },
@@ -458,6 +520,27 @@ async function initEditionsDb() {
         );
         await client.query(
           `INSERT INTO app_meta (key, value) VALUES ('hub_v4_hackpick_shepitch_draft', 'true') ON CONFLICT (key) DO NOTHING`
+        );
+      }
+      const v5SeedDone = await client.query(`SELECT value FROM app_meta WHERE key = 'hub_v5_hackpick_1lakh_resources'`);
+      if (v5SeedDone.rows.length === 0) {
+        const hpDef = DEFAULT_EDITIONS.find((e) => e.slug === "hackpick");
+        if (hpDef) {
+          await client.query(
+            `UPDATE event_editions
+             SET rounds = $1,
+                 metadata = $2,
+                 schedule_note = $3
+             WHERE slug = 'hackpick'`,
+            [
+              JSON.stringify(hpDef.rounds || []),
+              JSON.stringify(hpDef.metadata || {}),
+              hpDef.scheduleNote,
+            ]
+          );
+        }
+        await client.query(
+          `INSERT INTO app_meta (key, value) VALUES ('hub_v5_hackpick_1lakh_resources', 'true') ON CONFLICT (key) DO NOTHING`
         );
       }
       const countRes = await client.query(`SELECT COUNT(*)::int AS cnt FROM event_editions`);

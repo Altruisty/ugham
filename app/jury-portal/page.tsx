@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import CustomSelect from "@/components/CustomSelect";
+import { UghamLoader } from "@/components/UghamLoader";
 
 const ROUND_OPTIONS = [
   { value: "Round 1 (PPT & Video Submission)", label: "Round 1: PPT & Video Submission" },
@@ -75,8 +76,8 @@ export default function JuryPortalPage() {
 
   if (loading || !jury) {
     return (
-      <main style={{ minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", fontWeight: 700 }}>
-        Loading Jury Evaluation Portal...
+      <main style={{ minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <UghamLoader label="Loading Jury Evaluation Portal..." />
       </main>
     );
   }

@@ -6039,20 +6039,20 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 }
 
 .admin-studio-body {
-  padding: 26px 28px;
+  padding: 32px 34px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
 .admin-studio-panel {
-  padding: 22px 24px;
-  border-radius: 18px;
+  padding: 26px 28px;
+  border-radius: 20px;
   background: #f8fafc;
   border: 1.5px solid #e2e8f0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .admin-studio-section-head {
@@ -6108,9 +6108,9 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
 .admin-studio-input {
   width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border-radius: 11px;
+  height: 46px;
+  padding: 0 15px;
+  border-radius: 12px;
   border: 1.5px solid #cbd5e1;
   background: #ffffff;
   color: #0f172a;
@@ -6478,7 +6478,7 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   position: relative;
   width: 112px;
   height: 112px;
-  border-radius: 50%;
+  border-radius: 18px;
   padding: 3.5px;
   background: linear-gradient(135deg, #7C3AED 0%, #C026D3 100%);
   flex-shrink: 0;
@@ -6487,7 +6487,7 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 .unstop-avatar-inner {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
+  border-radius: 15px;
   background: #f5f3ff;
   overflow: hidden;
   display: flex;
@@ -6508,10 +6508,10 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
 .unstop-card {
   background: #ffffff;
-  border-radius: 22px;
-  border: 1.5px solid #e2e8f0;
-  padding: 26px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .unstop-card-title {
@@ -6654,5 +6654,687 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
   .unstop-mini-rounds {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ── TWO-COLUMN PROFESSIONAL LOGIN + BOTTOM-BORDER INPUTS ── */
+.login-two-col-shell {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  background: #ffffff;
+  border-radius: 24px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.login-two-col-brand {
+  background: linear-gradient(135deg, #1e1b4b 0%, #3b0764 55%, #581c87 100%);
+  color: #ffffff;
+  padding: 48px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.login-two-col-form {
+  padding: 48px 44px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.login-bottom-input {
+  width: 100%;
+  height: 48px;
+  padding: 10px 38px 10px 34px;
+  border: none;
+  border-bottom: 2px solid #cbd5e1;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+  color: #0f172a;
+  outline: none;
+  box-sizing: border-box;
+  font-family: 'Inter', sans-serif;
+  transition: border-color 0.25s ease;
+}
+
+.login-bottom-input:focus {
+  border-bottom-color: #7C3AED;
+}
+
+.login-bottom-input::placeholder {
+  color: #94a3b8;
+}
+
+@media (max-width: 860px) {
+  .login-two-col-shell {
+    grid-template-columns: 1fr;
+    border-radius: 20px;
+  }
+
+  .login-two-col-brand,
+  .login-two-col-form {
+    padding: 32px 24px;
+  }
+}
+
+.portal-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 370px;
+  gap: 24px;
+  align-items: start;
+}
+
+.portal-uniform-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.portal-uniform-btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+@media (max-width: 1060px) {
+  .portal-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile dropdown menu switcher for >3 tabs */
+.ugham-desktop-menu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ugham-mobile-menu-dropdown {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .ugham-desktop-menu-tabs {
+    display: none !important;
+  }
+
+  .ugham-mobile-menu-dropdown {
+    display: block !important;
+  }
+}
+
+/* Rolling vertical digit animation for UGHAM live timers */
+@keyframes ughamDigitExitUp {
+  0% {
+    transform: translateY(0%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-105%);
+    opacity: 0;
+  }
+}
+
+@keyframes ughamDigitEnterBottom {
+  0% {
+    transform: translateY(105%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0%);
+    opacity: 1;
+  }
+}
+
+.ugham-digit-enter {
+  display: inline-block;
+  animation: ughamDigitEnterBottom 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ugham-digit-exit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: inline-block;
+  animation: ughamDigitExitUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/*
+ * From Uiverse.io by Cobp - https://uiverse.io/Cobp/popular-gecko-2
+ * MIT License, Copyright (c) Cobp (Fabio Cobb)
+ * Scoped & adapted for UGHAM Choose Your Events cards with event color themes.
+ */
+.ugham-gecko-card {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 5px;
+  border-radius: 32px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.16);
+}
+
+.ugham-gecko-card.hackpick {
+  background: linear-gradient(to top right, #1d4ed8, #2563eb 40%, #38bdf8 70%, #1e40af 100%);
+}
+
+.ugham-gecko-card.shepitch {
+  background: linear-gradient(to top right, #7c3aed, #c026d3 45%, #ec4899 75%, #6d28d9 100%);
+}
+
+.ugham-gecko-card .ugham-gecko-title-card {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  justify-content: space-between;
+  color: #ffffff;
+}
+
+.ugham-gecko-card .ugham-gecko-title-card p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ugham-gecko-card .ugham-gecko-content {
+  width: 100%;
+  background-color: #161a20;
+  border-radius: 28px;
+  color: #cbd5e1;
+  font-size: 13px;
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.ugham-gecko-card .ugham-gecko-btn {
+  padding: 13px 16px;
+  border: none;
+  width: 100%;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  transition: all 0.3s ease-in-out;
+  cursor: pointer;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.45);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ugham-gecko-card.hackpick .ugham-gecko-btn {
+  background: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+}
+
+.ugham-gecko-card.shepitch .ugham-gecko-btn {
+  background: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
+}
+
+.ugham-gecko-card .ugham-gecko-btn:hover {
+  transform: scale(1.02);
+  color: #ffffff;
+}
+
+/*
+ * From Uiverse.io by Jedi-hongbin - https://uiverse.io/Jedi-hongbin/modern-sloth-8
+ * MIT License, Copyright (c) Jedi-hongbin (hongbin)
+ * Scoped & adapted for Prev and Next event navigation buttons.
+ */
+.ugham-sloth-btn {
+  display: flex;
+  height: 3em;
+  width: 112px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  letter-spacing: 0.8px;
+  transition: all 0.2s linear;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.ugham-sloth-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ugham-sloth-btn > svg {
+  margin-right: 6px;
+  margin-left: 6px;
+  font-size: 18px;
+  transition: all 0.35s ease-in-out;
+  fill: currentColor;
+}
+
+.ugham-sloth-prev:not(:disabled):hover > svg {
+  transform: translateX(-5px);
+}
+
+.ugham-sloth-next:not(:disabled):hover > svg {
+  transform: translateX(5px);
+}
+
+.ugham-sloth-btn:not(:disabled):hover {
+  box-shadow: 6px 6px 20px #d1d5db, -6px -6px 20px #ffffff;
+  transform: translateY(-2px);
+}
+
+/*
+ * From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/new-bird-34
+ * MIT License, Copyright (c) adamgiebl (Adam Giebl)
+ * Scoped and themed to UGHAM website palette (#7C3AED - #C026D3).
+ */
+.ugham-io-button {
+  background: linear-gradient(135deg, #7C3AED 0%, #C026D3 100%);
+  color: #ffffff;
+  font-family: inherit;
+  padding: 0.35em;
+  padding-left: 1.4em;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 0.9em;
+  border: none;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-shadow: inset 0 0 1.6em -0.6em #5b21b6;
+  overflow: hidden;
+  position: relative;
+  height: 3.1em;
+  padding-right: 3.4em;
+  cursor: pointer;
+}
+
+.ugham-io-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.ugham-io-button .ugham-io-icon {
+  background: #ffffff;
+  margin-left: 1em;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.35em;
+  width: 2.35em;
+  border-radius: 0.7em;
+  box-shadow: 0.1em 0.1em 0.6em 0.15em rgba(124, 58, 237, 0.35);
+  right: 0.35em;
+  transition: all 0.3s;
+}
+
+.ugham-io-button:not(:disabled):hover .ugham-io-icon {
+  width: calc(100% - 0.7em);
+}
+
+.ugham-io-button .ugham-io-icon svg {
+  width: 1.15em;
+  transition: transform 0.3s;
+  color: #7C3AED;
+}
+
+.ugham-io-button:not(:disabled):hover .ugham-io-icon svg {
+  transform: translateX(0.1em);
+}
+
+.ugham-io-button:not(:disabled):active .ugham-io-icon {
+  transform: scale(0.95);
+}
+
+/*
+ * From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/pretty-treefrog-77
+ * MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
+ * Scoped classes for UGHAM SVG Word Loader.
+ */
+.ugham-loader-abs {
+  position: absolute;
+}
+
+.ugham-loader-ib {
+  display: inline-block;
+}
+
+.ugham-word-loader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.25em 0;
+}
+
+.ugham-word-dash {
+  animation: ughamDashArray 2s ease-in-out infinite,
+    ughamDashOffset 2s linear infinite;
+}
+
+.ugham-word-spin {
+  animation: ughamSpinDashArray 2s ease-in-out infinite,
+    ughamSpin 8s ease-in-out infinite,
+    ughamDashOffset 2s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes ughamDashArray {
+  0% {
+    stroke-dasharray: 0 1 359 0;
+  }
+  50% {
+    stroke-dasharray: 0 359 1 0;
+  }
+  100% {
+    stroke-dasharray: 359 1 0 0;
+  }
+}
+
+@keyframes ughamSpinDashArray {
+  0% {
+    stroke-dasharray: 270 90;
+  }
+  50% {
+    stroke-dasharray: 0 360;
+  }
+  100% {
+    stroke-dasharray: 270 90;
+  }
+}
+
+@keyframes ughamDashOffset {
+  0% {
+    stroke-dashoffset: 365;
+  }
+  100% {
+    stroke-dashoffset: 5;
+  }
+}
+
+@keyframes ughamSpin {
+  0% {
+    rotate: 0deg;
+  }
+  12.5%, 25% {
+    rotate: 270deg;
+  }
+  37.5%, 50% {
+    rotate: 540deg;
+  }
+  62.5%, 75% {
+    rotate: 810deg;
+  }
+  87.5%, 100% {
+    rotate: 1080deg;
+  }
+}
+
+/*
+ * From Uiverse.io by Nawsome - https://uiverse.io/Nawsome/light-husky-91
+ * MIT License, Copyright (c) Nawsome
+ * Scoped card skeleton shimmer loader.
+ */
+.ugham-card-skeleton {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  padding: 18px;
+  background-color: #f1f5f9;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ugham-card-skeleton:after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  background: linear-gradient(
+    110deg,
+    rgba(241, 245, 249, 0) 0%,
+    rgba(241, 245, 249, 0) 40%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(241, 245, 249, 0) 60%,
+    rgba(241, 245, 249, 0) 100%
+  );
+  animation: ughamSkeletonShimmer 1.2s linear infinite;
+}
+
+.ugham-sk-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.ugham-sk-wrapper > div {
+  background-color: #cbd5e1;
+  border-radius: 6px;
+}
+
+.ugham-sk-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50% !important;
+}
+
+.ugham-sk-line-1 {
+  position: absolute;
+  top: 10px;
+  left: 64px;
+  height: 11px;
+  width: 45%;
+}
+
+.ugham-sk-line-2 {
+  position: absolute;
+  top: 32px;
+  left: 64px;
+  height: 10px;
+  width: 65%;
+}
+
+.ugham-sk-line-3 {
+  position: absolute;
+  top: 66px;
+  left: 0;
+  height: 10px;
+  width: 100%;
+}
+
+.ugham-sk-line-4 {
+  position: absolute;
+  top: 90px;
+  left: 0;
+  height: 10px;
+  width: 84%;
+}
+
+@keyframes ughamSkeletonShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/*
+ * From Uiverse.io by fthisilak - https://uiverse.io/fthisilak/bitter-termite-36
+ * MIT License, Copyright (c) fthisilak (Apollo Palette)
+ * Scoped & adapted to UGHAM website theme (#7C3AED -> #C026D3).
+ */
+.ugham-pay-btn {
+  position: relative;
+  width: 100%;
+  padding: 15px 24px;
+  font-size: 16px;
+  background: linear-gradient(135deg, #7C3AED 0%, #C026D3 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition: all 0.3s ease;
+}
+
+.ugham-pay-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ugham-pay-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(124, 58, 237, 0.35);
+}
+
+.ugham-pay-btn .ugham-pay-icon-container {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.ugham-pay-btn .ugham-pay-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  color: #ffffff;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ugham-pay-btn .ugham-pay-default-icon {
+  opacity: 1;
+  visibility: visible;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-icon {
+  animation: none;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-wallet {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-card {
+  animation: ughamPayIconRotate 2.5s infinite;
+  animation-delay: 0s;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-payment {
+  animation: ughamPayIconRotate 2.5s infinite;
+  animation-delay: 0.5s;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-dollar {
+  animation: ughamPayIconRotate 2.5s infinite;
+  animation-delay: 1s;
+}
+
+.ugham-pay-btn:not(:disabled):hover .ugham-pay-check {
+  animation: ughamPayIconRotate 2.5s infinite;
+  animation-delay: 1.5s;
+}
+
+.ugham-pay-btn:not(:disabled):active .ugham-pay-icon {
+  animation: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.ugham-pay-btn:not(:disabled):active .ugham-pay-check {
+  animation: ughamPayCheckAppear 0.6s ease forwards;
+  visibility: visible;
+  color: #fde047;
+}
+
+.ugham-pay-btn .ugham-pay-text {
+  font-weight: 700;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@keyframes ughamPayIconRotate {
+  0% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px) scale(0.5);
+  }
+  5% {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  15% {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px) scale(0.5);
+  }
+}
+
+@keyframes ughamPayCheckAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-45deg);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.2) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
