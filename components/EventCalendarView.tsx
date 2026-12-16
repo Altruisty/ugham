@@ -200,7 +200,11 @@ export default function EventCalendarView({
             <div
               key={cell.ymd}
               style={{ position: "relative" }}
-              onMouseEnter={() => isMarked && setHoveredYmd(cell.ymd)}
+              onMouseEnter={() => {
+                if (isMarked && typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) {
+                  setHoveredYmd(cell.ymd);
+                }
+              }}
               onMouseLeave={() => setHoveredYmd(null)}
             >
               <button
@@ -299,9 +303,29 @@ export default function EventCalendarView({
                     <span style={{ fontSize: "10px", fontWeight: 800, color: "#f0abfc", textTransform: "uppercase", letterSpacing: "0.06em" }}>
                       {cell.ymd} • Purpose
                     </span>
-                    {isClicked && (
-                      <span style={{ fontSize: "11px", fontWeight: 800, color: "#cbd5e1" }}>✕</span>
-                    )}
+                    <button
+                      type="button"
+                      aria-label="Close popup"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setClickedYmd(null);
+                        setHoveredYmd(null);
+                      }}
+                      style={{
+                        background: "rgba(255,255,255,0.12)",
+                        border: "none",
+                        borderRadius: "6px",
+                        color: "#ffffff",
+                        fontSize: "12px",
+                        fontWeight: 800,
+                        padding: "3px 7px",
+                        cursor: "pointer",
+                        lineHeight: 1,
+                      }}
+                    >
+                      ✕
+                    </button>
                   </div>
                   {items.map((it) => (
                     <div key={it.id} style={{ fontSize: "12px", lineHeight: 1.4, marginTop: "4px" }}>

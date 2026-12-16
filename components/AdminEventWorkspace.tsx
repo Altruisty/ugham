@@ -428,7 +428,15 @@ export default function AdminEventWorkspace({
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {/* Mobile Event Section Dropdown at the very top (no other events/menus) */}
+      <MobileMenuDropdown
+        options={NAV_ITEMS}
+        value={subTab}
+        onChange={(val) => setSubTab(val as EventSubTab)}
+        label={`${brandLabel} Management Section`}
+      />
+
       {/* Event Hero Summary Banner */}
       <div
         style={{
@@ -574,6 +582,13 @@ export default function AdminEventWorkspace({
           </div>
         </div>
 
+        {/* Big Live Sequential Round Timer at Top */}
+        <SequentialEventTimer
+          phases={scope === "hackpick" ? HACKPICK_PHASES : SHEPITCH_PHASES}
+          size="lg"
+          accentColor={accentHex}
+        />
+
         {/* Unlaunched Draft Banner (ShePitch before Admin launches) */}
         {currentPrimaryEdition && currentPrimaryEdition.status === "draft" && (
           <div
@@ -657,20 +672,7 @@ export default function AdminEventWorkspace({
           </div>
         </div>
 
-        {/* Live Sequential Round Timer */}
-        <SequentialEventTimer
-          phases={scope === "hackpick" ? HACKPICK_PHASES : SHEPITCH_PHASES}
-          size="md"
-          accentColor={accentHex}
-        />
-
-        {/* Clean Responsive Inner Sub-Tabs */}
-        <MobileMenuDropdown
-          options={NAV_ITEMS}
-          value={subTab}
-          onChange={(val) => setSubTab(val as EventSubTab)}
-          label={`${brandLabel} Management Section`}
-        />
+        {/* Desktop Inline Section Sub-Tabs (Mobile Dropdown positioned at top) */}
         <div className="ugham-desktop-menu-tabs hide-scrollbar" style={{ gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
           {NAV_ITEMS.map((item) => {
             const active = subTab === item.id;

@@ -579,6 +579,7 @@ export default function ParticipantPortalPage() {
 
   return (
     <main
+      className="portal-main-shell"
       style={{
         minHeight: "100vh",
         background: "#f8fafc",
@@ -598,6 +599,7 @@ export default function ParticipantPortalPage() {
           <div className="step-animate-in" style={{ display: "flex", flexDirection: "column", gap: "26px" }}>
             {/* Expanded Hero Welcome Box with Right-Side Visual Panel */}
             <div
+              className="portal-hero-card"
               style={{
                 background: "linear-gradient(135deg, #1e1b4b 0%, #0f172a 60%, #170e36 100%)",
                 borderRadius: "26px",
@@ -608,6 +610,8 @@ export default function ParticipantPortalPage() {
                 position: "relative",
                 overflow: "hidden",
                 border: "1px solid rgba(167, 139, 250, 0.2)",
+                width: "100%",
+                boxSizing: "border-box",
               }}
             >
               <div className="portal-welcome-hero-grid">
@@ -1432,12 +1436,15 @@ export default function ParticipantPortalPage() {
                   return (
                     <div
                       key={reg.id}
+                      className="portal-activities-card"
                       style={{
                         background: "#ffffff",
                         borderRadius: "24px",
                         border: "1.5px solid #e2e8f0",
                         boxShadow: "0 8px 30px rgba(15, 23, 42, 0.04)",
                         padding: "clamp(18px, 4vw, 32px)",
+                        width: "100%",
+                        boxSizing: "border-box",
                       }}
                     >
                       {/* Event Summary Header */}

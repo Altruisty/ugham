@@ -33,33 +33,33 @@ export const SHEPITCH_PHASES: EventPhaseItem[] = [
   { label: "Grand Finale Starts In", targetIso: "2027-04-12T09:00:00+05:30" },
 ];
 
-function RollingTimerUnit({
-  value,
+function SingleRollingDigit({
+  char,
   minHeight = "1.25em",
   color,
   fontSize,
   fontWeight = 900,
 }: {
-  value: string;
+  char: string;
   minHeight?: string;
   color: string;
   fontSize: string;
   fontWeight?: number;
 }) {
-  const prevRef = useRef<string>(value);
+  const prevRef = useRef<string>(char);
   const [animState, setAnimState] = useState<{ curr: string; prev: string | null; tick: number }>({
-    curr: value,
+    curr: char,
     prev: null,
     tick: 0,
   });
 
   useEffect(() => {
-    if (prevRef.current !== value) {
+    if (prevRef.current !== char) {
       const oldVal = prevRef.current;
-      prevRef.current = value;
-      setAnimState((s) => ({ curr: value, prev: oldVal, tick: s.tick + 1 }));
+      prevRef.current = char;
+      setAnimState((s) => ({ curr: char, prev: oldVal, tick: s.tick + 1 }));
     }
-  }, [value]);
+  }, [char]);
 
   return (
     <span
@@ -76,7 +76,8 @@ function RollingTimerUnit({
         fontWeight,
         color,
         fontVariantNumeric: "tabular-nums",
-        minWidth: "1.6em",
+        minWidth: "0.68em",
+        textAlign: "center",
       }}
     >
       {animState.prev !== null && (
@@ -87,6 +88,35 @@ function RollingTimerUnit({
       <span key={`in-${animState.tick}`} className={animState.tick > 0 ? "ugham-digit-enter" : undefined}>
         {animState.curr}
       </span>
+    </span>
+  );
+}
+
+function RollingTimerUnit({
+  value,
+  minHeight = "1.25em",
+  color,
+  fontSize,
+  fontWeight = 900,
+}: {
+  value: string;
+  minHeight?: string;
+  color: string;
+  fontSize: string;
+  fontWeight?: number;
+}) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+      {value.split("").map((ch, idx) => (
+        <SingleRollingDigit
+          key={idx}
+          char={ch}
+          minHeight={minHeight}
+          color={color}
+          fontSize={fontSize}
+          fontWeight={fontWeight}
+        />
+      ))}
     </span>
   );
 }
@@ -139,7 +169,7 @@ export default function RoundCountdown({
     return (
       <div
         style={{
-          padding: "18px 22px",
+          padding: "clamp(14px, 3vw, 20px) clamp(14px, 3vw, 22px)",
           borderRadius: "18px",
           background: darkSurface ? "rgba(255, 255, 255, 0.06)" : "#f8fafc",
           border: darkSurface ? `1.5px solid ${accentColor}55` : `1.5px solid ${accentColor}33`,
@@ -147,10 +177,12 @@ export default function RoundCountdown({
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "wrap",
-          gap: "16px",
+          gap: "14px",
+          width: "100%",
+          boxSizing: "border-box",
         }}
       >
-        <div>
+        <div style={{ flex: "1 1 180px", minWidth: 0 }}>
           <span
             style={{
               fontSize: "10.5px",
@@ -164,13 +196,17 @@ export default function RoundCountdown({
           >
             LIVE UPCOMING COUNTDOWN
           </span>
-          <strong style={{ fontSize: "16.5px", color: darkSurface ? "#ffffff" : "#0f172a" }}>{label}</strong>
+          <strong style={{ fontSize: "clamp(15px, 3.2vw, 17.5px)", color: darkSurface ? "#ffffff" : "#0f172a" }}>{label}</strong>
         </div>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(66px, 1fr))",
-            gap: "10px",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gap: "8px",
+            flex: "1 1 260px",
+            width: "100%",
+            maxWidth: "390px",
+            boxSizing: "border-box",
           }}
         >
           {[
@@ -182,18 +218,19 @@ export default function RoundCountdown({
             <div
               key={u.unit}
               style={{
-                padding: "10px 10px",
+                padding: "clamp(8px, 2vw, 11px) 4px",
                 borderRadius: "12px",
-                background: darkSurface ? "rgba(15, 23, 42, 0.72)" : "#ffffff",
+                background: darkSurface ? "rgba(15, 23, 42, 0.78)" : "#ffffff",
                 border: darkSurface ? "1px solid rgba(255, 255, 255, 0.16)" : "1px solid #e2e8f0",
                 textAlign: "center",
                 boxShadow: darkSurface ? "none" : "0 4px 12px rgba(15, 23, 42, 0.04)",
+                minWidth: 0,
               }}
             >
-              <RollingTimerUnit value={u.val} fontSize="28px" color={accentColor} />
+              <RollingTimerUnit value={u.val} fontSize="clamp(20px, 4.8vw, 30px)" color={accentColor} />
               <div
                 style={{
-                  fontSize: "10px",
+                  fontSize: "9.5px",
                   fontWeight: 700,
                   color: darkSurface ? "#94a3b8" : "#64748b",
                   textTransform: "uppercase",
@@ -251,15 +288,17 @@ export default function RoundCountdown({
         alignItems: "center",
         justifyContent: "space-between",
         flexWrap: "wrap",
-        gap: "12px",
-        padding: "12px 16px",
+        gap: "10px",
+        padding: "12px 14px",
         borderRadius: "14px",
         background: darkSurface ? "rgba(255,255,255,0.07)" : "#ffffff",
         border: darkSurface ? "1px solid rgba(255,255,255,0.16)" : "1px solid #e2e8f0",
+        width: "100%",
+        boxSizing: "border-box",
       }}
     >
       <span style={{ fontSize: "13px", fontWeight: 700, color: darkSurface ? "#e2e8f0" : "#334155" }}>{label}</span>
-      <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
         {[
           { val: pad(remaining.d), unit: "D" },
           { val: pad(remaining.h), unit: "H" },
@@ -272,7 +311,7 @@ export default function RoundCountdown({
               display: "inline-flex",
               alignItems: "center",
               gap: "3px",
-              padding: "6px 10px",
+              padding: "6px 9px",
               borderRadius: "9px",
               background: darkSurface ? "rgba(15, 23, 42, 0.7)" : "#faf5ff",
               border: darkSurface ? "1px solid rgba(255,255,255,0.16)" : "1px solid #e9d5ff",

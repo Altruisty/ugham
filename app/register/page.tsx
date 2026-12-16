@@ -431,6 +431,7 @@ function RegisterContent() {
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
 
       <section
+        className="register-page-section"
         style={{
           padding: "140px 0 110px",
           background: isShepitch
@@ -461,6 +462,7 @@ function RegisterContent() {
               ← Back to Events Hub
             </Link>
             <span
+              className="register-top-event-pill"
               style={{
                 fontSize: "11.5px",
                 fontWeight: 800,

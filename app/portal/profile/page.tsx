@@ -1603,7 +1603,11 @@ export default function StudentProfilePage() {
                             <div
                               key={iso}
                               style={{ position: "relative" }}
-                              onMouseEnter={() => hasItems && setHoveredCalIso(iso)}
+                              onMouseEnter={() => {
+                                if (hasItems && typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) {
+                                  setHoveredCalIso(iso);
+                                }
+                              }}
                               onMouseLeave={() => setHoveredCalIso(null)}
                             >
                               <button
@@ -1664,7 +1668,29 @@ export default function StudentProfilePage() {
                                     <span style={{ fontSize: "10px", fontWeight: 800, color: "#f0abfc", textTransform: "uppercase" }}>
                                       {iso} • Purpose
                                     </span>
-                                    {isClk && <span style={{ fontSize: "11px", fontWeight: 800, color: "#cbd5e1" }}>✕</span>}
+                                    <button
+                                      type="button"
+                                      aria-label="Close popup"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setClickedCalIso(null);
+                                        setHoveredCalIso(null);
+                                      }}
+                                      style={{
+                                        background: "rgba(255,255,255,0.12)",
+                                        border: "none",
+                                        borderRadius: "6px",
+                                        color: "#ffffff",
+                                        fontSize: "12px",
+                                        fontWeight: 800,
+                                        padding: "3px 7px",
+                                        cursor: "pointer",
+                                        lineHeight: 1,
+                                      }}
+                                    >
+                                      ✕
+                                    </button>
                                   </div>
                                   {dayItems.map((it) => (
                                     <div key={it.id} style={{ fontSize: "12px", marginTop: "3px", lineHeight: 1.35 }}>

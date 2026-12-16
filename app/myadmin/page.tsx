@@ -11,7 +11,6 @@ import type { SupportQueryRecord } from "@/lib/support";
 import AdminEventWorkspace, { matchesEventSeries } from "@/components/AdminEventWorkspace";
 import AdminFeedbackManager from "@/components/AdminFeedbackManager";
 import AdminReviewsManager from "@/components/AdminReviewsManager";
-import MobileMenuDropdown from "@/components/MobileMenuDropdown";
 import { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
 import type { JuryCredentialRecord } from "@/lib/juries";
 
@@ -2030,9 +2029,9 @@ export default function MyAdminPage() {
                     : activeTab === "reviews"
                     ? "REVIEWS DESK"
                     : activeTab === "shepitch"
-                    ? "SHEPITCH EVENT"
+                    ? "SHEPITCH"
                     : activeTab === "hackpick"
-                    ? currentHackPickTitle.toUpperCase()
+                    ? "HACKPICK"
                     : activeTab.toUpperCase()}
                 </div>
               </div>
@@ -2057,7 +2056,7 @@ export default function MyAdminPage() {
                 </div>
               </button>
 
-              {/* Menu 2: HackPick First (Brand on top + Edition below) */}
+              {/* Menu 2: HackPick First (strictly HackPick menu label) */}
               <button
                 type="button"
                 onClick={() => setActiveTab("hackpick")}
@@ -2074,12 +2073,7 @@ export default function MyAdminPage() {
                     <path d="M2 17l10 5 10-5"></path>
                     <path d="M2 12l10 5 10-5"></path>
                   </svg>
-                  <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
-                    <span style={{ fontWeight: 800 }}>HackPick</span>
-                    <span style={{ fontSize: "10.5px", fontWeight: 600, opacity: 0.78 }}>
-                      {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
-                    </span>
-                  </div>
+                  <span style={{ fontWeight: 800 }}>HackPick</span>
                 </div>
                 <span className="admin-nav-badge">
                   {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
@@ -2288,14 +2282,14 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
-                {/* 2. HackPick Event (First) */}
+                {/* 2. HackPick Event (First - strictly HackPick menu label) */}
                 <button
                   type="button"
                   onClick={() => { setActiveTab("hackpick"); setMobileMenuOpen(false); }}
                   className={`admin-speed-dial-pill ${activeTab === "hackpick" ? "active" : ""}`}
                   style={{ animationDelay: "0.19s" }}
                 >
-                  <span className="speed-dial-label">{currentHackPickTitle}</span>
+                  <span className="speed-dial-label">HackPick</span>
                   <span className="speed-dial-badge">
                     {visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length}
                   </span>
@@ -2419,26 +2413,6 @@ export default function MyAdminPage() {
 
           {/* ── MAIN CONTENT AREA ── */}
           <main style={{ minWidth: 0 }}>
-            <MobileMenuDropdown
-              options={[
-                { id: "overview", label: "Overview & Metrics" },
-                { id: "hackpick", label: "HackPick", badge: visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "hackpick")).length },
-                { id: "shepitch", label: "ShePitch Event", badge: visibleRegistrations.filter((r) => matchesEventSeries(r.event_name, "shepitch_chennai") || matchesEventSeries(r.event_name, "shepitch_coimbatore")).length },
-                { id: "support-queries", label: "Support Desk", badge: openSupportCount },
-                { id: "feedback", label: "Feedback Desk" },
-                { id: "reviews", label: "Reviews Desk" },
-                { id: "brevo-db", label: "Brevo Mail & Database" },
-                { id: "warning", label: "Warning Zone" },
-              ]}
-              value={activeTab}
-              onChange={(val) => {
-                setActiveTab(val as any);
-                if (val === "support-queries") fetchSupportQueries();
-                if (val === "brevo-db") fetchSmtpStatus();
-                if (val === "warning") setWarningSelectedIds([]);
-              }}
-              label="Admin Desk Workspace"
-            />
             {/* Header Title & Quick Actions */}
             <div
               style={{

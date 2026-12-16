@@ -6757,7 +6757,54 @@ div:not(#registration-form):has(+ .cta-contact-strip),
 
 @media (max-width: 1060px) {
   .portal-two-col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .portal-main-shell {
+    padding: 118px 12px 64px !important;
+  }
+
+  .portal-hero-card {
+    padding: 20px 14px !important;
+    border-radius: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .portal-activities-card {
+    padding: 18px 14px !important;
+    border-radius: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .portal-welcome-hero-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px !important;
+  }
+
+  .portal-welcome-hero-grid > div,
+  .portal-two-col > div {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .register-page-section {
+    padding: 146px 0 80px !important;
+  }
+
+  .register-top-event-pill {
+    display: none !important;
+  }
+
+  .ugham-gecko-card .ugham-gecko-content {
+    padding: 20px 15px !important;
   }
 }
 
