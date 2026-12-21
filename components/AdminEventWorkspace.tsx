@@ -1,21 +1,31 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import CustomSelect from "@/components/CustomSelect";
 import AnimatedCheckbox from "@/components/AnimatedCheckbox";
 import MobileMenuDropdown from "@/components/MobileMenuDropdown";
 import { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
-import type { RegistrationRecord } from "@/lib/db";
+import AdminRefundsTab from "@/components/admin/AdminRefundsTab";
+import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
+import AdminCertificatesTab from "@/components/admin/AdminCertificatesTab";
+import AdminProblemsTab from "@/components/admin/AdminProblemsTab";
+import AdminAttendanceTab from "@/components/admin/AdminAttendanceTab";
+import type { RegistrationRecord, RefundRequestRecord } from "@/lib/db";
 import type { EventEditionRecord } from "@/lib/editions";
 import type { JuryCredentialRecord } from "@/lib/juries";
 
 type EventSubTab =
   | "registrations"
   | "payments"
+  | "refunds"
   | "colleges"
   | "teams"
+  | "attendance"
+  | "documents"
+  | "certificates"
+  | "problems"
   | "emails"
   | "juries"
   | "edition";
@@ -129,9 +139,63 @@ export default function AdminEventWorkspace({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [revealedPass, setRevealedPass] = useState<Record<string, boolean>>({});
 
-  // Teams & Rounds sub-view
-  const [teamsView, setTeamsView] = useState<"statuses" | "links">("statuses");
+  // Teams & Rounds unified modal state
   const [teamCategoryFilter, setTeamCategoryFilter] = useState<"all" | "Regular Team" | "Women's Only Team">("all");
+  const [regViewMode, setRegViewMode] = useState<"active" | "refunded">("active");
+  const [paymentsViewMode, setPaymentsViewMode] = useState<"active" | "refunded">("active");
+  const [modalTeam, setModalTeam] = useState<RegistrationRecord | null>(null);
+  const [slotTimeDraft, setSlotTimeDraft] = useState("");
+  const [juryNameDraft, setJuryNameDraft] = useState("");
+  const [roomNameDraft, setRoomNameDraft] = useState("");
+  const [tableNumberDraft, setTableNumberDraft] = useState("");
+  const [juryFeedbackDraft, setJuryFeedbackDraft] = useState("");
+  const [internshipNoteDraft, setInternshipNoteDraft] = useState("");
+  const [savingAllotment, setSavingAllotment] = useState(false);
+  const [allotmentSavedMsg, setAllotmentSavedMsg] = useState("");
+
+  // Refunds list state
+  const [refunds, setRefunds] = useState<RefundRequestRecord[]>([]);
+  const loadRefunds = async () => {
+    try {
+      const res = await fetch("/api/admin/refunds");
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.refunds)) setRefunds(data.refunds);
+    } catch {}
+  };
+
+  // Quick WhatsApp Group Link editor at top of workspace
+  const [whatsappLinkDraft, setWhatsappLinkDraft] = useState("");
+  const [savingWhatsapp, setSavingWhatsapp] = useState(false);
+  const [whatsappMsg, setWhatsappMsg] = useState("");
+
+  useEffect(() => {
+    void loadRefunds();
+  }, [scope]);
+
+  useEffect(() => {
+    const sorted = [...editions]
+      .filter((ed) => ed.series === scope || matchesEventSeries(ed.slug, scope))
+      .sort((a, b) => (b.editionNumber || 0) - (a.editionNumber || 0));
+    const best =
+      sorted.find((e) => e.status === "active") ||
+      sorted.find((e) => e.status === "draft" || e.status === "upcoming") ||
+      sorted[0];
+    setWhatsappLinkDraft(best?.whatsappLink || "");
+    setWhatsappMsg("");
+  }, [editions, scope]);
+
+  useEffect(() => {
+    if (modalTeam) {
+      const latest = registrations.find((r) => r.id === modalTeam.id) || modalTeam;
+      setSlotTimeDraft(latest.presentation_schedule?.slotTime || "");
+      setJuryNameDraft(latest.presentation_schedule?.juryName || "");
+      setRoomNameDraft(latest.presentation_schedule?.roomName || "");
+      setTableNumberDraft(latest.presentation_schedule?.tableNumber || "");
+      setJuryFeedbackDraft(latest.jury_feedback || "");
+      setInternshipNoteDraft(latest.internship_reason || "");
+      setAllotmentSavedMsg("");
+    }
+  }, [modalTeam?.id]);
 
   // Juries login form state
   const [juryName, setJuryName] = useState("");
@@ -417,11 +481,36 @@ export default function AdminEventWorkspace({
     XLSX.writeFile(wb, `Ugham_${scope}_${kind}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
+  const scopedRefunds = useMemo(
+    () => refunds.filter((rf) => matchesEventSeries(rf.eventName, scope)),
+    [refunds, scope]
+  );
+
+  const activeScopedRegs = useMemo(
+    () => scopedRegistrations.filter((r) => r.refund_status !== "refunded"),
+    [scopedRegistrations]
+  );
+
+  const refundedScopedRegs = useMemo(
+    () => scopedRegistrations.filter((r) => r.refund_status === "refunded"),
+    [scopedRegistrations]
+  );
+
+  const totalRefundedAmount = useMemo(
+    () => scopedRefunds.filter((rf) => rf.status === "refunded").reduce((s, x) => s + (x.amount || 0), 0),
+    [scopedRefunds]
+  );
+
   const NAV_ITEMS: Array<{ id: EventSubTab; label: string; badge?: string | number }> = [
-    { id: "registrations", label: "Registrations", badge: scopedRegistrations.length },
+    { id: "registrations", label: "Registrations", badge: activeScopedRegs.length },
     { id: "payments", label: "Payments", badge: `₹${totalRevenue}` },
+    { id: "refunds", label: "Refunds", badge: scopedRefunds.filter((x) => x.status === "pending").length },
     { id: "colleges", label: "Colleges", badge: participatingColleges.length },
-    { id: "teams", label: "Teams & Rounds", badge: scopedRegistrations.length },
+    { id: "teams", label: "Teams & Rounds", badge: activeScopedRegs.length },
+    { id: "attendance", label: "Attendance Check-In", badge: activeScopedRegs.filter((r) => r.attendance_checked_in).length },
+    { id: "documents", label: "Documents Upload" },
+    { id: "certificates", label: "Certificates" },
+    { id: "problems", label: "Problems & Domains" },
     { id: "emails", label: "Emails Sent", badge: `${sentEmailCount}/${scopedEmails.length}` },
     { id: "juries", label: "Juries Logins", badge: scopedJuries.length },
     { id: "edition", label: "Event Edition", badge: scopedEditions.length },
@@ -452,64 +541,13 @@ export default function AdminEventWorkspace({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
           <div>
-            <span
-              style={{
-                display: "inline-block",
-                fontSize: "10.5px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                padding: "4px 10px",
-                borderRadius: "999px",
-                background: accentGrad,
-                color: "#ffffff",
-                marginBottom: "6px",
-              }}
-            >
-              EVENT MANAGEMENT WORKSPACE
-            </span>
-            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, margin: 0, color: "#0f172a", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", lineHeight: 1.15 }}>
-              <span>{brandLabel}</span>
-              {currentPrimaryEdition && (
-                <span
-                  style={{
-                    fontSize: "10.5px",
-                    fontWeight: 800,
-                    padding: "3px 10px",
-                    borderRadius: "999px",
-                    textTransform: "uppercase",
-                    background:
-                      currentPrimaryEdition.status === "active"
-                        ? "rgba(16, 185, 129, 0.12)"
-                        : currentPrimaryEdition.status === "draft"
-                        ? "rgba(245, 158, 11, 0.14)"
-                        : softTint,
-                    color:
-                      currentPrimaryEdition.status === "active"
-                        ? "#059669"
-                        : currentPrimaryEdition.status === "draft"
-                        ? "#b45309"
-                        : accentHex,
-                    border:
-                      currentPrimaryEdition.status === "active"
-                        ? "1px solid rgba(16, 185, 129, 0.35)"
-                        : currentPrimaryEdition.status === "draft"
-                        ? "1px solid rgba(245, 158, 11, 0.35)"
-                        : `1px solid ${softBorder}`,
-                  }}
-                >
-                  {currentPrimaryEdition.status === "draft"
-                    ? "Draft • Not Live on Events Hub"
-                    : currentPrimaryEdition.status === "active"
-                    ? "Live on Events Hub"
-                    : currentPrimaryEdition.status}
-                </span>
-              )}
+            <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(34px, 5vw, 48px)", fontWeight: 900, margin: 0, color: "#0f172a", lineHeight: 1.05, letterSpacing: "-0.02em" }}>
+              {brandLabel}
             </h2>
-            <div style={{ fontSize: "13.5px", fontWeight: 800, color: accentHex, marginTop: "3px" }}>
+            <div style={{ fontSize: "17px", fontWeight: 800, color: accentHex, marginTop: "6px" }}>
               {editionSubLabel}
             </div>
-            <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>{subtitle}</p>
+            <p style={{ margin: "4px 0 0", fontSize: "13.5px", color: "#64748b" }}>{subtitle}</p>
           </div>
 
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -588,6 +626,103 @@ export default function AdminEventWorkspace({
           size="lg"
           accentColor={accentHex}
         />
+
+        {/* Big, Premium WhatsApp Group Link Update Bar at Top */}
+        {currentPrimaryEdition && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!whatsappLinkDraft.trim()) return;
+              setSavingWhatsapp(true);
+              setWhatsappMsg("");
+              try {
+                const updated: EventEditionRecord = {
+                  ...currentPrimaryEdition,
+                  whatsappLink: whatsappLinkDraft.trim(),
+                };
+                const res = await fetch("/api/events/editions", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(updated),
+                });
+                if (res.ok) {
+                  setWhatsappMsg("WhatsApp group link updated live in Student Portal!");
+                  await onRefreshAll();
+                } else {
+                  alert("Failed updating WhatsApp link.");
+                }
+              } finally {
+                setSavingWhatsapp(false);
+              }
+            }}
+            style={{
+              padding: "16px 20px",
+              borderRadius: "16px",
+              background: softTint,
+              border: `1.5px solid ${softBorder}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "12px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: "1 1 280px", minWidth: 0 }}>
+              <div
+                style={{
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "12px",
+                  background: accentGrad,
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <label style={{ fontSize: "11px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "4px" }}>
+                  Official {brandLabel} WhatsApp Group Link
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={whatsappLinkDraft}
+                  onChange={(e) => setWhatsappLinkDraft(e.target.value)}
+                  placeholder="https://chat.whatsapp.com/..."
+                  className="admin-studio-input"
+                  style={{ height: "42px", background: "#ffffff", width: "100%" }}
+                />
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}>
+              <button
+                type="submit"
+                disabled={savingWhatsapp}
+                style={{
+                  height: "44px",
+                  padding: "0 22px",
+                  borderRadius: "11px",
+                  border: "none",
+                  background: accentGrad,
+                  color: "#ffffff",
+                  fontSize: "13.5px",
+                  fontWeight: 800,
+                  cursor: savingWhatsapp ? "wait" : "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {savingWhatsapp ? "Saving Link..." : "Update WhatsApp Link ✓"}
+              </button>
+              {whatsappMsg && <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#059669" }}>✓ {whatsappMsg}</span>}
+            </div>
+          </form>
+        )}
 
         {/* Unlaunched Draft Banner (ShePitch before Admin launches) */}
         {currentPrimaryEdition && currentPrimaryEdition.status === "draft" && (
@@ -720,180 +855,297 @@ export default function AdminEventWorkspace({
       {/* Inline Event Edition Studio when Editing/Launching from inside this Event */}
       {editionStudioNode}
 
-      {/* ── SUB-TAB 1: REGISTRATIONS ── */}
-      {subTab === "registrations" && (
+      {/* ── SUB-TAB 1: REGISTRATIONS (BIG CLEAR RECTANGULAR BOXES + RIGHT PAYMENT BOX + REFUNDED TOGGLE) ── */}
+      {subTab === "registrations" && (() => {
+        const baseList = regViewMode === "active" ? filteredRegs.filter((r) => r.refund_status !== "refunded") : filteredRegs.filter((r) => r.refund_status === "refunded");
+        return (
+          <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", flex: "1 1 320px" }}>
+                <input
+                  type="text"
+                  className="admin-studio-input"
+                  placeholder={`Search squads, colleges, phone, IDs...`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{ maxWidth: "300px" }}
+                />
+                {scope === "hackpick" && (
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {(["all", "Regular Team", "Women's Only Team"] as const).map((catOpt) => {
+                      const active = teamCategoryFilter === catOpt;
+                      const isWomen = catOpt === "Women's Only Team";
+                      const isReg = catOpt === "Regular Team";
+                      return (
+                        <button
+                          key={catOpt}
+                          type="button"
+                          onClick={() => setTeamCategoryFilter(catOpt)}
+                          className="admin-studio-btn sm"
+                          style={
+                            active
+                              ? {
+                                  background: isWomen ? "#EC4899" : isReg ? "#2563EB" : accentGrad,
+                                  borderColor: "transparent",
+                                  color: "#ffffff",
+                                }
+                              : undefined
+                          }
+                        >
+                          {catOpt === "all" ? "All Categories" : catOpt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="admin-studio-btn sm"
+                  onClick={() => setRegViewMode("active")}
+                  style={regViewMode === "active" ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" } : undefined}
+                >
+                  Active Teams ({activeScopedRegs.length})
+                </button>
+                <button
+                  type="button"
+                  className="admin-studio-btn sm"
+                  onClick={() => setRegViewMode("refunded")}
+                  style={regViewMode === "refunded" ? { background: "#059669", borderColor: "transparent", color: "#ffffff" } : undefined}
+                >
+                  Refunded Teams ({refundedScopedRegs.length})
+                </button>
+                <button type="button" className="admin-studio-btn sm" onClick={() => handleExportScopedExcel("registrations")}>
+                  Export (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            {baseList.length === 0 ? (
+              <div style={{ padding: "42px 20px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px", border: "1.5px dashed #cbd5e1" }}>
+                {regViewMode === "active"
+                  ? `No active squad registrations recorded for ${title}.`
+                  : `No refunded teams in ${title} yet.`}
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                {baseList.map((reg) => {
+                  const isHp = scope === "hackpick";
+                  const isWomen = reg.team_category === "Women's Only Team";
+                  const isRefunded = reg.refund_status === "refunded";
+                  const rowBg = isRefunded ? "#f0fdf4" : isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
+                  const rowBorder = isRefunded ? "#86efac" : isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
+                  const catColor = isWomen ? "#be185d" : "#1d4ed8";
+                  const memberList = Array.isArray(reg.members) && reg.members.length > 0
+                    ? reg.members
+                    : [{ name: reg.leader_name, email: reg.leader_email, phone: reg.mobile, role: "Leader" as const }];
+
+                  return (
+                    <div
+                      key={reg.id}
+                      style={{
+                        borderRadius: "14px",
+                        border: `1.5px solid ${rowBorder}`,
+                        background: rowBg,
+                        padding: "20px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "16px",
+                        fontFamily: "'Inter', sans-serif",
+                      }}
+                    >
+                      {/* Top Flexbox: Team Identity Left + Payment Box Right Corner */}
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
+                        <div style={{ flex: "1 1 300px", minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
+                            <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a" }}>
+                              {reg.team_name}
+                            </strong>
+                            <code style={{ fontSize: "12px", fontWeight: 800, color: isHp ? catColor : accentHex, background: "#ffffff", border: `1px solid ${rowBorder}`, padding: "3px 9px", borderRadius: "6px" }}>
+                              {reg.id}
+                            </code>
+                            {isHp && (
+                              <span style={{ fontSize: "11px", fontWeight: 800, padding: "3px 10px", borderRadius: "6px", background: isWomen ? "#EC4899" : "#2563EB", color: "#ffffff" }}>
+                                {reg.team_category || "Regular Team"}
+                              </span>
+                            )}
+                            {reg.team_code && (
+                              <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "3px 9px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#334155" }}>
+                                Code: {reg.team_code}
+                              </span>
+                            )}
+                            <span style={{ fontSize: "11px", fontWeight: 800, padding: "3px 9px", borderRadius: "6px", background: reg.email_status === "sent" ? "#f3e8ff" : "#fef2f2", color: reg.email_status === "sent" ? "#7C3AED" : "#dc2626" }}>
+                              Email: {(reg.email_status || "sent").toUpperCase()}
+                            </span>
+                            {isRefunded && (
+                              <span style={{ fontSize: "11px", fontWeight: 800, padding: "3px 10px", borderRadius: "6px", background: "#059669", color: "#ffffff" }}>
+                                REFUNDED
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: "14px", color: "#334155", fontWeight: 600, display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>
+                            <span>College: <strong style={{ color: "#0f172a" }}>{reg.college_name}</strong></span>
+                            <span>Domain: <strong style={{ color: "#0f172a" }}>{reg.domain}</strong></span>
+                            <span>Year &amp; Dept: <strong style={{ color: "#0f172a" }}>{reg.year_of_study} • {reg.department}</strong></span>
+                          </div>
+                        </div>
+
+                        {/* Payment Rectangular Box Anchored in Right Corner */}
+                        <div
+                          style={{
+                            minWidth: "175px",
+                            padding: "12px 16px",
+                            borderRadius: "10px",
+                            background: "#ffffff",
+                            border: isRefunded ? "1.5px solid #86efac" : `1.5px solid ${rowBorder}`,
+                            textAlign: "right",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <div style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                            {isRefunded ? "Amount Refunded" : "Payment Verified"}
+                          </div>
+                          <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#059669", lineHeight: 1.15 }}>
+                            ₹{isRefunded ? (reg.refund_amount || reg.amount_paid) : reg.amount_paid}
+                          </div>
+                          <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace", marginTop: "2px", wordBreak: "break-all" }}>
+                            {isRefunded ? (reg.refund_reference || "Refunded") : (reg.payment_id || "Verified")}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* All Students / Members Clear Flexbox View */}
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", borderTop: "1px solid rgba(148,163,184,0.3)", paddingTop: "14px" }}>
+                        {memberList.map((m, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              flex: "1 1 250px",
+                              background: "#ffffff",
+                              padding: "14px 16px",
+                              borderRadius: "10px",
+                              border: "1.5px solid #e2e8f0",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "4px",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: accentHex, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                {m.role || "Member"}
+                              </span>
+                              <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b" }}>
+                                #{idx + 1}
+                              </span>
+                            </div>
+                            <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16.5px", fontWeight: 900, color: "#0f172a" }}>
+                              {m.name}
+                            </strong>
+                            <div style={{ fontSize: "13px", color: "#334155", wordBreak: "break-word" }}>
+                              {m.email}
+                            </div>
+                            <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>
+                              Phone: {m.phone || reg.mobile || "N/A"}
+                            </div>
+                            <div style={{ fontSize: "12.5px", color: "#475569" }}>
+                              Dept: <strong>{reg.department}</strong> ({reg.year_of_study})
+                            </div>
+                            <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                              College: <strong style={{ color: "#334155" }}>{reg.college_name}</strong>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* ── SUB-TAB 2: PAYMENTS (WITH REFUNDED PAYMENTS BOX) ── */}
+      {subTab === "payments" && (
         <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", flex: "1 1 320px" }}>
-              <input
-                type="text"
-                className="admin-studio-input"
-                placeholder={`Search squads, colleges, check-in IDs in ${title}...`}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ maxWidth: "320px" }}
-              />
-              {scope === "hackpick" && (
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                  {(["all", "Regular Team", "Women's Only Team"] as const).map((catOpt) => {
-                    const active = teamCategoryFilter === catOpt;
-                    const isWomen = catOpt === "Women's Only Team";
-                    const isReg = catOpt === "Regular Team";
-                    return (
-                      <button
-                        key={catOpt}
-                        type="button"
-                        onClick={() => setTeamCategoryFilter(catOpt)}
-                        className="admin-studio-btn sm"
-                        style={
-                          active
-                            ? {
-                                background: isWomen ? "#EC4899" : isReg ? "#2563EB" : accentGrad,
-                                borderColor: "transparent",
-                                color: "#ffffff",
-                              }
-                            : undefined
-                        }
-                      >
-                        {catOpt === "all" ? "All Categories" : catOpt}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
+              <div style={{ padding: "10px 16px", borderRadius: "12px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
+                <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#047857", display: "block" }}>TOTAL COLLECTED</span>
+                <strong style={{ fontSize: "20px", color: "#065f46" }}>₹{totalRevenue}</strong>
+              </div>
+              <div style={{ padding: "10px 16px", borderRadius: "12px", background: "#fef2f2", border: "1px solid #fecaca" }}>
+                <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#b91c1c", display: "block" }}>REFUNDED PAYMENTS</span>
+                <strong style={{ fontSize: "20px", color: "#991b1b" }}>₹{totalRefundedAmount}</strong>
+              </div>
+              <div style={{ padding: "10px 16px", borderRadius: "12px", background: "#eff6ff", border: "1px solid #bfdbfe" }}>
+                <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#1d4ed8", display: "block" }}>NET REVENUE</span>
+                <strong style={{ fontSize: "20px", color: "#1e3a8a" }}>₹{Math.max(0, totalRevenue - totalRefundedAmount)}</strong>
+              </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <button type="button" className="admin-studio-btn" onClick={() => handleExportScopedExcel("registrations")}>
-                Export Registrations (.xlsx)
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" className="admin-studio-btn sm" onClick={() => setPaymentsViewMode("active")} style={paymentsViewMode === "active" ? { background: accentGrad, borderColor: "transparent", color: "#fff" } : undefined}>
+                Active Payments ({activeScopedRegs.length})
+              </button>
+              <button type="button" className="admin-studio-btn sm" onClick={() => setPaymentsViewMode("refunded")} style={paymentsViewMode === "refunded" ? { background: "#dc2626", borderColor: "transparent", color: "#fff" } : undefined}>
+                Refunded Payments ({refundedScopedRegs.length})
+              </button>
+              <button type="button" className="admin-studio-btn sm" onClick={() => handleExportScopedExcel("payments")}>
+                Export Payments (.xlsx)
               </button>
             </div>
           </div>
 
-          {filteredRegs.length === 0 ? (
-            <div style={{ padding: "42px 20px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px" }}>
-              No squad registrations recorded for {title} yet.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              {filteredRegs.map((reg) => {
-                const isOpen = expandedTeamId === reg.id;
-                const isHp = scope === "hackpick";
-                const isWomen = reg.team_category === "Women's Only Team";
-                const rowBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
-                const rowBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
-                const catColor = isWomen ? "#be185d" : "#1d4ed8";
-                return (
-                  <div key={reg.id} style={{ borderRadius: "16px", border: `1.5px solid ${rowBorder}`, background: rowBg, padding: "16px 18px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                      <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                          <strong style={{ fontSize: "16px", color: "#0f172a" }}>{reg.team_name}</strong>
-                          <code style={{ fontSize: "11px", color: isHp ? catColor : accentHex, background: "#ffffff", border: `1px solid ${rowBorder}`, padding: "2px 7px", borderRadius: "6px" }}>{reg.id}</code>
-                          {isHp && (
-                            <span
-                              style={{
-                                fontSize: "11px",
-                                fontWeight: 800,
-                                padding: "2px 9px",
-                                borderRadius: "999px",
-                                background: isWomen ? "#EC4899" : "#2563EB",
-                                color: "#ffffff",
-                              }}
-                            >
-                              {reg.team_category || "Regular Team"}
-                            </span>
-                          )}
-                          {reg.team_code && (
-                            <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#334155" }}>
-                              Code: {reg.team_code}
-                            </span>
-                          )}
-                          <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "999px", background: reg.email_status === "sent" ? "#f3e8ff" : "#fef2f2", color: reg.email_status === "sent" ? "#7C3AED" : "#dc2626" }}>
-                            Email: {(reg.email_status || "sent").toUpperCase()}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
-                          {reg.college_name} • Leader: <strong>{reg.leader_name}</strong> ({reg.leader_email}) • {reg.team_size} Members • <strong>₹{reg.amount_paid}</strong>
-                        </div>
-                      </div>
-                      <button type="button" onClick={() => setExpandedTeamId(isOpen ? null : reg.id)} className="admin-studio-btn sm">
-                        {isOpen ? "Hide Details ▲" : "Inspect Squad ▾"}
-                      </button>
-                    </div>
-
-                    {isOpen && (
-                      <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid #cbd5e1", display: "flex", flexDirection: "column", gap: "12px" }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px" }}>
-                          {(reg.members || []).map((m, idx) => (
-                            <div key={idx} style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                              <div style={{ fontSize: "10.5px", fontWeight: 800, color: accentHex }}>{m.role || "Member"}</div>
-                              <strong style={{ fontSize: "13px", color: "#0f172a" }}>{m.name}</strong>
-                              <div style={{ fontSize: "12px", color: "#64748b" }}>{m.email}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── SUB-TAB 2: PAYMENTS ── */}
-      {subTab === "payments" && (
-        <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <div style={{ display: "flex", gap: "14px", flexWrap: "wrap", alignItems: "center" }}>
-              <div style={{ padding: "10px 16px", borderRadius: "12px", background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                <span style={{ fontSize: "11px", fontWeight: 800, color: "#047857", display: "block" }}>EVENT REVENUE</span>
-                <strong style={{ fontSize: "20px", color: "#065f46" }}>₹{totalRevenue}</strong>
-              </div>
-              <input
-                type="text"
-                className="admin-studio-input"
-                placeholder="Search payment ID, team, college..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: "260px" }}
-              />
-            </div>
-            <button type="button" className="admin-studio-btn" onClick={() => handleExportScopedExcel("payments")}>
-              Export Payments (.xlsx)
-            </button>
-          </div>
+          <input
+            type="text"
+            className="admin-studio-input"
+            placeholder="Search payment ID, team, college..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ maxWidth: "300px" }}
+          />
 
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", minWidth: "680px", borderCollapse: "collapse", textAlign: "left", fontSize: "13px" }}>
               <thead>
                 <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0", color: "#64748b", fontSize: "11px", fontWeight: 800, textTransform: "uppercase" }}>
-                  <th style={{ padding: "12px 14px" }}>Payment Ref</th>
+                  <th style={{ padding: "12px 14px" }}>{paymentsViewMode === "refunded" ? "Refund Ref" : "Payment Ref"}</th>
                   <th style={{ padding: "12px 14px" }}>Squad &amp; College</th>
-                  <th style={{ padding: "12px 14px" }}>Team Size</th>
+                  <th style={{ padding: "12px 14px" }}>{paymentsViewMode === "refunded" ? "Method & UPI" : "Team Size"}</th>
                   <th style={{ padding: "12px 14px" }}>Amount</th>
                   <th style={{ padding: "12px 14px" }}>Date</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRegs.length === 0 ? (
+                {(paymentsViewMode === "active" ? activeScopedRegs : refundedScopedRegs).length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#64748b" }}>No payments recorded for this event.</td>
+                    <td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#64748b" }}>
+                      {paymentsViewMode === "refunded" ? "No refunded payments recorded yet." : "No active payments recorded for this event."}
+                    </td>
                   </tr>
                 ) : (
-                  filteredRegs.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                      <td style={{ padding: "12px 14px" }}><code>{r.payment_id || r.id}</code></td>
-                      <td style={{ padding: "12px 14px" }}>
-                        <strong style={{ color: "#0f172a" }}>{r.team_name}</strong>
-                        <div style={{ fontSize: "11.5px", color: "#64748b" }}>{r.college_name}</div>
-                      </td>
-                      <td style={{ padding: "12px 14px" }}>{r.team_size} Members</td>
-                      <td style={{ padding: "12px 14px", fontWeight: 800, color: "#059669" }}>₹{r.amount_paid}</td>
-                      <td style={{ padding: "12px 14px", color: "#64748b" }}>{new Date(r.created_at).toLocaleDateString("en-IN")}</td>
-                    </tr>
-                  ))
+                  (paymentsViewMode === "active" ? activeScopedRegs : refundedScopedRegs)
+                    .filter((r) => !q || r.team_name.toLowerCase().includes(q) || (r.payment_id || "").toLowerCase().includes(q) || r.college_name.toLowerCase().includes(q))
+                    .map((r) => (
+                      <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "12px 14px" }}><code>{paymentsViewMode === "refunded" ? (r.refund_reference || r.payment_id) : (r.payment_id || r.id)}</code></td>
+                        <td style={{ padding: "12px 14px" }}>
+                          <strong style={{ color: "#0f172a" }}>{r.team_name}</strong>
+                          <div style={{ fontSize: "11.5px", color: "#64748b" }}>{r.college_name}</div>
+                        </td>
+                        <td style={{ padding: "12px 14px" }}>
+                          {paymentsViewMode === "refunded" ? `${r.refund_payment_method || "UPI"} (${r.refund_upi || "-"})` : `${r.team_size} Members`}
+                        </td>
+                        <td style={{ padding: "12px 14px", fontWeight: 800, color: paymentsViewMode === "refunded" ? "#dc2626" : "#059669" }}>
+                          ₹{paymentsViewMode === "refunded" ? (r.refund_amount || r.amount_paid) : r.amount_paid}
+                        </td>
+                        <td style={{ padding: "12px 14px", color: "#64748b" }}>
+                          {new Date(paymentsViewMode === "refunded" && r.refunded_at ? r.refunded_at : r.created_at).toLocaleDateString("en-IN")}
+                        </td>
+                      </tr>
+                    ))
                 )}
               </tbody>
             </table>
@@ -901,11 +1153,81 @@ export default function AdminEventWorkspace({
         </div>
       )}
 
+      {/* ── SUB-TAB: REFUNDS MANAGEMENT ── */}
+      {subTab === "refunds" && (
+        <AdminRefundsTab
+          scopeTitle={workspaceDisplayTitle}
+          accentHex={accentHex}
+          accentGrad={accentGrad}
+          registrations={scopedRegistrations}
+          refunds={scopedRefunds}
+          onRefreshAll={onRefreshAll}
+          onRefreshRefunds={loadRefunds}
+        />
+      )}
+
+      {/* ── SUB-TAB: ATTENDANCE CHECK-IN ── */}
+      {subTab === "attendance" && (
+        <AdminAttendanceTab
+          scopeTitle={workspaceDisplayTitle}
+          accentHex={accentHex}
+          accentGrad={accentGrad}
+          registrations={scopedRegistrations}
+          updatingTeamId={updatingTeamId}
+          onUpdateTeamStatus={onUpdateTeamStatus}
+        />
+      )}
+
+      {/* ── SUB-TAB: DOCUMENTS UPLOAD ── */}
+      {subTab === "documents" && (
+        <AdminDocumentsTab
+          edition={currentPrimaryEdition}
+          scope={scope}
+          accentHex={accentHex}
+          accentGrad={accentGrad}
+          onRefreshAll={onRefreshAll}
+        />
+      )}
+
+      {/* ── SUB-TAB: CERTIFICATE TEMPLATES UPLOAD ── */}
+      {subTab === "certificates" && (
+        <AdminCertificatesTab
+          edition={currentPrimaryEdition}
+          scope={scope}
+          accentHex={accentHex}
+          accentGrad={accentGrad}
+          onRefreshAll={onRefreshAll}
+        />
+      )}
+
+      {/* ── SUB-TAB: PROBLEM STATEMENTS & DOMAINS MANAGER ── */}
+      {subTab === "problems" && (
+        <AdminProblemsTab
+          edition={currentPrimaryEdition}
+          accentHex={accentHex}
+          accentGrad={accentGrad}
+          onRefreshAll={onRefreshAll}
+        />
+      )}
+
       {/* ── SUB-TAB 3: COLLEGES & STUDENTS LIST (COLLEGE -> STUDENTS | TEAMS) ── */}
       {subTab === "colleges" && (
         <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "18px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <MobileMenuDropdown
+              label="Colleges Section"
+              options={[
+                { id: "students_list", label: "Students List", badge: participatingColleges.length },
+                { id: "participating", label: "Event Colleges", badge: participatingColleges.length },
+                { id: "credentials", label: "College Logins", badge: collegeCredentials.length },
+              ]}
+              value={collegeSubView}
+              onChange={(val) => {
+                setCollegeSubView(val as any);
+                if (val !== "students_list") setSelectedStudentCollege(null);
+              }}
+            />
+            <div className="ugham-desktop-menu-tabs" style={{ gap: "8px", flexWrap: "wrap" }}>
               {[
                 { id: "students_list" as const, label: `Students List (${participatingColleges.length})` },
                 { id: "participating" as const, label: `Event Colleges (${participatingColleges.length})` },
@@ -1427,282 +1749,403 @@ export default function AdminEventWorkspace({
         </div>
       )}
 
-      {/* ── SUB-TAB 4: TEAMS & ROUNDS EVALUATION ── */}
-      {subTab === "teams" && (
-        <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                className="admin-studio-btn sm"
-                style={teamsView === "statuses" ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" } : undefined}
-                onClick={() => setTeamsView("statuses")}
-              >
-                Round Status &amp; Certificates
-              </button>
-              <button
-                type="button"
-                className="admin-studio-btn sm"
-                style={teamsView === "links" ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" } : undefined}
-                onClick={() => setTeamsView("links")}
-              >
-                Collected Submission Links
-              </button>
+      {/* ── SUB-TAB 4: TEAMS & ROUNDS (SINGLE UNIFIED LIST + CENTERED BLURRED MODAL) ── */}
+      {subTab === "teams" && (() => {
+        const activeList = filteredRegs.filter((r) => r.refund_status !== "refunded");
+        const liveModalTeam = modalTeam ? registrations.find((r) => r.id === modalTeam.id) || modalTeam : null;
+
+        const getNextRoundStatus = (cur: string): string => {
+          const s = (cur || "").toLowerCase();
+          if (s.includes("round 2")) return "Round 3 (Present to Juries)";
+          if (s.includes("round 3") || s.includes("finale")) return "Winner Team";
+          return "Round 2 (Prototype & Video Explanation)";
+        };
+
+        const getRejectStatus = (cur: string): string => {
+          const s = (cur || "").toLowerCase();
+          if (s.includes("round 2")) return "Round 2 - Not Selected (Appreciation Certificate)";
+          if (s.includes("round 3") || s.includes("finale")) return "Round 3 - Not Selected (Excellence Certificate)";
+          return "Round 1 - Not Selected (Participation Certificate)";
+        };
+
+        return (
+          <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+              <div>
+                <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
+                  Teams &amp; Rounds Evaluation ({activeList.length})
+                </h3>
+                <p style={{ margin: "3px 0 0", fontSize: "13px", color: "#64748b" }}>
+                  Click <strong>Change Round Status</strong> on any squad to promote/reject, inspect member details &amp; submitted links, and assign presentation allotment.
+                </p>
+              </div>
+              <input
+                type="text"
+                className="admin-studio-input"
+                placeholder="Filter teams..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ width: "260px" }}
+              />
             </div>
-            <input
-              type="text"
-              className="admin-studio-input"
-              placeholder="Filter teams..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ width: "240px" }}
-            />
-          </div>
 
-          {filteredRegs.length === 0 ? (
-            <div style={{ padding: "36px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px" }}>No squads registered yet.</div>
-          ) : teamsView === "statuses" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              {filteredRegs.map((team) => {
-                const isHp = scope === "hackpick";
-                const isWomen = team.team_category === "Women's Only Team";
-                const cardBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
-                const cardBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
-                const ps = team.presentation_schedule || {};
-                return (
-                <div key={team.id} style={{ padding: "18px", borderRadius: "16px", background: cardBg, border: `1.5px solid ${cardBorder}`, display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                      <strong style={{ fontSize: "15.5px", color: "#0f172a" }}>{team.team_name}</strong>
-                      <code style={{ fontSize: "11px", background: "#ffffff", padding: "2px 7px", borderRadius: "6px", border: "1px solid #cbd5e1", color: "#334155" }}>
-                        {team.id}
-                      </code>
-                      {isHp && (
-                        <span
-                          style={{
-                            fontSize: "10.5px",
-                            fontWeight: 800,
-                            padding: "2px 9px",
-                            borderRadius: "999px",
-                            background: isWomen ? "#EC4899" : "#2563EB",
-                            color: "#ffffff",
-                          }}
-                        >
-                          {team.team_category || "Regular Team"}
-                        </span>
-                      )}
-                      {team.checkin_id && (
-                        <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px", background: "#ffffff", border: "1px solid #cbd5e1", color: "#475569" }}>
-                          Scan ID: {team.checkin_id}
-                        </span>
-                      )}
-                      <span style={{ fontSize: "12px", color: "#64748b" }}>({team.college_name} • {team.domain})</span>
-                    </div>
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: isWomen ? "#be185d" : accentHex }}>{team.round_status || "Round 1"}</span>
-                  </div>
-
-                  <div className="admin-studio-grid-3">
-                    <div>
-                      <label className="admin-studio-label">Round Status</label>
-                      <CustomSelect
-                        compact
-                        options={ROUND_STATUS_OPTIONS}
-                        value={team.round_status || "Round 1 (PPT & Video Submission)"}
-                        onChange={(val) => onUpdateTeamStatus(team.id, { round_status: val })}
-                        disabled={updatingTeamId === team.id}
-                      />
-                    </div>
-                    <div>
-                      <label className="admin-studio-label">Jury Feedback</label>
-                      <input
-                        type="text"
-                        className="admin-studio-input"
-                        defaultValue={team.jury_feedback || ""}
-                        placeholder="Add evaluation feedback..."
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v !== (team.jury_feedback || "")) void onUpdateTeamStatus(team.id, { jury_feedback: v });
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label className="admin-studio-label">Internship Note</label>
-                      <input
-                        type="text"
-                        className="admin-studio-input"
-                        defaultValue={team.internship_reason || ""}
-                        placeholder="Shortlist notes..."
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v !== (team.internship_reason || "")) void onUpdateTeamStatus(team.id, { internship_reason: v });
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Check-In Attendance & Presentation Schedule Allotment */}
-                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "#ffffff", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "10px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                      <strong style={{ fontSize: "12px", color: "#0f172a", textTransform: "uppercase" }}>
-                        Attendance Check-In &amp; Presentation Allotment
-                      </strong>
-                      <AnimatedCheckbox
-                        checked={Boolean(team.attendance_checked_in)}
-                        disabled={updatingTeamId === team.id}
-                        onChange={() =>
-                          void onUpdateTeamStatus(team.id, {
-                            attendance_checked_in: !team.attendance_checked_in,
-                            attendance_checked_in_at: !team.attendance_checked_in ? new Date().toISOString() : "",
-                          })
-                        }
-                        label={team.attendance_checked_in ? "Attendance Checked In ✓" : "Mark Venue Attendance Check-In"}
-                      />
-                    </div>
-                    <div className="admin-studio-grid-4">
-                      <div>
-                        <label className="admin-studio-label">Time Slot</label>
-                        <input
-                          type="text"
-                          className="admin-studio-input"
-                          defaultValue={ps.slotTime || ""}
-                          placeholder="Feb 27 • 10:30 AM"
-                          onBlur={(e) => {
-                            const val = e.target.value.trim();
-                            if (val !== (ps.slotTime || "")) {
-                              void onUpdateTeamStatus(team.id, {
-                                presentation_schedule: { ...ps, slotTime: val },
-                              });
-                            }
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label className="admin-studio-label">Jury Name</label>
-                        <input
-                          type="text"
-                          className="admin-studio-input"
-                          defaultValue={ps.juryName || ""}
-                          placeholder="e.g. Dr. Arvind / Jury 04"
-                          onBlur={(e) => {
-                            const val = e.target.value.trim();
-                            if (val !== (ps.juryName || "")) {
-                              void onUpdateTeamStatus(team.id, {
-                                presentation_schedule: { ...ps, juryName: val },
-                              });
-                            }
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label className="admin-studio-label">Room Name</label>
-                        <input
-                          type="text"
-                          className="admin-studio-input"
-                          defaultValue={ps.roomName || ""}
-                          placeholder="e.g. Innovation Hall A"
-                          onBlur={(e) => {
-                            const val = e.target.value.trim();
-                            if (val !== (ps.roomName || "")) {
-                              void onUpdateTeamStatus(team.id, {
-                                presentation_schedule: { ...ps, roomName: val },
-                              });
-                            }
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label className="admin-studio-label">Table Number</label>
-                        <input
-                          type="text"
-                          className="admin-studio-input"
-                          defaultValue={ps.tableNumber || ""}
-                          placeholder="e.g. Table 07"
-                          onBlur={(e) => {
-                            const val = e.target.value.trim();
-                            if (val !== (ps.tableNumber || "")) {
-                              void onUpdateTeamStatus(team.id, {
-                                presentation_schedule: { ...ps, tableNumber: val },
-                              });
-                            }
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="admin-studio-grid-2">
-                    <AnimatedCheckbox
-                      checked={Boolean(team.internship_selected)}
-                      disabled={updatingTeamId === team.id}
-                      onChange={() => void onUpdateTeamStatus(team.id, { internship_selected: !team.internship_selected })}
-                      label="Internship Selected"
-                      subLabel="Shortlisted for Ugham Internship"
-                    />
-                    <AnimatedCheckbox
-                      checked={Boolean(team.certificate_issued || team.is_past_event)}
-                      disabled={updatingTeamId === team.id}
-                      onChange={() => {
-                        const next = !(team.certificate_issued || team.is_past_event);
-                        void onUpdateTeamStatus(team.id, {
-                          certificate_issued: next,
-                          is_past_event: next,
-                          certificate_title: team.certificate_title || `${title} — Official Certificate`,
-                          certificate_issued_at: next ? new Date().toISOString() : "",
-                        });
+            {activeList.length === 0 ? (
+              <div style={{ padding: "36px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px", border: "1.5px dashed #cbd5e1" }}>
+                No active squads registered yet.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                {activeList.map((team) => {
+                  const isHp = scope === "hackpick";
+                  const isWomen = team.team_category === "Women's Only Team";
+                  const cardBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
+                  const cardBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
+                  const st = team.round_status || "Round 1 (PPT & Video Submission)";
+                  const isRej = st.toLowerCase().includes("not selected");
+                  const isWin = st.toLowerCase().includes("winner");
+                  return (
+                    <div
+                      key={team.id}
+                      style={{
+                        padding: "18px 20px",
+                        borderRadius: "16px",
+                        background: cardBg,
+                        border: `1.5px solid ${cardBorder}`,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "14px",
                       }}
-                      label="Issue Certificate & Archive to Past Events"
-                      subLabel="Unlocks certificate in Student & College Portals"
-                    />
+                    >
+                      <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                          <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", color: "#0f172a" }}>{team.team_name}</strong>
+                          <code style={{ fontSize: "11px", fontWeight: 800, background: "#ffffff", padding: "2px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", color: "#334155" }}>
+                            {team.id}
+                          </code>
+                          {isHp && (
+                            <span style={{ fontSize: "10.5px", fontWeight: 800, padding: "2px 9px", borderRadius: "999px", background: isWomen ? "#EC4899" : "#2563EB", color: "#ffffff" }}>
+                              {team.team_category || "Regular Team"}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: "13px", color: "#475569", marginTop: "4px" }}>
+                          {team.college_name} • {team.domain} • {team.team_size} Members
+                        </div>
+                        <div style={{ marginTop: "8px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "5px 12px", borderRadius: "8px", background: isWin ? "#dcfce7" : isRej ? "#fee2e2" : "#ffffff", border: isWin ? "1px solid #86efac" : isRej ? "1px solid #fca5a5" : `1px solid ${cardBorder}`, fontSize: "12.5px", fontWeight: 800, color: isWin ? "#15803d" : isRej ? "#dc2626" : accentHex }}>
+                          Status: {st}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setModalTeam(team)}
+                        style={{
+                          padding: "12px 20px",
+                          borderRadius: "11px",
+                          border: "none",
+                          background: accentGrad,
+                          color: "#ffffff",
+                          fontSize: "13.5px",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Change Round Status →
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Centered Blurred Modal for Round Status Actions, Members, Links & Presentation Allotment */}
+            {liveModalTeam && (() => {
+              const curStatus = liveModalTeam.round_status || "Round 1 (PPT & Video Submission)";
+              const subs = liveModalTeam.round_submissions || {};
+              const members = Array.isArray(liveModalTeam.members) && liveModalTeam.members.length > 0
+                ? liveModalTeam.members
+                : [{ name: liveModalTeam.leader_name, email: liveModalTeam.leader_email, phone: liveModalTeam.mobile, role: "Leader" as const }];
+              const nextStatusLabel = getNextRoundStatus(curStatus);
+              const rejectStatusLabel = getRejectStatus(curStatus);
+
+              return (
+                <div
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setModalTeam(null);
+                  }}
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    background: "rgba(15, 23, 42, 0.68)",
+                    backdropFilter: "blur(10px)",
+                    WebkitBackdropFilter: "blur(10px)",
+                    zIndex: 9999,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "16px",
+                    overflowY: "auto",
+                  }}
+                >
+                  <div
+                    className="modal-animate-in"
+                    style={{
+                      width: "100%",
+                      maxWidth: "880px",
+                      maxHeight: "90vh",
+                      overflowY: "auto",
+                      background: "#ffffff",
+                      borderRadius: "24px",
+                      boxShadow: "0 28px 70px rgba(15, 23, 42, 0.34)",
+                      overflow: "hidden",
+                      display: "flex",
+                      flexDirection: "column",
+                    }}
+                  >
+                    {/* Header */}
+                    <div style={{ padding: "22px 26px", background: accentGrad, color: "#ffffff", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                      <div>
+                        <span style={{ fontSize: "10.5px", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.88 }}>
+                          Round Evaluation &amp; Allotment • {liveModalTeam.id}
+                        </span>
+                        <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, margin: "4px 0 0" }}>
+                          {liveModalTeam.team_name}
+                        </h3>
+                        <div style={{ fontSize: "13px", opacity: 0.9, marginTop: "3px" }}>
+                          {liveModalTeam.college_name} • {liveModalTeam.domain} • Current: <strong>{curStatus}</strong>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setModalTeam(null)}
+                        style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#ffffff", borderRadius: "10px", padding: "8px 14px", fontWeight: 800, cursor: "pointer" }}
+                      >
+                        ✕ Close
+                      </button>
+                    </div>
+
+                    <div style={{ padding: "24px 26px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "20px" }}>
+                      {/* Round Action Buttons (No Dropdown) */}
+                      <div style={{ padding: "18px", borderRadius: "16px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                            Current Round Status
+                          </div>
+                          <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, color: accentHex, marginTop: "2px" }}>
+                            {curStatus}
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            disabled={updatingTeamId === liveModalTeam.id}
+                            onClick={() => void onUpdateTeamStatus(liveModalTeam.id, { round_status: nextStatusLabel })}
+                            style={{ padding: "12px 20px", borderRadius: "11px", border: "none", background: "#059669", color: "#ffffff", fontSize: "13.5px", fontWeight: 800, cursor: "pointer" }}
+                          >
+                            Select &amp; Move Next Round ({nextStatusLabel.split(" ")[0]} {nextStatusLabel.split(" ")[1] || ""}) →
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={updatingTeamId === liveModalTeam.id}
+                            onClick={() =>
+                              void onUpdateTeamStatus(liveModalTeam.id, {
+                                round_status: rejectStatusLabel,
+                                certificate_issued: true,
+                                certificate_title: `${title} — ${rejectStatusLabel.includes("Appreciation") ? "Appreciation" : rejectStatusLabel.includes("Excellence") ? "Excellence" : "Participation"} Certificate`,
+                                certificate_issued_at: new Date().toISOString(),
+                              })
+                            }
+                            style={{ padding: "12px 20px", borderRadius: "11px", border: "1.5px solid #fca5a5", background: "#fef2f2", color: "#dc2626", fontSize: "13.5px", fontWeight: 800, cursor: "pointer" }}
+                          >
+                            Reject &amp; Send Certificate
+                          </button>
+
+                          {curStatus.toLowerCase().includes("round 3") && (
+                            <button
+                              type="button"
+                              disabled={updatingTeamId === liveModalTeam.id}
+                              onClick={() =>
+                                void onUpdateTeamStatus(liveModalTeam.id, {
+                                  round_status: "Winner Team",
+                                  certificate_issued: true,
+                                  certificate_title: `${title} — Winner Certificate`,
+                                  certificate_issued_at: new Date().toISOString(),
+                                })
+                              }
+                              style={{ padding: "12px 20px", borderRadius: "11px", border: "none", background: "#7C3AED", color: "#ffffff", fontSize: "13.5px", fontWeight: 800, cursor: "pointer" }}
+                            >
+                              Mark Winner Team ★
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* All Team Members Complete Details */}
+                      <div>
+                        <strong style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "10px" }}>
+                          Team Members Details ({members.length})
+                        </strong>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "12px" }}>
+                          {members.map((m, idx) => (
+                            <div key={idx} style={{ padding: "14px", borderRadius: "12px", background: "#f8fafc", border: "1.5px solid #e2e8f0", fontSize: "13px" }}>
+                              <div style={{ fontSize: "10.5px", fontWeight: 800, color: accentHex, textTransform: "uppercase" }}>{m.role || "Member"}</div>
+                              <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "15.5px", color: "#0f172a", display: "block", marginTop: "2px" }}>{m.name}</strong>
+                              <div style={{ color: "#475569", wordBreak: "break-word" }}>{m.email}</div>
+                              <div style={{ color: "#0f172a", fontWeight: 700, marginTop: "3px" }}>Phone: {m.phone || liveModalTeam.mobile || "N/A"}</div>
+                              <div style={{ color: "#475569" }}>{liveModalTeam.year_of_study} • {liveModalTeam.department}</div>
+                              <div style={{ color: "#64748b", fontSize: "12px" }}>{liveModalTeam.college_name}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Submitted Links */}
+                      <div>
+                        <strong style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "10px" }}>
+                          Submitted Round Links
+                        </strong>
+                        {(subs.round1?.problemStatement || liveModalTeam.problem_statement) && (
+                          <div style={{ fontSize: "13px", color: "#334155", marginBottom: "8px", padding: "8px 12px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                            <strong>Problem Statement:</strong> {subs.round1?.problemStatement || liveModalTeam.problem_statement}
+                          </div>
+                        )}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" }}>
+                          <div style={{ padding: "12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                            <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 1</div>
+                            {subs.round1?.pptLink ? <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Drive PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
+                            {subs.round1?.videoLink && <a href={subs.round1.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block" }}>Video ↗</a>}
+                          </div>
+                          <div style={{ padding: "12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                            <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 2</div>
+                            {subs.round2?.prototypeLink ? <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Prototype PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
+                            {subs.round2?.videoLink && <a href={subs.round2.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block" }}>Demo Video ↗</a>}
+                          </div>
+                          <div style={{ padding: "12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                            <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 3</div>
+                            {subs.round3?.deckLink ? <a href={subs.round3.deckLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Finale Deck ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Presentation Allotment Box (4 inputs + Explicit Update Button -> unlocks Student QR) */}
+                      <div style={{ padding: "18px", borderRadius: "16px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "12px" }}>
+                        <strong style={{ fontSize: "12.5px", color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                          Presentation Schedule Allotment (Unlocks Scannable QR in Student Check-In)
+                        </strong>
+                        <div className="admin-studio-grid-4">
+                          <div>
+                            <label className="admin-studio-label">Time Slot</label>
+                            <input type="text" className="admin-studio-input" value={slotTimeDraft} onChange={(e) => setSlotTimeDraft(e.target.value)} placeholder="Feb 27 • 10:30 AM" />
+                          </div>
+                          <div>
+                            <label className="admin-studio-label">Jury Name</label>
+                            <input type="text" className="admin-studio-input" value={juryNameDraft} onChange={(e) => setJuryNameDraft(e.target.value)} placeholder="Dr. Arvind / Jury 04" />
+                          </div>
+                          <div>
+                            <label className="admin-studio-label">Room Name</label>
+                            <input type="text" className="admin-studio-input" value={roomNameDraft} onChange={(e) => setRoomNameDraft(e.target.value)} placeholder="Innovation Hall A" />
+                          </div>
+                          <div>
+                            <label className="admin-studio-label">Table Number</label>
+                            <input type="text" className="admin-studio-input" value={tableNumberDraft} onChange={(e) => setTableNumberDraft(e.target.value)} placeholder="Table 07" />
+                          </div>
+                        </div>
+                        <div className="admin-studio-grid-2">
+                          <div>
+                            <label className="admin-studio-label">Jury Feedback</label>
+                            <input type="text" className="admin-studio-input" value={juryFeedbackDraft} onChange={(e) => setJuryFeedbackDraft(e.target.value)} placeholder="Add evaluation feedback..." />
+                          </div>
+                          <div>
+                            <label className="admin-studio-label">Internship Note</label>
+                            <input type="text" className="admin-studio-input" value={internshipNoteDraft} onChange={(e) => setInternshipNoteDraft(e.target.value)} placeholder="Shortlist notes..." />
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            disabled={savingAllotment}
+                            onClick={async () => {
+                              setSavingAllotment(true);
+                              setAllotmentSavedMsg("");
+                              try {
+                                await onUpdateTeamStatus(liveModalTeam.id, {
+                                  jury_feedback: juryFeedbackDraft.trim(),
+                                  internship_reason: internshipNoteDraft.trim(),
+                                  presentation_schedule: {
+                                    slotTime: slotTimeDraft.trim(),
+                                    juryName: juryNameDraft.trim(),
+                                    roomName: roomNameDraft.trim(),
+                                    tableNumber: tableNumberDraft.trim(),
+                                  },
+                                });
+                                setAllotmentSavedMsg("Presentation allotment & notes updated! Scannable QR code is now live in Student Check-In.");
+                              } finally {
+                                setSavingAllotment(false);
+                              }
+                            }}
+                            style={{ padding: "11px 22px", borderRadius: "10px", border: "none", background: accentGrad, color: "#ffffff", fontSize: "13.5px", fontWeight: 800, cursor: "pointer" }}
+                          >
+                            {savingAllotment ? "Updating..." : "Update Allotment & Unlock Student QR →"}
+                          </button>
+                          {allotmentSavedMsg && <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#059669" }}>✓ {allotmentSavedMsg}</span>}
+                        </div>
+                      </div>
+
+                      <div className="admin-studio-grid-2">
+                        <AnimatedCheckbox
+                          checked={Boolean(liveModalTeam.internship_selected)}
+                          disabled={updatingTeamId === liveModalTeam.id}
+                          onChange={() => void onUpdateTeamStatus(liveModalTeam.id, { internship_selected: !liveModalTeam.internship_selected })}
+                          label="Internship Selected"
+                          subLabel="Shortlisted for Ugham Internship"
+                        />
+                        <AnimatedCheckbox
+                          checked={Boolean(liveModalTeam.certificate_issued || liveModalTeam.is_past_event)}
+                          disabled={updatingTeamId === liveModalTeam.id}
+                          onChange={() => {
+                            const next = !(liveModalTeam.certificate_issued || liveModalTeam.is_past_event);
+                            void onUpdateTeamStatus(liveModalTeam.id, {
+                              certificate_issued: next,
+                              is_past_event: next,
+                              certificate_title: liveModalTeam.certificate_title || `${title} — Official Certificate`,
+                              certificate_issued_at: next ? new Date().toISOString() : "",
+                            });
+                          }}
+                          label="Issue Certificate & Archive to Past Events"
+                          subLabel="Unlocks certificate in Student & College Portals"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              {filteredRegs.map((team) => {
-                const subs = team.round_submissions || {};
-                const isHp = scope === "hackpick";
-                const isWomen = team.team_category === "Women's Only Team";
-                return (
-                  <div key={team.id} style={{ padding: "16px", borderRadius: "16px", background: isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc", border: `1.5px solid ${isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0"}` }}>
-                    <strong style={{ fontSize: "15px", color: "#0f172a" }}>{team.team_name}</strong>{" "}
-                    <span style={{ fontSize: "12px", color: "#64748b" }}>({team.college_name} • {team.team_category || team.domain})</span>
-                    {(subs.round1?.problemStatement || team.problem_statement) && (
-                      <div style={{ fontSize: "12px", color: "#334155", marginTop: "6px", fontWeight: 700 }}>
-                        Problem Statement: {subs.round1?.problemStatement || team.problem_statement}
-                      </div>
-                    )}
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px", marginTop: "10px" }}>
-                      <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                        <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 1</div>
-                        {subs.round1?.pptLink ? <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Drive PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
-                        {subs.round1?.videoLink && <a href={subs.round1.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block" }}>Video ↗</a>}
-                      </div>
-                      <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                        <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 2</div>
-                        {subs.round2?.prototypeLink ? <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Prototype PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
-                        {subs.round2?.videoLink && <a href={subs.round2.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block" }}>Demo Video ↗</a>}
-                      </div>
-                      <div style={{ padding: "10px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                        <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 3</div>
-                        {subs.round3?.deckLink ? <a href={subs.round3.deckLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: accentHex, display: "block", marginTop: "4px" }}>Finale Deck ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No submission</span>}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+              );
+            })()}
+          </div>
+        );
+      })()}
 
       {/* ── SUB-TAB 5: EMAILS SENT (RELOAD ICON ON UNSENT + OVERALL SEND) ── */}
       {subTab === "emails" && (
         <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "18px" }}>
           {/* KPIs + Overall Dispatch Actions */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <MobileMenuDropdown
+              label="Email Filter"
+              options={[
+                { id: "all", label: "All Emails", badge: scopedEmails.length },
+                { id: "sent", label: "Sent", badge: sentEmailCount },
+                { id: "pending", label: "In Queue", badge: pendingEmailCount },
+                { id: "failed", label: "Not Sent / Failed", badge: failedEmailCount },
+              ]}
+              value={emailStatusFilter}
+              onChange={(val) => setEmailStatusFilter(val as any)}
+            />
+            <div className="ugham-desktop-menu-tabs" style={{ gap: "8px", flexWrap: "wrap" }}>
               {[
                 { id: "all" as const, label: `All (${scopedEmails.length})` },
                 { id: "sent" as const, label: `Sent (${sentEmailCount})` },

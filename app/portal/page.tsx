@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EventEditionRecord } from "@/lib/editions";
@@ -9,6 +10,7 @@ import { UghamLoader } from "@/components/UghamLoader";
 import RoundCountdown, { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
 import EventCalendarView, { type CalendarMilestone } from "@/components/EventCalendarView";
 import MobileMenuDropdown from "@/components/MobileMenuDropdown";
+import QrCodeImage from "@/components/QrCodeImage";
 
 interface RoundSubmissions {
   round1?: {
@@ -202,9 +204,11 @@ export default function ParticipantPortalPage() {
   const [joiningTeam, setJoiningTeam] = useState(false);
   const [joinTeamFeedback, setJoinTeamFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [teamInviteMode, setTeamInviteMode] = useState<"invite" | "join">("invite");
+  const [teamInviteMode, setTeamInviteMode] = useState<"invite" | "join" | "invitations">("invite");
   const [teamInvites, setTeamInvites] = useState<any[]>([]);
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
+  const [showBigQrModal, setShowBigQrModal] = useState(false);
+  const [showCheckinDetailsNoScan, setShowCheckinDetailsNoScan] = useState(false);
 
   const loadTeamInvites = async (email: string) => {
     try {
@@ -704,6 +708,32 @@ export default function ParticipantPortalPage() {
                     >
                       My Profile →
                     </Link>
+                    {activeRegistrations.some((r) => {
+                      const isSp = (r.event_name || "").toLowerCase().includes("shepitch");
+                      const r1Start = new Date(isSp ? "2027-03-01T09:00:00+05:30" : "2027-01-22T09:00:00+05:30").getTime();
+                      return Date.now() < r1Start;
+                    }) && (
+                      <Link
+                        href="/portal/refund"
+                        className="glacier-btn"
+                        style={{
+                          padding: "14px 28px",
+                          borderRadius: "12px",
+                          background: "linear-gradient(135deg, rgba(225, 29, 72, 0.9) 0%, rgba(190, 18, 60, 0.95) 100%)",
+                          border: "1.5px solid rgba(254, 205, 211, 0.55)",
+                          color: "#ffffff",
+                          fontSize: "15px",
+                          fontWeight: 900,
+                          textDecoration: "none",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          boxShadow: "0 10px 26px rgba(225, 29, 72, 0.35)",
+                        }}
+                      >
+                        <span>Raise Refund →</span>
+                      </Link>
+                    )}
                   </div>
 
                   {/* Left Box: Current Active Event or Upcoming Event Spotlight with Direct Rounds CTA */}
@@ -1460,44 +1490,69 @@ export default function ParticipantPortalPage() {
                           borderBottom: "1.5px solid #f1f5f9",
                         }}
                       >
-                        <div>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
-                            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
-                              {eventTitle}
-                            </h3>
-                            <span
-                              style={{
-                                fontSize: "11px",
-                                fontWeight: 800,
-                                padding: "3px 10px",
-                                borderRadius: "6px",
-                                background: "#f1f5f9",
-                                color: "#334155",
-                              }}
-                            >
-                              {reg.track || reg.domain}
-                            </span>
-                            {reg.team_category && (
-                              <span
-                                style={{
-                                  fontSize: "11px",
-                                  fontWeight: 800,
-                                  padding: "3px 10px",
-                                  borderRadius: "999px",
-                                  background: isWomensTeam ? "#fdf2f8" : "#eff6ff",
-                                  color: isWomensTeam ? "#db2777" : "#2563EB",
-                                  border: `1px solid ${isWomensTeam ? "#fbcfe8" : "#bfdbfe"}`,
-                                }}
-                              >
-                                {reg.team_category}
+                        <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+                          {(() => {
+                            const brandHead = isShePitch ? "ShePitch" : "HackPick";
+                            const edSub = eventTitle.replace(new RegExp(`^${brandHead}\\s*`, "i"), "").trim() || (isShePitch ? "Chennai Edition 2" : "Chennai Edition");
+                            return (
+                              <>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "4px" }}>
+                                  <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(26px, 4vw, 34px)", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.1 }}>
+                                    {brandHead}
+                                  </h3>
+                                  <span
+                                    style={{
+                                      fontSize: "11px",
+                                      fontWeight: 800,
+                                      padding: "4px 11px",
+                                      borderRadius: "8px",
+                                      background: "#f1f5f9",
+                                      color: "#334155",
+                                    }}
+                                  >
+                                    {reg.track || reg.domain}
+                                  </span>
+                                  {reg.team_category && (
+                                    <span
+                                      style={{
+                                        fontSize: "11px",
+                                        fontWeight: 800,
+                                        padding: "4px 12px",
+                                        borderRadius: "999px",
+                                        background: isWomensTeam ? "#fdf2f8" : "#eff6ff",
+                                        color: isWomensTeam ? "#db2777" : "#2563EB",
+                                        border: `1px solid ${isWomensTeam ? "#fbcfe8" : "#bfdbfe"}`,
+                                      }}
+                                    >
+                                      {reg.team_category}
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: "15.5px", fontWeight: 800, color: evAccent, marginBottom: "14px" }}>
+                                  {edSub}
+                                </div>
+                              </>
+                            );
+                          })()}
+
+                          {/* Big Premium Spaced Squad / Team ID / Team Code Cards */}
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px", marginBottom: "14px" }}>
+                            <div style={{ padding: "12px 15px", borderRadius: "12px", background: "#f8fafc", border: "1.5px solid #e2e8f0" }}>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "3px" }}>
+                                Squad Name
                               </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: "13px", color: "#64748b", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
-                            <span>Squad: <strong style={{ color: "#0f172a" }}>{reg.team_name}</strong></span>
-                            <span>•</span>
-                            <span>Team ID: <code style={{ color: "#7C3AED", fontWeight: 800 }}>{reg.id}</code></span>
-                            <span>•</span>
+                              <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16.5px", fontWeight: 900, color: "#0f172a" }}>
+                                {reg.team_name}
+                              </strong>
+                            </div>
+                            <div style={{ padding: "12px 15px", borderRadius: "12px", background: "#f8fafc", border: "1.5px solid #e2e8f0" }}>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "3px" }}>
+                                Team ID
+                              </span>
+                              <code style={{ fontSize: "15.5px", fontWeight: 900, color: evAccent }}>
+                                {reg.id}
+                              </code>
+                            </div>
                             <button
                               type="button"
                               onClick={() => {
@@ -1506,18 +1561,44 @@ export default function ParticipantPortalPage() {
                                 setTimeout(() => setCopiedCode(false), 1800);
                               }}
                               style={{
-                                background: "#faf5ff",
-                                border: "1px solid #e9d5ff",
-                                color: "#7C3AED",
-                                padding: "3px 10px",
-                                borderRadius: "6px",
-                                fontSize: "11.5px",
-                                fontWeight: 800,
+                                padding: "12px 15px",
+                                borderRadius: "12px",
+                                background: evSoft,
+                                border: `1.5px solid ${evBorder}`,
+                                color: evAccent,
+                                textAlign: "left",
                                 cursor: "pointer",
                               }}
                             >
-                              {copiedCode ? "Copied Code!" : `Team Code: ${teamCode} (Copy)`}
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, opacity: 0.85, textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "3px" }}>
+                                {copiedCode ? "Copied to Clipboard!" : "Team Code (Click to Copy)"}
+                              </span>
+                              <strong style={{ fontSize: "15.5px", fontWeight: 900 }}>
+                                {teamCode}
+                              </strong>
                             </button>
+                          </div>
+
+                          {/* Big Professional Round Status Banner */}
+                          <div
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "10px",
+                              padding: "10px 18px",
+                              borderRadius: "12px",
+                              background: evGrad,
+                              color: "#ffffff",
+                              fontSize: "14px",
+                              fontWeight: 800,
+                              letterSpacing: "0.02em",
+                              boxShadow: "0 6px 18px rgba(124, 58, 237, 0.22)",
+                            }}
+                          >
+                            <span style={{ fontSize: "11px", textTransform: "uppercase", opacity: 0.88, letterSpacing: "0.06em" }}>
+                              Current Status:
+                            </span>
+                            <span>{reg.round_status || "Round 1 (PPT & Video Submission)"}</span>
                           </div>
                         </div>
 
@@ -1632,231 +1713,292 @@ export default function ParticipantPortalPage() {
                         </div>
                       </div>
 
-                      {/* Expandable Team Roster, Invite & Accept via Team Code Panel */}
+                      {/* Centered Blurred Add Member / Team Invite / Join Modal */}
                       {showJoinTeamForm && (() => {
                         const maxTeamSize = matchedEd?.teamSizeMax || (isShePitch ? 4 : 3);
                         const filledCount = reg.members?.length || 1;
                         const openSlots = Math.max(0, maxTeamSize - filledCount);
                         const pendingInvites = teamInvites.filter((inv) => inv.status === "pending");
 
-                        return (
+                        return typeof document !== "undefined" ? createPortal(
                           <div
+                            onClick={(e) => {
+                              if (e.target === e.currentTarget) setShowJoinTeamForm(false);
+                            }}
                             style={{
-                              padding: "20px",
-                              borderRadius: "16px",
-                              background: "#faf5ff",
-                              border: "1.5px solid #e9d5ff",
-                              marginBottom: "22px",
+                              position: "fixed",
+                              inset: 0,
+                              background: "rgba(15, 23, 42, 0.65)",
+                              backdropFilter: "blur(10px)",
+                              WebkitBackdropFilter: "blur(10px)",
+                              zIndex: 100000,
                               display: "flex",
-                              flexDirection: "column",
-                              gap: "14px",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: "16px",
+                              overflowY: "auto",
                             }}
                           >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                              <div>
-                                <strong style={{ fontSize: "15px", color: "#0f172a" }}>
-                                  Team Roster &amp; Invite / Join by Team Code
-                                </strong>
-                                <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                                  Team Code: <strong style={{ color: "#7C3AED" }}>{teamCode}</strong> • Filled: {filledCount}/{maxTeamSize} ({openSlots} Open {openSlots === 1 ? "Seat" : "Seats"})
+                            <div
+                              className="modal-animate-in"
+                              style={{
+                                width: "100%",
+                                maxWidth: "700px",
+                                maxHeight: "90vh",
+                                overflowY: "auto",
+                                background: "#ffffff",
+                                borderRadius: "24px",
+                                border: "1.5px solid #e2e8f0",
+                                boxShadow: "0 28px 70px rgba(15, 23, 42, 0.28)",
+                                padding: "clamp(20px, 4vw, 28px)",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "18px",
+                              }}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                                <div>
+                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: evAccent, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                                    Team Management • Code: {teamCode}
+                                  </span>
+                                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 2px 0" }}>
+                                    {reg.team_name} Roster ({filledCount}/{maxTeamSize})
+                                  </h4>
+                                  <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                                    {openSlots} Open {openSlots === 1 ? "Seat" : "Seats"} Remaining
+                                  </div>
                                 </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => setShowJoinTeamForm(false)}
-                                style={{
-                                  height: "34px",
-                                  padding: "0 14px",
-                                  borderRadius: "8px",
-                                  border: "1px solid #cbd5e1",
-                                  background: "#ffffff",
-                                  color: "#0f172a",
-                                  fontSize: "12px",
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                × Close
-                              </button>
-                            </div>
-
-                            {/* Current Members & Open Seats Slots */}
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px" }}>
-                              {(reg.members || []).map((m, idx) => (
-                                <div key={idx} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                  <div style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{m.role || "Member"}</div>
-                                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>{m.name}</div>
-                                  <div style={{ fontSize: "11.5px", color: "#64748b" }}>{m.email}</div>
-                                </div>
-                              ))}
-                              {Array.from({ length: openSlots }).map((_, oIdx) => (
-                                <div key={`open-${oIdx}`} style={{ padding: "10px 12px", borderRadius: "10px", background: "rgba(255,255,255,0.6)", border: "1.5px dashed #cbd5e1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: 700, color: "#64748b" }}>
-                                  Open Seat ({filledCount + oIdx + 1}/{maxTeamSize})
-                                </div>
-                              ))}
-                            </div>
-
-                            {/* Switcher: Invite Member OR Join Another Team */}
-                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTeamInviteMode("invite");
-                                  setJoinCodeInput(teamCode);
-                                }}
-                                style={{
-                                  height: "36px",
-                                  padding: "0 14px",
-                                  borderRadius: "8px",
-                                  border: teamInviteMode === "invite" ? "none" : "1px solid #cbd5e1",
-                                  background: teamInviteMode === "invite" ? LOGO_GRADIENT : "#ffffff",
-                                  color: teamInviteMode === "invite" ? "#ffffff" : "#334155",
-                                  fontSize: "12px",
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Invite Teammate to My Team
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTeamInviteMode("join");
-                                  if (joinCodeInput === teamCode) setJoinCodeInput("");
-                                }}
-                                style={{
-                                  height: "36px",
-                                  padding: "0 14px",
-                                  borderRadius: "8px",
-                                  border: teamInviteMode === "join" ? "none" : "1px solid #cbd5e1",
-                                  background: teamInviteMode === "join" ? LOGO_GRADIENT : "#ffffff",
-                                  color: teamInviteMode === "join" ? "#ffffff" : "#334155",
-                                  fontSize: "12px",
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Join Another Team via Code
-                              </button>
-                            </div>
-
-                            <form onSubmit={handleJoinTeamByCode} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
-                                <input
-                                  type="text"
-                                  required
-                                  placeholder={teamInviteMode === "invite" ? `Your Code (${teamCode})` : "Enter Target Team Code (e.g. HP-...)"}
-                                  value={joinCodeInput}
-                                  onChange={(e) => setJoinCodeInput(e.target.value)}
-                                  style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                                />
-                                {teamInviteMode === "invite" && (
-                                  <>
-                                    <input
-                                      type="text"
-                                      required
-                                      placeholder="Invitee Full Name *"
-                                      value={joinMemberName}
-                                      onChange={(e) => setJoinMemberName(e.target.value)}
-                                      style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                                    />
-                                    <input
-                                      type="email"
-                                      required
-                                      placeholder="Invitee Email *"
-                                      value={joinMemberEmail}
-                                      onChange={(e) => setJoinMemberEmail(e.target.value)}
-                                      style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                                    />
-                                  </>
-                                )}
-                                <input
-                                  type="tel"
-                                  placeholder="Phone (optional)"
-                                  value={joinMemberPhone}
-                                  onChange={(e) => setJoinMemberPhone(e.target.value)}
-                                  style={{ height: "40px", padding: "0 12px", borderRadius: "9px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                                />
-                              </div>
-
-                              {joinTeamFeedback && (
-                                <div style={{ fontSize: "12.5px", fontWeight: 700, color: joinTeamFeedback.ok ? "#7C3AED" : "#dc2626" }}>
-                                  {joinTeamFeedback.msg}
-                                </div>
-                              )}
-
-                              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                                 <button
-                                  type="submit"
-                                  disabled={joiningTeam || (teamInviteMode === "invite" && openSlots === 0)}
+                                  type="button"
+                                  onClick={() => setShowJoinTeamForm(false)}
                                   style={{
-                                    height: "38px",
-                                    padding: "0 18px",
-                                    borderRadius: "9px",
-                                    border: "none",
-                                    background: LOGO_GRADIENT,
-                                    color: "#ffffff",
+                                    height: "36px",
+                                    padding: "0 14px",
+                                    borderRadius: "10px",
+                                    border: "1.5px solid #cbd5e1",
+                                    background: "#f8fafc",
+                                    color: "#0f172a",
                                     fontSize: "12.5px",
-                                    fontWeight: 700,
+                                    fontWeight: 800,
                                     cursor: "pointer",
                                   }}
                                 >
-                                  {joiningTeam
-                                    ? "Sending..."
-                                    : teamInviteMode === "invite"
-                                      ? "Send Team Invite →"
-                                      : "Send Join Request →"}
+                                  ✕ Close
                                 </button>
                               </div>
-                            </form>
 
-                            {/* Incoming & Outgoing Pending Invitations with Accept / Decline */}
-                            {pendingInvites.length > 0 && (
-                              <div style={{ borderTop: "1px solid #e9d5ff", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                                <strong style={{ fontSize: "12.5px", color: "#581c87" }}>
-                                  Pending Team Invitations &amp; Join Requests ({pendingInvites.length})
-                                </strong>
-                                {pendingInvites.map((inv) => {
-                                  const canAccept = inv.targetEmail.toLowerCase() === user.email.toLowerCase();
-                                  return (
-                                    <div key={inv.id} style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                                      <div style={{ fontSize: "12.5px", color: "#0f172a" }}>
-                                        {inv.kind === "invite" ? (
-                                          <span><strong>{inv.fromName}</strong> invited <strong>{inv.targetEmail}</strong> to <strong>{inv.teamName}</strong> ({inv.teamCode})</span>
-                                        ) : (
-                                          <span><strong>{inv.fromName}</strong> ({inv.fromEmail}) requested to join <strong>{inv.teamName}</strong></span>
-                                        )}
-                                      </div>
-                                      {canAccept ? (
-                                        <div style={{ display: "flex", gap: "8px" }}>
-                                          <button
-                                            type="button"
-                                            disabled={respondingInviteId === inv.id}
-                                            onClick={() => handleRespondInvite(inv.id, "accept")}
-                                            style={{ padding: "6px 12px", borderRadius: "7px", border: "none", background: LOGO_GRADIENT, color: "#ffffff", fontSize: "11.5px", fontWeight: 700, cursor: "pointer" }}
-                                          >
-                                            Accept
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={respondingInviteId === inv.id}
-                                            onClick={() => handleRespondInvite(inv.id, "decline")}
-                                            style={{ padding: "6px 12px", borderRadius: "7px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "11.5px", fontWeight: 700, cursor: "pointer" }}
-                                          >
-                                            Decline
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#7C3AED" }}>Pending Acceptance</span>
-                                      )}
+                              {/* Big Premium Existing Team Members */}
+                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
+                                {(reg.members || []).map((m, idx) => (
+                                  <div key={idx} style={{ padding: "14px 16px", borderRadius: "14px", background: evSoft, border: `1.5px solid ${evBorder}` }}>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: evAccent, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                                      {m.role || "Member"}
+                                    </span>
+                                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "16.5px", fontWeight: 900, color: "#0f172a", marginTop: "3px" }}>
+                                      {m.name}
                                     </div>
+                                    <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "2px", wordBreak: "break-word" }}>
+                                      {m.email}
+                                    </div>
+                                    {m.phone && (
+                                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                                        {m.phone}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                                {Array.from({ length: openSlots }).map((_, oIdx) => (
+                                  <div
+                                    key={`open-${oIdx}`}
+                                    style={{
+                                      padding: "14px 16px",
+                                      borderRadius: "14px",
+                                      background: "#f8fafc",
+                                      border: "1.5px dashed #cbd5e1",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      fontSize: "13px",
+                                      fontWeight: 700,
+                                      color: "#64748b",
+                                    }}
+                                  >
+                                    Open Seat ({filledCount + oIdx + 1}/{maxTeamSize})
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* 3 Menu Tabs: Invite Member | Join Team | Invitations to Accept */}
+                              <MobileMenuDropdown
+                                label="Choose Team Action"
+                                options={[
+                                  { id: "invite", label: "Invite Member" },
+                                  { id: "join", label: "Join Team" },
+                                  { id: "invitations", label: "Invitations to Accept", badge: pendingInvites.length },
+                                ]}
+                                value={teamInviteMode}
+                                onChange={(val) => {
+                                  const next = val as "invite" | "join" | "invitations";
+                                  setTeamInviteMode(next);
+                                  if (next === "invite") setJoinCodeInput(teamCode);
+                                  if (next === "join" && joinCodeInput === teamCode) setJoinCodeInput("");
+                                }}
+                              />
+                              <div className="ugham-desktop-menu-tabs" style={{ gap: "8px", borderBottom: "1.5px solid #f1f5f9", paddingBottom: "12px" }}>
+                                {([
+                                  { id: "invite" as const, label: "Invite Member" },
+                                  { id: "join" as const, label: "Join Team" },
+                                  { id: "invitations" as const, label: `Invitations to Accept (${pendingInvites.length})` },
+                                ]).map((tab) => {
+                                  const active = teamInviteMode === tab.id;
+                                  return (
+                                    <button
+                                      key={tab.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setTeamInviteMode(tab.id);
+                                        if (tab.id === "invite") setJoinCodeInput(teamCode);
+                                        if (tab.id === "join" && joinCodeInput === teamCode) setJoinCodeInput("");
+                                      }}
+                                      style={{
+                                        height: "40px",
+                                        padding: "0 16px",
+                                        borderRadius: "10px",
+                                        border: active ? "none" : "1.5px solid #e2e8f0",
+                                        background: active ? evGrad : "#ffffff",
+                                        color: active ? "#ffffff" : "#334155",
+                                        fontSize: "13px",
+                                        fontWeight: 800,
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      {tab.label}
+                                    </button>
                                   );
                                 })}
                               </div>
-                            )}
-                          </div>
-                        );
+
+                              {(teamInviteMode === "invite" || teamInviteMode === "join") && (
+                                <form onSubmit={handleJoinTeamByCode} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
+                                    <input
+                                      type="text"
+                                      required
+                                      placeholder={teamInviteMode === "invite" ? `Your Code (${teamCode})` : "Enter Target Team Code (e.g. HP-...)"}
+                                      value={joinCodeInput}
+                                      onChange={(e) => setJoinCodeInput(e.target.value)}
+                                      className="admin-studio-input"
+                                    />
+                                    {teamInviteMode === "invite" && (
+                                      <>
+                                        <input
+                                          type="text"
+                                          required
+                                          placeholder="Invitee Full Name *"
+                                          value={joinMemberName}
+                                          onChange={(e) => setJoinMemberName(e.target.value)}
+                                          className="admin-studio-input"
+                                        />
+                                        <input
+                                          type="email"
+                                          required
+                                          placeholder="Invitee Email *"
+                                          value={joinMemberEmail}
+                                          onChange={(e) => setJoinMemberEmail(e.target.value)}
+                                          className="admin-studio-input"
+                                        />
+                                      </>
+                                    )}
+                                    <input
+                                      type="tel"
+                                      placeholder="Phone (optional)"
+                                      value={joinMemberPhone}
+                                      onChange={(e) => setJoinMemberPhone(e.target.value)}
+                                      className="admin-studio-input"
+                                    />
+                                  </div>
+
+                                  {joinTeamFeedback && (
+                                    <div style={{ fontSize: "13px", fontWeight: 700, color: joinTeamFeedback.ok ? "#059669" : "#dc2626" }}>
+                                      {joinTeamFeedback.msg}
+                                    </div>
+                                  )}
+
+                                  <button
+                                    type="submit"
+                                    disabled={joiningTeam || (teamInviteMode === "invite" && openSlots === 0)}
+                                    style={{
+                                      height: "44px",
+                                      padding: "0 22px",
+                                      borderRadius: "11px",
+                                      border: "none",
+                                      background: evGrad,
+                                      color: "#ffffff",
+                                      fontSize: "13.5px",
+                                      fontWeight: 800,
+                                      cursor: "pointer",
+                                      alignSelf: "flex-start",
+                                    }}
+                                  >
+                                    {joiningTeam
+                                      ? "Sending..."
+                                      : teamInviteMode === "invite"
+                                        ? "Send Team Invite →"
+                                        : "Send Join Request →"}
+                                  </button>
+                                </form>
+                              )}
+
+                              {teamInviteMode === "invitations" && (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                  {pendingInvites.length === 0 ? (
+                                    <div style={{ padding: "24px", borderRadius: "12px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", fontSize: "13px", color: "#64748b" }}>
+                                      No pending team invitations or join requests right now.
+                                    </div>
+                                  ) : (
+                                    pendingInvites.map((inv) => {
+                                      const canAccept = inv.targetEmail.toLowerCase() === user.email.toLowerCase();
+                                      return (
+                                        <div key={inv.id} style={{ padding: "14px 16px", borderRadius: "12px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                                          <div style={{ fontSize: "13px", color: "#0f172a" }}>
+                                            {inv.kind === "invite" ? (
+                                              <span><strong>{inv.fromName}</strong> invited <strong>{inv.targetEmail}</strong> to <strong>{inv.teamName}</strong> ({inv.teamCode})</span>
+                                            ) : (
+                                              <span><strong>{inv.fromName}</strong> ({inv.fromEmail}) requested to join <strong>{inv.teamName}</strong></span>
+                                            )}
+                                          </div>
+                                          {canAccept ? (
+                                            <div style={{ display: "flex", gap: "8px" }}>
+                                              <button
+                                                type="button"
+                                                disabled={respondingInviteId === inv.id}
+                                                onClick={() => handleRespondInvite(inv.id, "accept")}
+                                                style={{ padding: "7px 14px", borderRadius: "8px", border: "none", background: evGrad, color: "#ffffff", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                                              >
+                                                Accept
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={respondingInviteId === inv.id}
+                                                onClick={() => handleRespondInvite(inv.id, "decline")}
+                                                style={{ padding: "7px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                                              >
+                                                Decline
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <span style={{ fontSize: "11.5px", fontWeight: 800, color: evAccent }}>Pending Acceptance</span>
+                                          )}
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>,
+                          document.body
+                        ) : null;
                       })()}
 
                       {/* Mobile Dropdown for >3 Sub-Tabs + Desktop Uniform Grid Row */}
@@ -1954,24 +2096,24 @@ export default function ParticipantPortalPage() {
                                 className={isCurrent ? "step-active-node" : ""}
                                 style={{
                                   position: "absolute",
-                                  left: "0",
+                                  left: "-3px",
                                   top: "2px",
-                                  width: "32px",
-                                  height: "32px",
+                                  width: "38px",
+                                  height: "38px",
                                   borderRadius: "50%",
                                   background: isCompleted || isCurrent ? evGrad : "#ffffff",
-                                  border: isCompleted || isCurrent ? `2px solid ${evAccent}` : "2px solid #cbd5e1",
+                                  border: isCompleted || isCurrent ? `2.5px solid ${evAccent}` : "2px solid #cbd5e1",
                                   color: isCompleted || isCurrent ? "#ffffff" : "#64748b",
                                   display: "flex",
                                   alignItems: "center",
                                   justifyContent: "center",
-                                  fontSize: "12px",
+                                  fontSize: "14px",
                                   fontWeight: 900,
                                   zIndex: 2,
                                 }}
                               >
                                 {isCompleted ? (
-                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                                     <polyline points="20 6 9 17 4 12" />
                                   </svg>
                                 ) : (
@@ -1992,13 +2134,14 @@ export default function ParticipantPortalPage() {
                                   background: isCurrent || isCompleted ? evSoft : "#f8fafc",
                                 }}
                               >
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
                                   <span
                                     style={{
-                                      fontSize: "11px",
-                                      fontWeight: 800,
-                                      padding: "3px 9px",
-                                      borderRadius: "6px",
+                                      fontSize: "13.5px",
+                                      fontWeight: 900,
+                                      padding: "7px 16px",
+                                      borderRadius: "10px",
+                                      letterSpacing: "0.04em",
                                       background: isCompleted
                                         ? evSoft
                                         : isCurrent
@@ -2009,6 +2152,7 @@ export default function ParticipantPortalPage() {
                                         : isCurrent
                                         ? "#ffffff"
                                         : "#475569",
+                                      border: isCompleted ? `1.5px solid ${evBorder}` : "none",
                                     }}
                                   >
                                     {isCompleted
@@ -2263,90 +2407,197 @@ export default function ParticipantPortalPage() {
                         </div>
                       )}
 
-                      {/* SUB-VIEW C: CHECK-IN SCAN ID & ATTENDANCE + PRESENTATION SCHEDULE */}
-                      {eventSubTab === "checkin" && (
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
-                          {/* Digital Check-In Pass */}
-                          <div style={{ padding: "22px", borderRadius: "18px", background: "linear-gradient(135deg, #1e1b4b 0%, #3b0764 100%)", color: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
-                              <div>
-                                <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#f0abfc", letterSpacing: "0.8px", textTransform: "uppercase" }}>
-                                  ATTENDANCE CHECK-IN PASS
-                                </span>
-                                <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: "6px 0 4px 0" }}>
-                                  {reg.team_name}
-                                </h4>
-                                <div style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
-                                  Team ID: <strong style={{ color: "#ffffff" }}>{reg.id}</strong>
+                      {/* SUB-VIEW C: CHECK-IN SCAN ID & REAL QR CODE + PRESENTATION SCHEDULE */}
+                      {eventSubTab === "checkin" && (() => {
+                        const ps = reg.presentation_schedule;
+                        const hasAllotment = Boolean(ps && (ps.slotTime || ps.juryName || ps.roomName || ps.tableNumber));
+                        const qrUrl = typeof window !== "undefined"
+                          ? `${window.location.origin}/checkin-pass?teamId=${encodeURIComponent(reg.id)}`
+                          : `https://ugham.com/checkin-pass?teamId=${encodeURIComponent(reg.id)}`;
+                        return (
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
+                            {/* Digital Check-In Pass with Scannable QR */}
+                            <div style={{ padding: "22px", borderRadius: "18px", background: "linear-gradient(135deg, #1e1b4b 0%, #3b0764 100%)", color: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "14px", flexWrap: "wrap" }}>
+                                <div>
+                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#f0abfc", letterSpacing: "0.8px", textTransform: "uppercase" }}>
+                                    ATTENDANCE CHECK-IN PASS
+                                  </span>
+                                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, margin: "6px 0 4px 0" }}>
+                                    {reg.team_name}
+                                  </h4>
+                                  <div style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
+                                    Team ID: <strong style={{ color: "#ffffff" }}>{reg.id}</strong>
+                                  </div>
+                                  <div style={{ fontSize: "12.5px", color: "#e9d5ff", marginTop: "6px" }}>
+                                    Scan ID: <strong>{checkinId}</strong>
+                                  </div>
                                 </div>
+                                {hasAllotment ? (
+                                  <div style={{ padding: "6px", borderRadius: "14px", background: "#ffffff", flexShrink: 0 }}>
+                                    <QrCodeImage value={qrUrl} size={96} alt="Team Check-In QR" />
+                                  </div>
+                                ) : (
+                                  <div style={{ width: "86px", height: "86px", borderRadius: "12px", background: "rgba(255,255,255,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", fontWeight: 700, textAlign: "center", padding: "6px", color: "#e2e8f0" }}>
+                                    QR unlocks once allotted
+                                  </div>
+                                )}
                               </div>
-                              {/* Crisp Vector Scan QR Icon */}
-                              <div style={{ width: "68px", height: "68px", borderRadius: "12px", background: "#ffffff", padding: "8px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="1.9">
-                                  <rect x="3" y="3" width="6" height="6" rx="1"></rect>
-                                  <rect x="15" y="3" width="6" height="6" rx="1"></rect>
-                                  <rect x="3" y="15" width="6" height="6" rx="1"></rect>
-                                  <path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2zM11 3v4M11 11h2v4M3 11h4M19 11h2"></path>
-                                </svg>
+
+                              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                                {hasAllotment && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowBigQrModal(true)}
+                                    style={{
+                                      padding: "10px 16px",
+                                      borderRadius: "10px",
+                                      border: "none",
+                                      background: "#ffffff",
+                                      color: "#581c87",
+                                      fontSize: "12.5px",
+                                      fontWeight: 800,
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Show QR Code Big ⤢
+                                  </button>
+                                )}
+                                <span
+                                  style={{
+                                    fontSize: "11.5px",
+                                    fontWeight: 800,
+                                    padding: "7px 13px",
+                                    borderRadius: "999px",
+                                    background: reg.attendance_checked_in ? "#10b981" : "rgba(255,255,255,0.18)",
+                                    color: "#ffffff",
+                                  }}
+                                >
+                                  {reg.attendance_checked_in ? "Checked In Verified" : "Pending Desk Check-In"}
+                                </span>
                               </div>
                             </div>
-                            <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,255,255,0.1)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+
+                            {/* Presentation Schedule (Allotted Details + Toggle without Scanning) */}
+                            <div style={{ padding: "22px", borderRadius: "18px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px" }}>
                               <div>
-                                <span style={{ fontSize: "10.5px", color: "#e9d5ff", display: "block" }}>CHECK-IN SCAN ID</span>
-                                <strong style={{ fontSize: "16px", letterSpacing: "0.6px" }}>{checkinId}</strong>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                                  <div>
+                                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.6px" }}>
+                                      PRESENTATION SCHEDULE ALLOTMENT
+                                    </span>
+                                    <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "4px 0 8px 0" }}>
+                                      Jury, Room &amp; Table Assignment
+                                    </h4>
+                                  </div>
+                                  {hasAllotment && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowCheckinDetailsNoScan((v) => !v)}
+                                      style={{
+                                        padding: "7px 13px",
+                                        borderRadius: "9px",
+                                        border: "1.5px solid #c084fc",
+                                        background: showCheckinDetailsNoScan ? "#7C3AED" : "#ffffff",
+                                        color: showCheckinDetailsNoScan ? "#ffffff" : "#7C3AED",
+                                        fontSize: "12px",
+                                        fontWeight: 800,
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      {showCheckinDetailsNoScan ? "Hide Details" : "View Details Without Scanning"}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {hasAllotment && showCheckinDetailsNoScan ? (
+                                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px", marginTop: "8px" }}>
+                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Time Slot</span>
+                                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>{ps?.slotTime || "TBA"}</strong>
+                                    </div>
+                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Jury Panel</span>
+                                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>{ps?.juryName || "TBA"}</strong>
+                                    </div>
+                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Room / Hall Name</span>
+                                      <strong style={{ fontSize: "14px", color: "#7C3AED" }}>{ps?.roomName || "TBA"}</strong>
+                                    </div>
+                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Table Number</span>
+                                      <strong style={{ fontSize: "14px", color: "#C026D3" }}>{ps?.tableNumber || "TBA"}</strong>
+                                    </div>
+                                  </div>
+                                ) : hasAllotment ? (
+                                  <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px solid #e2e8f0", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
+                                    Your presentation allotment is ready! Scan the QR code with any camera to open all 4 assignment details, or click <strong>View Details Without Scanning</strong> above.
+                                  </div>
+                                ) : (
+                                  <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px dashed #cbd5e1", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
+                                    Present your Check-In Scan ID (<strong style={{ color: "#7C3AED" }}>{checkinId}</strong>) at the venue check-in desk. Once the organisers allot your presentation slot, your scannable QR code and Jury, Room, Time Slot, and Table Number will appear automatically here.
+                                  </div>
+                                )}
                               </div>
-                              <span
+                            </div>
+
+                            {/* Big Centered Blurred QR Modal (rendered via Portal above full viewport) */}
+                            {showBigQrModal && typeof document !== "undefined" && createPortal(
+                              <div
+                                onClick={(e) => {
+                                  if (e.target === e.currentTarget) setShowBigQrModal(false);
+                                }}
                                 style={{
-                                  fontSize: "11px",
-                                  fontWeight: 800,
-                                  padding: "5px 11px",
-                                  borderRadius: "999px",
-                                  background: reg.attendance_checked_in ? "#7C3AED" : "rgba(255,255,255,0.18)",
-                                  color: "#ffffff",
+                                  position: "fixed",
+                                  inset: 0,
+                                  background: "rgba(15, 23, 42, 0.76)",
+                                  backdropFilter: "blur(12px)",
+                                  WebkitBackdropFilter: "blur(12px)",
+                                  zIndex: 100000,
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  padding: "20px",
                                 }}
                               >
-                                {reg.attendance_checked_in ? "Checked In Verified" : "Pending Desk Scan"}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Presentation Schedule (Allotted Based on Attendance) */}
-                          <div style={{ padding: "22px", borderRadius: "18px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px" }}>
-                            <div>
-                              <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.6px" }}>
-                                PRESENTATION SCHEDULE ALLOTMENT
-                              </span>
-                              <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "4px 0 12px 0" }}>
-                                Jury, Room &amp; Table Assignment
-                              </h4>
-                              {reg.attendance_checked_in && reg.presentation_schedule && (reg.presentation_schedule.juryName || reg.presentation_schedule.roomName || reg.presentation_schedule.tableNumber) ? (
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px" }}>
-                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Jury Panel</span>
-                                    <strong style={{ fontSize: "13px", color: "#0f172a" }}>{reg.presentation_schedule.juryName || "TBA"}</strong>
+                                <div className="modal-animate-in" style={{ background: "#ffffff", borderRadius: "24px", padding: "28px", maxWidth: "380px", width: "100%", textAlign: "center", boxShadow: "0 28px 70px rgba(15, 23, 42, 0.35)" }}>
+                                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                                    Scan to View Allotment Pass
                                   </div>
-                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Time Slot</span>
-                                    <strong style={{ fontSize: "13px", color: "#0f172a" }}>{reg.presentation_schedule.slotTime || "TBA"}</strong>
+                                  <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 16px 0" }}>
+                                    {reg.team_name}
+                                  </h4>
+                                  <div style={{ display: "inline-flex", padding: "14px", borderRadius: "18px", border: "2px solid #e9d5ff", background: "#ffffff" }}>
+                                    <QrCodeImage value={qrUrl} size={240} alt="Large Check-In QR" />
                                   </div>
-                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Room / Hall Name</span>
-                                    <strong style={{ fontSize: "13px", color: "#7C3AED" }}>{reg.presentation_schedule.roomName || "TBA"}</strong>
+                                  <div style={{ marginTop: "12px", fontSize: "12.5px", color: "#64748b" }}>
+                                    Scan ID: <strong style={{ color: "#0f172a" }}>{checkinId}</strong>
                                   </div>
-                                  <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                    <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Table Number</span>
-                                    <strong style={{ fontSize: "13px", color: "#C026D3" }}>{reg.presentation_schedule.tableNumber || "TBA"}</strong>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowBigQrModal(false)}
+                                    style={{
+                                      marginTop: "18px",
+                                      width: "100%",
+                                      padding: "12px",
+                                      borderRadius: "12px",
+                                      border: "none",
+                                      background: evGrad,
+                                      color: "#ffffff",
+                                      fontSize: "14px",
+                                      fontWeight: 800,
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Close QR Pass
+                                  </button>
                                 </div>
-                              ) : (
-                                <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px dashed #cbd5e1", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
-                                  Present your Check-In Scan ID (<strong style={{ color: "#7C3AED" }}>{checkinId}</strong>) at the venue check-in desk. Once attendance is confirmed, your Jury Name, Room Name, Time Slot, and Table Number will unlock automatically here.
-                                </div>
-                              )}
-                            </div>
+                              </div>,
+                              document.body
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {/* SUB-VIEW D: REAL INTERACTIVE MONTHLY CALENDAR & TIMELINE */}
                       {eventSubTab === "calendar" && (() => {
@@ -2411,9 +2662,9 @@ export default function ParticipantPortalPage() {
 
                         </div>
 
-                        {/* RIGHT STICKY COLUMN: SHOWN ONLY IN ROUNDS & SUBMISSIONS */}
+                        {/* RIGHT SCROLLABLE COLUMN: SHOWN ONLY IN ROUNDS & SUBMISSIONS */}
                         {eventSubTab === "rounds" && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                        <div className="portal-right-scroll-rail" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
                           <EventCalendarView
                             milestones={[
                               { id: "r1e", date: "2027-01-25", title: "Round 1 PPT Deadline", type: "event", notes: "Submit Google Drive PPT" },
@@ -2462,6 +2713,56 @@ export default function ParticipantPortalPage() {
                                 {!isR1Done && <RoundCountdown label="Round 1 Closes" targetIso="2027-01-25T23:59:59+05:30" />}
                                 {!isR2Done && <RoundCountdown label="Round 2 Closes" targetIso="2027-02-10T23:59:59+05:30" />}
                                 <RoundCountdown label="Grand Finale" targetIso="2027-02-27T09:00:00+05:30" />
+                              </div>
+                            );
+                          })()}
+
+                          {/* Big Premium Event Timeline Card */}
+                          {(() => {
+                            const tl =
+                              matchedEd?.metadata?.timeline && matchedEd.metadata.timeline.length > 0
+                                ? matchedEd.metadata.timeline
+                                : [
+                                    { activity: "Registration Opens", schedule: "Dec 8, 2026" },
+                                    { activity: "Registration Closes", schedule: "Jan 15, 2027" },
+                                    { activity: "Round 1 Starts", schedule: "Jan 22, 2027" },
+                                    { activity: "Round 1 Ends", schedule: "Jan 25, 2027" },
+                                    { activity: "Round 1 Results", schedule: "Jan 30, 2027" },
+                                    { activity: "Round 2 Starts", schedule: "Feb 01, 2027" },
+                                    { activity: "Round 2 Ends", schedule: "Feb 10, 2027" },
+                                    { activity: "Round 2 Results", schedule: "Feb 12, 2027" },
+                                    { activity: "Offline Grand Finale", schedule: "Feb 27, 2027" },
+                                  ];
+                            return (
+                              <div style={{ background: "#ffffff", borderRadius: "18px", border: `1.5px solid ${evBorder}`, padding: "20px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: "0 8px 24px rgba(15, 23, 42, 0.04)" }}>
+                                <div>
+                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: evAccent, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                                    Official Schedule
+                                  </span>
+                                  <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", display: "block", marginTop: "2px" }}>
+                                    Event Timeline
+                                  </strong>
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                                  {tl.map((item, idx) => (
+                                    <div
+                                      key={idx}
+                                      style={{
+                                        padding: "10px 12px",
+                                        borderRadius: "10px",
+                                        background: idx % 2 === 0 ? evSoft : "#f8fafc",
+                                        border: "1px solid #e2e8f0",
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                        gap: "10px",
+                                      }}
+                                    >
+                                      <span style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>{item.activity}</span>
+                                      <span style={{ fontSize: "12px", fontWeight: 800, color: evAccent, whiteSpace: "nowrap" }}>{item.schedule}</span>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             );
                           })()}

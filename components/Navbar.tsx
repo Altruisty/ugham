@@ -319,6 +319,23 @@ export default function Navbar() {
                       <button
                         type="button"
                         role="menuitem"
+                        className={`nav-profile-dropdown-item ${pathname === "/portal/refund" ? "active" : ""}`}
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setIsOpen(false);
+                          router.push("/portal/refund");
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                          <path d="M3 3v5h5"></path>
+                        </svg>
+                        <span>Refund Payment</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
                         className={`nav-profile-dropdown-item ${pathname === "/portal" && activePortalTab === "support" ? "active" : ""}`}
                         onClick={() => handleStudentTabNav("support")}
                       >

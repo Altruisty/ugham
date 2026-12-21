@@ -6725,11 +6725,60 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   }
 }
 
+.unstop-icon-badge {
+  display: none !important;
+}
+
+.profile-cert-scroll-track {
+  display: flex;
+  flex-direction: row;
+  gap: 18px;
+  overflow-x: auto;
+  padding: 6px 2px 14px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.profile-cert-scroll-track::-webkit-scrollbar {
+  height: 7px;
+}
+
+.profile-cert-scroll-track::-webkit-scrollbar-thumb {
+  background: rgba(124, 58, 237, 0.3);
+  border-radius: 999px;
+}
+
 .portal-two-col {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) 370px;
   gap: 24px;
   align-items: start;
+}
+
+.portal-right-scroll-rail {
+  max-height: 680px;
+  overflow-y: auto;
+  padding-right: 6px;
+  position: sticky;
+  top: 118px;
+}
+
+.portal-right-scroll-rail::-webkit-scrollbar {
+  width: 6px;
+}
+
+.portal-right-scroll-rail::-webkit-scrollbar-thumb {
+  background: rgba(124, 58, 237, 0.28);
+  border-radius: 999px;
+}
+
+@media (max-width: 1060px) {
+  .portal-right-scroll-rail {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+    position: static;
+  }
 }
 
 .portal-uniform-row {

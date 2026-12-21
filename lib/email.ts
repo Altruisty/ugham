@@ -1004,3 +1004,83 @@ export async function sendEventReminderEmail(params: {
     html: emailHtml,
   });
 }
+
+/**
+ * 5. Official Refund Completed Confirmation Email (sent to all team members)
+ */
+export async function sendRefundConfirmationEmail(params: {
+  toEmail: string;
+  name: string;
+  eventName: string;
+  teamName: string;
+  amount: number;
+  upiId: string;
+  paymentMethod: string;
+  referenceId: string;
+  originalPaymentId: string;
+  reason: string;
+}): Promise<EmailDispatchResult> {
+  const emailHtml = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Refund Completed — ${params.eventName}</title>
+  <style>
+    body { margin: 0; padding: 0; background-color: #f8fafc; color: #111827; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .wrapper { width: 100%; padding: 40px 16px; box-sizing: border-box; }
+    .card { max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+    .header { padding: 26px 32px; background: linear-gradient(135deg, #0f172a 0%, #312e81 100%); color: #ffffff; }
+    .content { padding: 28px 32px; font-size: 14.5px; line-height: 1.65; color: #334155; }
+    .amount-box { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 12px; padding: 18px; text-align: center; margin: 18px 0; }
+    .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; }
+    .footer { padding: 18px 32px; text-align: center; font-size: 12px; color: #64748b; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="card">
+      <div class="header">
+        <div style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; font-weight: 700;">UGHAM REFUND CONFIRMATION</div>
+        <h2 style="margin: 6px 0 0; font-size: 20px; font-weight: 800;">Refund Payment Completed</h2>
+      </div>
+      <div class="content">
+        <p style="margin-top: 0;">Hello <strong>${params.name}</strong>,</p>
+        <p>The registration refund for squad <strong>${params.teamName}</strong> in <strong>${params.eventName}</strong> has been successfully processed.</p>
+        <div class="amount-box">
+          <div style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #166534;">Amount Refunded</div>
+          <div style="font-size: 32px; font-weight: 900; color: #15803d; margin-top: 4px;">₹${params.amount}</div>
+        </div>
+        <div class="row"><span>Payment Method</span><strong>${params.paymentMethod}</strong></div>
+        <div class="row"><span>Refund Reference / UTR</span><strong style="font-family: monospace;">${params.referenceId}</strong></div>
+        <div class="row"><span>Recipient UPI ID</span><strong style="font-family: monospace;">${params.upiId}</strong></div>
+        <div class="row"><span>Original Payment ID</span><strong style="font-family: monospace;">${params.originalPaymentId || "N/A"}</strong></div>
+        <div class="row" style="border-bottom: none;"><span>Reason</span><strong>${params.reason}</strong></div>
+        <p style="margin-top: 20px; font-size: 13px; color: #64748b;">Please allow a few minutes to 24 hours for the amount to reflect in your UPI/bank statement depending on your provider.</p>
+      </div>
+      <div class="footer">&copy; 2026 UGHAM Innovation • Support: <a href="mailto:ughambusiness@gmail.com" style="color: #7C3AED; font-weight: 700;">ughambusiness@gmail.com</a></div>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  const result = await sendMail({
+    to: params.toEmail,
+    subject: `[REFUNDED] ₹${params.amount} Refund Completed — ${params.teamName} (${params.eventName})`,
+    html: emailHtml,
+  });
+
+  logBrevoDispatch({
+    recipientEmail: params.toEmail,
+    recipientName: params.name,
+    subject: `Refund Completed: ₹${params.amount} (${params.teamName})`,
+    type: "Refund Confirmation",
+    eventName: params.eventName,
+    teamName: params.teamName,
+    status: result.success ? "sent" : "failed",
+    messageId: result.messageId,
+  });
+
+  return result;
+}

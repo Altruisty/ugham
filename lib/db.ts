@@ -83,6 +83,15 @@ export interface RegistrationRecord {
   presentation_schedule?: PresentationSchedule;
   round_submissions?: RoundSubmissions;
   custom_fields?: Record<string, string>;
+  refund_status?: "none" | "pending" | "refunded" | "rejected";
+  refund_upi?: string;
+  refund_reason?: string;
+  refund_notes?: string;
+  refund_payment_method?: string;
+  refund_reference?: string;
+  refund_amount?: number;
+  refund_requested_at?: string;
+  refunded_at?: string;
   submission_links?: {
     pptLink?: string;
     videoLink?: string;
@@ -443,6 +452,15 @@ export async function initDb() {
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in BOOLEAN DEFAULT FALSE;
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in_at TIMESTAMP WITH TIME ZONE;
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS presentation_schedule JSONB DEFAULT '{}';
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_status VARCHAR(40) DEFAULT 'none';
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_upi VARCHAR(120);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_reason VARCHAR(200);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_notes TEXT;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_payment_method VARCHAR(80);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_reference VARCHAR(120);
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_amount INT;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_requested_at TIMESTAMP WITH TIME ZONE;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMP WITH TIME ZONE;
         `);
 
         // One-time demo dataset seed tracker so empty cloud DB gets test colleges & squads immediately
@@ -631,6 +649,15 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
             typeof row.custom_fields === "string"
               ? JSON.parse(row.custom_fields)
               : row.custom_fields || undefined,
+          refund_status: row.refund_status || "none",
+          refund_upi: row.refund_upi || undefined,
+          refund_reason: row.refund_reason || undefined,
+          refund_notes: row.refund_notes || undefined,
+          refund_payment_method: row.refund_payment_method || undefined,
+          refund_reference: row.refund_reference || undefined,
+          refund_amount: row.refund_amount !== null && row.refund_amount !== undefined ? Number(row.refund_amount) : undefined,
+          refund_requested_at: row.refund_requested_at ? new Date(row.refund_requested_at).toISOString() : undefined,
+          refunded_at: row.refunded_at ? new Date(row.refunded_at).toISOString() : undefined,
           created_at: new Date(row.created_at).toISOString(),
         })
       );
@@ -1179,4 +1206,279 @@ export async function respondTeamInvite(
   }
 
   return { ok: true, registration: updatedReg };
+}
+
+/* ── REFUND REQUESTS STORAGE & HELPERS ── */
+export interface RefundRequestRecord {
+  id: string;
+  registrationId: string;
+  teamName: string;
+  eventName: string;
+  leaderName: string;
+  leaderEmail: string;
+  mobile: string;
+  collegeName: string;
+  originalPaymentId: string;
+  amount: number;
+  reason: string;
+  notes?: string;
+  upiId: string;
+  status: "pending" | "refunded" | "rejected";
+  paymentMethod?: string;
+  referenceId?: string;
+  requestedBy: "student" | "admin";
+  requestedAt: string;
+  processedAt?: string;
+  emailSent?: boolean;
+}
+
+const REFUNDS_FALLBACK_FILE = path.join(DATA_DIR, "refund_requests.json");
+
+function ensureRefundsFile() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(REFUNDS_FALLBACK_FILE)) {
+    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify([]), "utf-8");
+  }
+}
+
+async function initRefundsDb() {
+  if (!pool) return;
+  return runOnceInitialized("refund_requests_init", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS refund_requests (
+          id VARCHAR(64) PRIMARY KEY,
+          registration_id VARCHAR(64) NOT NULL,
+          team_name VARCHAR(150) NOT NULL,
+          event_name VARCHAR(80) NOT NULL,
+          leader_name VARCHAR(150) NOT NULL,
+          leader_email VARCHAR(150) NOT NULL,
+          mobile VARCHAR(40),
+          college_name VARCHAR(255),
+          original_payment_id VARCHAR(120),
+          amount INT NOT NULL,
+          reason VARCHAR(200) NOT NULL,
+          notes TEXT,
+          upi_id VARCHAR(120) NOT NULL,
+          status VARCHAR(30) NOT NULL DEFAULT 'pending',
+          payment_method VARCHAR(80),
+          reference_id VARCHAR(120),
+          requested_by VARCHAR(30) NOT NULL DEFAULT 'student',
+          requested_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+          processed_at TIMESTAMP WITH TIME ZONE,
+          email_sent BOOLEAN DEFAULT FALSE
+        );
+      `);
+    } finally {
+      client.release();
+    }
+  });
+}
+
+export async function getRefundRequests(): Promise<RefundRequestRecord[]> {
+  if (pool) {
+    try {
+      await initRefundsDb();
+      const res = await pool.query(`SELECT * FROM refund_requests ORDER BY requested_at DESC`);
+      return res.rows.map((r: any) => ({
+        id: r.id,
+        registrationId: r.registration_id,
+        teamName: r.team_name,
+        eventName: r.event_name,
+        leaderName: r.leader_name,
+        leaderEmail: r.leader_email,
+        mobile: r.mobile || "",
+        collegeName: r.college_name || "",
+        originalPaymentId: r.original_payment_id || "",
+        amount: Number(r.amount || 0),
+        reason: r.reason || "",
+        notes: r.notes || undefined,
+        upiId: r.upi_id || "",
+        status: r.status || "pending",
+        paymentMethod: r.payment_method || undefined,
+        referenceId: r.reference_id || undefined,
+        requestedBy: r.requested_by || "student",
+        requestedAt: r.requested_at ? new Date(r.requested_at).toISOString() : new Date().toISOString(),
+        processedAt: r.processed_at ? new Date(r.processed_at).toISOString() : undefined,
+        emailSent: Boolean(r.email_sent),
+      }));
+    } catch (err) {
+      console.error("Postgres getRefundRequests error, using local fallback:", err);
+    }
+  }
+  ensureRefundsFile();
+  try {
+    return JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export async function createRefundRequest(payload: {
+  registrationId: string;
+  reason: string;
+  notes?: string;
+  upiId: string;
+  requestedBy: "student" | "admin";
+}): Promise<{ ok: boolean; error?: string; refund?: RefundRequestRecord }> {
+  const allRegs = await getRegistrations();
+  const reg = allRegs.find((r) => r.id === payload.registrationId);
+  if (!reg) return { ok: false, error: "Registration record not found." };
+
+  if (reg.refund_status === "refunded") {
+    return { ok: false, error: "This team has already been refunded." };
+  }
+
+  const existingRefunds = await getRefundRequests();
+  const activePending = existingRefunds.find(
+    (x) => x.registrationId === reg.id && x.status === "pending"
+  );
+  if (activePending) {
+    return { ok: false, error: "A refund request is already pending for this team." };
+  }
+
+  const record: RefundRequestRecord = {
+    id: "RFD-" + Date.now().toString(36).toUpperCase(),
+    registrationId: reg.id,
+    teamName: reg.team_name,
+    eventName: reg.event_name,
+    leaderName: reg.leader_name,
+    leaderEmail: reg.leader_email,
+    mobile: reg.mobile || "",
+    collegeName: reg.college_name || "",
+    originalPaymentId: reg.payment_id || "",
+    amount: Number(reg.amount_paid || 0),
+    reason: payload.reason.trim(),
+    notes: payload.notes?.trim() || undefined,
+    upiId: payload.upiId.trim(),
+    status: "pending",
+    requestedBy: payload.requestedBy,
+    requestedAt: new Date().toISOString(),
+  };
+
+  if (pool) {
+    try {
+      await initRefundsDb();
+      await initDb();
+      await pool.query(
+        `INSERT INTO refund_requests (
+          id, registration_id, team_name, event_name, leader_name, leader_email, mobile,
+          college_name, original_payment_id, amount, reason, notes, upi_id, status, requested_by, requested_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [
+          record.id,
+          record.registrationId,
+          record.teamName,
+          record.eventName,
+          record.leaderName,
+          record.leaderEmail,
+          record.mobile,
+          record.collegeName,
+          record.originalPaymentId,
+          record.amount,
+          record.reason,
+          record.notes || null,
+          record.upiId,
+          record.status,
+          record.requestedBy,
+          record.requestedAt,
+        ]
+      );
+      await pool.query(
+        `UPDATE event_registrations SET refund_status='pending', refund_upi=$1, refund_reason=$2, refund_notes=$3, refund_requested_at=$4 WHERE id=$5`,
+        [record.upiId, record.reason, record.notes || null, record.requestedAt, reg.id]
+      );
+    } catch (err) {
+      console.error("Postgres createRefundRequest error:", err);
+    }
+  }
+
+  ensureRefundsFile();
+  const list: RefundRequestRecord[] = JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  list.unshift(record);
+  fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+
+  ensureLocalFallback();
+  const regList: RegistrationRecord[] = JSON.parse(fs.readFileSync(FALLBACK_FILE, "utf-8") || "[]");
+  const rIdx = regList.findIndex((r) => r.id === reg.id);
+  if (rIdx >= 0) {
+    regList[rIdx].refund_status = "pending";
+    regList[rIdx].refund_upi = record.upiId;
+    regList[rIdx].refund_reason = record.reason;
+    regList[rIdx].refund_notes = record.notes;
+    regList[rIdx].refund_requested_at = record.requestedAt;
+    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+  }
+
+  return { ok: true, refund: record };
+}
+
+export async function completeRefundRequest(payload: {
+  refundId: string;
+  paymentMethod: string;
+  referenceId: string;
+  amount?: number;
+  emailSent?: boolean;
+}): Promise<{ ok: boolean; error?: string; refund?: RefundRequestRecord; registration?: RegistrationRecord }> {
+  const allRefunds = await getRefundRequests();
+  const target = allRefunds.find((x) => x.id === payload.refundId);
+  if (!target) return { ok: false, error: "Refund request not found." };
+
+  const processedAt = new Date().toISOString();
+  const finalAmount = payload.amount !== undefined ? Number(payload.amount) : target.amount;
+  const emailSent = Boolean(payload.emailSent);
+
+  if (pool) {
+    try {
+      await initRefundsDb();
+      await initDb();
+      await pool.query(
+        `UPDATE refund_requests SET status='refunded', payment_method=$1, reference_id=$2, amount=$3, processed_at=$4, email_sent=$5 WHERE id=$6`,
+        [payload.paymentMethod, payload.referenceId, finalAmount, processedAt, emailSent, target.id]
+      );
+      await pool.query(
+        `UPDATE event_registrations SET refund_status='refunded', refund_payment_method=$1, refund_reference=$2, refund_amount=$3, refunded_at=$4 WHERE id=$5`,
+        [payload.paymentMethod, payload.referenceId, finalAmount, processedAt, target.registrationId]
+      );
+    } catch (err) {
+      console.error("Postgres completeRefundRequest error:", err);
+    }
+  }
+
+  ensureRefundsFile();
+  const list: RefundRequestRecord[] = JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  const idx = list.findIndex((x) => x.id === target.id);
+  let updatedRefund: RefundRequestRecord = {
+    ...target,
+    status: "refunded",
+    paymentMethod: payload.paymentMethod,
+    referenceId: payload.referenceId,
+    amount: finalAmount,
+    processedAt,
+    emailSent,
+  };
+  if (idx >= 0) {
+    list[idx] = updatedRefund;
+    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  }
+
+  ensureLocalFallback();
+  const regList: RegistrationRecord[] = JSON.parse(fs.readFileSync(FALLBACK_FILE, "utf-8") || "[]");
+  const rIdx = regList.findIndex((r) => r.id === target.registrationId);
+  let updatedReg: RegistrationRecord | undefined;
+  if (rIdx >= 0) {
+    regList[rIdx].refund_status = "refunded";
+    regList[rIdx].refund_payment_method = payload.paymentMethod;
+    regList[rIdx].refund_reference = payload.referenceId;
+    regList[rIdx].refund_amount = finalAmount;
+    regList[rIdx].refunded_at = processedAt;
+    updatedReg = normalizeRegistrationRecord(regList[rIdx]);
+    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+  } else {
+    const allRegs = await getRegistrations();
+    updatedReg = allRegs.find((r) => r.id === target.registrationId);
+  }
+
+  return { ok: true, refund: updatedRefund, registration: updatedReg };
 }

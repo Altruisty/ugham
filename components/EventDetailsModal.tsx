@@ -365,6 +365,7 @@ export default function EventDetailsModal({
   const [activeSection, setActiveSection] = useState<ModalSectionId>(initialSection || "overview");
   const [focusedRoundIdx, setFocusedRoundIdx] = useState<number | null>(null);
   const [shepitchTrackView, setShepitchTrackView] = useState<"business" | "innovation">("business");
+  const [selectedPsCategory, setSelectedPsCategory] = useState<string | null>(null);
   const [scrollDirection, setScrollDirection] = useState<"down" | "up">("down");
   const modalShellRef = useRef<HTMLDivElement | null>(null);
   const contentCanvasRef = useRef<HTMLDivElement | null>(null);
@@ -425,6 +426,7 @@ export default function EventDetailsModal({
     setActiveSection(initialSection || "overview");
     setFocusedRoundIdx(null);
     setShepitchTrackView("business");
+    setSelectedPsCategory(null);
     targetProgressRef.current = [];
     currentProgressRef.current = [];
     setScrollDirection("down");
@@ -1328,7 +1330,7 @@ export default function EventDetailsModal({
                   </h4>
                 </div>
 
-                {isCustomBuilt && customEdition ? (
+                {isCustomBuilt && customEdition && isSp ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                     {customEdition.tracks && customEdition.tracks.length > 0 && (
                       <div style={{ padding: "18px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
@@ -1417,9 +1419,126 @@ export default function EventDetailsModal({
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : selectedPsCategory ? (() => {
+                  const psMap = customEdition?.metadata?.problemStatementsByDomain || {};
+                  const matchingKey = Object.keys(psMap).find(
+                    (k) => k.toLowerCase() === selectedPsCategory.toLowerCase() || k.toLowerCase().includes(selectedPsCategory.toLowerCase()) || selectedPsCategory.toLowerCase().includes(k.toLowerCase())
+                  );
+                  const fallbackByCat: Record<string, string[]> = {
+                    "AI & ML": [
+                      "Smart Academic Assistant & Personalized Revision Planner using NLP",
+                      "Real-time Plant Disease & Soil Deficiency Detection from Mobile Photos",
+                      "Automated Invoice & Fraud Anomaly Classifier for SMEs",
+                    ],
+                    "Cloud Computing": [
+                      "Auto-scaling Multi-Region College Exam Portal Architecture",
+                      "Serverless Cost Optimizer & Idle Resource Cleanup Dashboard",
+                    ],
+                    "FinTech": [
+                      "UPI Micro-Savings & Expense Guard App for College Students",
+                      "Peer-Verified Campus Marketplace Escrow Workflow",
+                    ],
+                    "SAAS": [
+                      "Unified Club & Event Attendance / Certificate Automation SaaS",
+                      "Lightweight Client Feedback & Ticket Triage Hub for Startups",
+                    ],
+                    "Cybersecurity": [
+                      "Phishing URL & QR Code Safety Scanner Browser Extension",
+                      "Automated Credential Leak & API Key Exposure Checker for Student Repos",
+                    ],
+                    "Open Innovation": [
+                      "Low-Cost IoT Smart Water Usage Monitor for Hostels & Campuses",
+                      "Voice-Assisted Local Transport Guide for Commuter Students",
+                    ],
+                  };
+                  const statements =
+                    (matchingKey && Array.isArray(psMap[matchingKey]) && psMap[matchingKey].length > 0
+                      ? psMap[matchingKey]
+                      : fallbackByCat[selectedPsCategory]) || [
+                      `Build an innovative, scalable solution addressing real-world challenges in ${selectedPsCategory}.`,
+                    ];
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPsCategory(null)}
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "9px",
+                            background: "#f8fafc",
+                            border: "1.5px solid #cbd5e1",
+                            color: "#0f172a",
+                            fontSize: "12.5px",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          ← Back to All Domains
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onProceedToRegister("hackpick", selectedPsCategory)}
+                          style={{
+                            padding: "9px 16px",
+                            borderRadius: "9px",
+                            background: accentGrad,
+                            border: "none",
+                            color: "#ffffff",
+                            fontSize: "12.5px",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Register in {selectedPsCategory} →
+                        </button>
+                      </div>
+
+                      <div style={{ padding: "18px 20px", borderRadius: "16px", background: "#eff6ff", border: "1.5px solid #93c5fd" }}>
+                        <div style={{ fontSize: "11px", fontWeight: 800, color: "#2563EB", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                          Problem Statements
+                        </div>
+                        <h5 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, color: "#0f172a", margin: "4px 0 12px 0" }}>
+                          {selectedPsCategory}
+                        </h5>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                          {statements.map((ps, sIdx) => (
+                            <div
+                              key={sIdx}
+                              style={{
+                                padding: "14px 16px",
+                                borderRadius: "12px",
+                                background: "#ffffff",
+                                border: "1.5px solid #dbeafe",
+                                fontSize: "13.5px",
+                                fontWeight: 600,
+                                color: "#0f172a",
+                                lineHeight: 1.5,
+                              }}
+                            >
+                              <span style={{ color: "#2563EB", fontWeight: 900, marginRight: "8px" }}>
+                                PS-{String(sIdx + 1).padStart(2, "0")}:
+                              </span>
+                              {ps}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })() : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
-                    {HACKPICK_CATEGORIES.map((cat, idx) => (
+                    {((customEdition?.domains && customEdition.domains.length > 0)
+                      ? customEdition.domains.map((domName) => {
+                          const preset = HACKPICK_CATEGORIES.find((c) => c.name.toLowerCase() === domName.toLowerCase());
+                          const count = (customEdition.metadata?.problemStatementsByDomain?.[domName] || []).length;
+                          return {
+                            name: domName,
+                            desc: preset?.desc || (count > 0 ? `${count} official problem statement(s) available` : "Industry-aligned challenges for innovative prototypes"),
+                          };
+                        })
+                      : HACKPICK_CATEGORIES
+                    ).map((cat, idx) => (
                       <div
                         key={cat.name}
                         className="ed-stagger-item glacier-card"
@@ -1443,7 +1562,7 @@ export default function EventDetailsModal({
                         </div>
                         <button
                           type="button"
-                          onClick={() => onProceedToRegister("hackpick", cat.name)}
+                          onClick={() => setSelectedPsCategory(cat.name)}
                           className="glacier-btn"
                           style={{
                             alignSelf: "flex-start",

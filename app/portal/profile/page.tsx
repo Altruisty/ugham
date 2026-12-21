@@ -1459,77 +1459,151 @@ export default function StudentProfilePage() {
               )}
             </div>
 
-            {/* Certificates Manager (Official Event + Student Uploaded Certificates Visible to College) */}
+            {/* Certificates Manager (Premium Horizontal-Scrolling Big Certificate Showcase) */}
             <div className="unstop-card" id="certificates-section">
-              <div className="unstop-card-title">
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-                  <span className="unstop-icon-badge">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                      <circle cx="12" cy="8" r="6"></circle>
-                      <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
-                    </svg>
+              <div className="unstop-card-title" style={{ flexWrap: "wrap", gap: "12px" }}>
+                <div>
+                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: "2px" }}>
+                    Verified Academic &amp; Event Credentials
                   </span>
-                  <span>My Certificates &amp; Credentials ({certCount})</span>
-                </span>
+                  <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a" }}>
+                    My Certificates &amp; Credentials ({certCount})
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setCertModalOpen(true)}
-                  className="admin-studio-btn sm primary"
+                  className="admin-studio-btn primary"
+                  style={{ padding: "10px 18px", fontSize: "13px", fontWeight: 800 }}
                 >
                   + Add Certificate
                 </button>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(235px, 1fr))", gap: "12px", marginTop: "16px" }}>
-                {regs
-                  .filter((r) => r.certificate_issued)
-                  .map((r) => (
-                    <div key={`evcert-${r.id}`} style={{ padding: "15px", borderRadius: "14px", background: "#ecfdf5", border: "1.5px solid #a7f3d0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "8px" }}>
-                      <div>
-                        <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>UGHAM VERIFIED CERTIFICATE</span>
-                        <strong style={{ display: "block", fontSize: "15px", color: "#0f172a", marginTop: "4px" }}>
-                          {r.certificate_title || `${getEventDisplayTitle(r.event_name, editions)} Certificate`}
-                        </strong>
-                        <span style={{ fontSize: "12px", color: "#5b21b6" }}>
-                          {getEventDisplayTitle(r.event_name, editions)} • Team {r.team_name}
-                        </span>
+              {certCount === 0 ? (
+                <div style={{ marginTop: "16px", padding: "32px 24px", borderRadius: "16px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
+                  No certificates added yet. Upload technical or achievement certificates so your College Mentor can view and verify them from the College Portal.
+                </div>
+              ) : (
+                <div className="profile-cert-scroll-track" style={{ marginTop: "14px" }}>
+                  {regs
+                    .filter((r) => r.certificate_issued)
+                    .map((r) => (
+                      <div
+                        key={`evcert-${r.id}`}
+                        style={{
+                          flex: "0 0 clamp(300px, 44vw, 390px)",
+                          scrollSnapAlign: "start",
+                          borderRadius: "20px",
+                          overflow: "hidden",
+                          border: "1.5px solid #e9d5ff",
+                          background: "#ffffff",
+                          boxShadow: "0 12px 30px rgba(124, 58, 237, 0.1)",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <div style={{ padding: "20px 22px", background: "linear-gradient(135deg, #1e1b4b 0%, #581c87 65%, #7C3AED 100%)", color: "#ffffff" }}>
+                          <span style={{ fontSize: "10px", fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "#f0abfc" }}>
+                            UGHAM VERIFIED CREDENTIAL
+                          </span>
+                          <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: "8px 0 4px 0", lineHeight: 1.25 }}>
+                            {r.certificate_title || `${getEventDisplayTitle(r.event_name, editions)} Certificate`}
+                          </h4>
+                          <div style={{ fontSize: "13px", color: "#e2e8f0", fontWeight: 600 }}>
+                            {getEventDisplayTitle(r.event_name, editions)}
+                          </div>
+                        </div>
+                        <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12.5px", color: "#475569" }}>
+                            <span>Squad: <strong style={{ color: "#0f172a" }}>{r.team_name}</strong></span>
+                            <code style={{ fontWeight: 800, color: "#7C3AED", background: "#faf5ff", padding: "3px 8px", borderRadius: "6px" }}>{r.id}</code>
+                          </div>
+                          <Link
+                            href="/portal?tab=certificates"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: "11px 16px",
+                              borderRadius: "10px",
+                              background: LOGO_GRADIENT,
+                              color: "#ffffff",
+                              fontSize: "13px",
+                              fontWeight: 800,
+                              textDecoration: "none",
+                            }}
+                          >
+                            View &amp; Download Certificate →
+                          </Link>
+                        </div>
                       </div>
-                      <Link href="/portal?tab=certificates" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
-                        Open Downloadable Certificate →
-                      </Link>
+                    ))}
+
+                  {(profile.certificates || []).map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        flex: "0 0 clamp(300px, 44vw, 390px)",
+                        scrollSnapAlign: "start",
+                        borderRadius: "20px",
+                        overflow: "hidden",
+                        border: "1.5px solid #e2e8f0",
+                        background: "#ffffff",
+                        boxShadow: "0 10px 26px rgba(15, 23, 42, 0.06)",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <div style={{ padding: "20px 22px", background: "linear-gradient(135deg, #0f172a 0%, #334155 100%)", color: "#ffffff" }}>
+                        <span style={{ fontSize: "10px", fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "#cbd5e1" }}>
+                          {c.issuer}
+                        </span>
+                        <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, margin: "8px 0 4px 0", lineHeight: 1.25 }}>
+                          {c.title}
+                        </h4>
+                        <div style={{ fontSize: "12.5px", color: "#e2e8f0" }}>
+                          {c.issueDate ? `Issued: ${c.issueDate}` : "Uploaded Credential"}
+                        </div>
+                      </div>
+                      <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                        <div style={{ fontSize: "12.5px", color: "#475569", minHeight: "36px" }}>
+                          {c.credentialId && <div>Credential ID: <strong style={{ color: "#0f172a", fontFamily: "monospace" }}>{c.credentialId}</strong></div>}
+                          {c.notes && <div style={{ marginTop: "3px" }}>{c.notes}</div>}
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+                          {c.credentialUrl ? (
+                            <a
+                              href={c.credentialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                flex: 1,
+                                textAlign: "center",
+                                padding: "10px 14px",
+                                borderRadius: "10px",
+                                background: "#faf5ff",
+                                border: "1.5px solid #e9d5ff",
+                                color: "#7C3AED",
+                                fontSize: "12.5px",
+                                fontWeight: 800,
+                                textDecoration: "none",
+                              }}
+                            >
+                              Verify Credential ↗
+                            </a>
+                          ) : <span style={{ flex: 1 }} />}
+                          <button type="button" onClick={() => handleDeleteCertificate(c.id)} className="admin-studio-btn sm danger">
+                            Delete
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ))}
-
-                {(profile.certificates || []).map((c) => (
-                  <div key={c.id} style={{ padding: "15px", borderRadius: "14px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "8px" }}>
-                    <div>
-                      <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{c.issuer}</span>
-                      <strong style={{ display: "block", fontSize: "15px", color: "#0f172a", marginTop: "4px" }}>{c.title}</strong>
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                        {c.issueDate ? `Issued: ${c.issueDate}` : ""}
-                        {c.credentialId ? ` • ID: ${c.credentialId}` : ""}
-                      </div>
-                      {c.notes && <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#475569" }}>{c.notes}</p>}
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                      {c.credentialUrl ? (
-                        <a href={c.credentialUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", textDecoration: "none" }}>
-                          Verify Link ↗
-                        </a>
-                      ) : <span />}
-                      <button type="button" onClick={() => handleDeleteCertificate(c.id)} className="admin-studio-btn sm danger">
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
-                {certCount === 0 && (
-                  <div style={{ gridColumn: "1 / -1", padding: "24px", borderRadius: "14px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
-                    No certificates added yet. Upload technical or achievement certificates so your College Mentor can view and verify them from the College Portal.
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Interactive Activity & Work Date Calendar */}

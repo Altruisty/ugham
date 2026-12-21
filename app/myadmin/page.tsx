@@ -1821,20 +1821,6 @@ export default function MyAdminPage() {
                 />
               </div>
 
-              <span
-                style={{
-                  display: "inline-block",
-                  fontSize: "11px",
-                  fontWeight: 800,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "#f0abfc",
-                  marginBottom: "8px",
-                }}
-              >
-                Executive Operations Center
-              </span>
-
               <h1
                 style={{
                   fontSize: "clamp(28px, 3.6vw, 38px)",
@@ -2425,7 +2411,17 @@ export default function MyAdminPage() {
               }}
             >
               <div>
-                <h1 style={{ fontSize: "28px", fontWeight: 900, color: "#0f172a", margin: "4px 0" }}>
+                <h1
+                  style={{
+                    fontFamily: "'Outfit', sans-serif",
+                    fontSize: activeTab === "overview" ? "clamp(34px, 5vw, 48px)" : "28px",
+                    fontWeight: 900,
+                    color: "#0f172a",
+                    margin: "4px 0",
+                    letterSpacing: activeTab === "overview" ? "-0.025em" : "0",
+                    lineHeight: 1.08,
+                  }}
+                >
                   {activeTab === "overview" && "Executive Overview & Metrics"}
                   {activeTab === "shepitch" &&
                     (shepitchEditionTab === "shepitch_chennai"
@@ -2519,199 +2515,10 @@ export default function MyAdminPage() {
               </div>
             </div>
 
-            {/* ── TAB 1: OVERVIEW & METRICS ── */}
+            {/* ── TAB 1: OVERVIEW & METRICS (KPIs TOP -> BIG WHATSAPP -> BIG FLAGSHIP CARDS -> TESTING LAST) ── */}
             {activeTab === "overview" && (
               <div>
-                {/* Testing Data Sandbox Toggle Strip */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    border: "1.5px solid #e2e8f0",
-                    borderRadius: "16px",
-                    padding: "14px 20px",
-                    marginBottom: "22px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-                    <span
-                      style={{
-                        width: "10px",
-                        height: "10px",
-                        borderRadius: "50%",
-                        background: showTestingData ? "#0f172a" : "#94a3b8",
-                        display: "inline-block",
-                      }}
-                    />
-                    <div>
-                      <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>
-                        Testing Sandbox Records ({testingCount} Test Squads)
-                      </div>
-                      <div style={{ fontSize: "12px", color: "#64748b" }}>
-                        {showTestingData
-                          ? "Showing live + testing data across Registrations, Payments, Overview & Colleges. Real-time Emails Sent always excludes testing records."
-                          : "Testing records hidden — showing strictly real student registrations & live revenue."}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowTestingData((prev) => !prev);
-                      setRegistrationsPage(1);
-                      setPaymentsPage(1);
-                      setCollegesPage(1);
-                    }}
-                    className="glacier-btn"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      padding: "8px 14px",
-                      borderRadius: "10px",
-                      border: showTestingData ? "1.5px solid #0f172a" : "1.5px solid #cbd5e1",
-                      background: showTestingData ? "#0f172a" : "#f8fafc",
-                      color: showTestingData ? "#ffffff" : "#475569",
-                      fontSize: "12.5px",
-                      fontWeight: 800,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <span>{showTestingData ? "Testing Data: ON" : "Testing Data: OFF"}</span>
-                    <span
-                      style={{
-                        width: "34px",
-                        height: "18px",
-                        borderRadius: "99px",
-                        background: showTestingData ? "rgba(255,255,255,0.22)" : "#cbd5e1",
-                        position: "relative",
-                        display: "inline-block",
-                        transition: "background 0.2s ease",
-                      }}
-                    >
-                      <span
-                        style={{
-                          position: "absolute",
-                          top: "2px",
-                          left: showTestingData ? "18px" : "2px",
-                          width: "14px",
-                          height: "14px",
-                          borderRadius: "50%",
-                          background: "#ffffff",
-                          transition: "left 0.2s cubic-bezier(0.22, 1, 0.36, 1)",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-                        }}
-                      />
-                    </span>
-                  </button>
-                </div>
-
-                {/* Current Events WhatsApp Community Links Input Panel (Syncs directly to Student Portal) */}
-                <div
-                  className="glacier-card"
-                  style={{
-                    background: "#ffffff",
-                    border: "1.5px solid #e2e8f0",
-                    borderRadius: "18px",
-                    padding: "20px 22px",
-                    marginBottom: "24px",
-                    boxShadow: "0 2px 10px rgba(15, 23, 42, 0.02)",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
-                    <div>
-                      <div style={{ fontSize: "14px", fontWeight: 900, color: "#0f172a" }}>
-                        Current Events WhatsApp Community Links
-                      </div>
-                      <div style={{ fontSize: "12px", color: "#64748b" }}>
-                        Update WhatsApp group links for live events — changes reflect immediately in the Student Portal Dashboard.
-                      </div>
-                    </div>
-                    {whatsappSavedMsg && (
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669", background: "rgba(16, 185, 129, 0.12)", padding: "5px 12px", borderRadius: "8px" }}>
-                        ✓ {whatsappSavedMsg}
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "14px" }}>
-                    {editions
-                      .filter((ed) => ed.status === "active")
-                      .map((ed) => {
-                        const draftVal = whatsappDrafts[ed.slug] ?? ed.whatsappLink ?? "";
-                        return (
-                          <div
-                            key={ed.slug}
-                            style={{
-                              padding: "14px",
-                              borderRadius: "12px",
-                              background: "#f8fafc",
-                              border: "1px solid #e2e8f0",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "8px",
-                            }}
-                          >
-                            <div style={{ fontSize: "12.5px", fontWeight: 800, color: "#0f172a" }}>
-                              {ed.title}
-                            </div>
-                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                              <input
-                                type="url"
-                                placeholder="https://chat.whatsapp.com/..."
-                                value={draftVal}
-                                onChange={(e) =>
-                                  setWhatsappDrafts((prev) => ({
-                                    ...prev,
-                                    [ed.slug]: e.target.value,
-                                  }))
-                                }
-                                style={{
-                                  flex: 1,
-                                  minWidth: "180px",
-                                  height: "38px",
-                                  padding: "0 12px",
-                                  borderRadius: "8px",
-                                  border: "1.5px solid #cbd5e1",
-                                  background: "#ffffff",
-                                  fontSize: "12.5px",
-                                  color: "#0f172a",
-                                  outline: "none",
-                                }}
-                              />
-                              <button
-                                type="button"
-                                disabled={savingWhatsappSlug === ed.slug}
-                                onClick={() => handleSaveWhatsappLink(ed)}
-                                className="glacier-btn"
-                                style={{
-                                  height: "38px",
-                                  padding: "0 14px",
-                                  borderRadius: "8px",
-                                  border: "1.5px solid transparent",
-                                  background: LOGO_GRADIENT,
-                                  color: "#ffffff",
-                                  fontSize: "12px",
-                                  fontWeight: 800,
-                                  cursor: savingWhatsappSlug === ed.slug ? "wait" : "pointer",
-                                }}
-                              >
-                                {savingWhatsappSlug === ed.slug ? "Saving..." : "Update Link"}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-
-                {/* KPI Metrics Grid */}
+                {/* 1. KPI Metrics Grid at TOP */}
                 <div
                   style={{
                     display: "grid",
@@ -2726,14 +2533,14 @@ export default function MyAdminPage() {
                       background: "#ffffff",
                       border: "1.5px solid #e2e8f0",
                       borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
+                      padding: "24px 26px",
+                      boxShadow: "0 4px 14px rgba(15, 23, 42, 0.03)",
                     }}
                   >
                     <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
                       REVENUE COLLECTED
                     </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#059669", marginTop: "4px" }}>
+                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "38px", fontWeight: 900, color: "#059669", marginTop: "6px" }}>
                       ₹{totalRevenue}
                     </div>
                     <div style={{ fontSize: "12.5px", color: "#10b981", marginTop: "4px", fontWeight: 600 }}>
@@ -2741,20 +2548,41 @@ export default function MyAdminPage() {
                     </div>
                   </div>
 
-                  {/* Stat 2: ShePitch Chennai */}
+                  {/* Stat 2: HackPick */}
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      border: "1.5px solid #dbeafe",
+                      borderRadius: "20px",
+                      padding: "24px 26px",
+                      boxShadow: "0 4px 14px rgba(37, 99, 235, 0.04)",
+                    }}
+                  >
+                    <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
+                      HACKPICK SQUADS
+                    </div>
+                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "38px", fontWeight: 900, color: "#2563EB", marginTop: "6px" }}>
+                      {hackpickCount}
+                    </div>
+                    <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px", fontWeight: 500 }}>
+                      ₹299 flat per squad
+                    </div>
+                  </div>
+
+                  {/* Stat 3: ShePitch Chennai */}
                   <div
                     style={{
                       background: "#ffffff",
                       border: "1.5px solid #e2e8f0",
                       borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
+                      padding: "24px 26px",
+                      boxShadow: "0 4px 14px rgba(15, 23, 42, 0.03)",
                     }}
                   >
                     <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
                       SHEPITCH CHENNAI SQUADS
                     </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#C026D3", marginTop: "4px" }}>
+                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "38px", fontWeight: 900, color: "#C026D3", marginTop: "6px" }}>
                       {shepitchChennaiCount}
                     </div>
                     <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px", fontWeight: 500 }}>
@@ -2762,46 +2590,130 @@ export default function MyAdminPage() {
                     </div>
                   </div>
 
-                  {/* Stat 3: ShePitch Coimbatore */}
+                  {/* Stat 4: ShePitch Coimbatore */}
                   <div
                     style={{
                       background: "#ffffff",
                       border: "1.5px solid #e2e8f0",
                       borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
+                      padding: "24px 26px",
+                      boxShadow: "0 4px 14px rgba(15, 23, 42, 0.03)",
                     }}
                   >
                     <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
                       SHEPITCH COIMBATORE SQUADS
                     </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#9333EA", marginTop: "4px" }}>
+                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "38px", fontWeight: 900, color: "#9333EA", marginTop: "6px" }}>
                       {shepitchCoimbatoreCount}
                     </div>
                     <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px", fontWeight: 500 }}>
                       ₹99 per participant
                     </div>
                   </div>
+                </div>
 
-                  {/* Stat 4: HackPick */}
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: "1.5px solid #e2e8f0",
-                      borderRadius: "20px",
-                      padding: "22px 24px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div style={{ fontSize: "11.5px", color: "#64748b", textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.5px" }}>
-                      HACKPICK SQUADS
+                {/* 2. Big Professional WhatsApp Community Links Panel */}
+                <div
+                  className="glacier-card"
+                  style={{
+                    background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
+                    border: "1.5px solid #cbd5e1",
+                    borderRadius: "24px",
+                    padding: "28px 30px",
+                    marginBottom: "30px",
+                    boxShadow: "0 10px 30px rgba(15, 23, 42, 0.04)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "18px" }}>
+                    <div>
+                      <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a" }}>
+                        Current Events WhatsApp Community Links
+                      </div>
+                      <div style={{ fontSize: "13.5px", color: "#64748b", marginTop: "3px" }}>
+                        Update WhatsApp group links for live events — changes sync immediately to the Student Portal.
+                      </div>
                     </div>
-                    <div style={{ fontSize: "34px", fontWeight: 900, color: "#2563EB", marginTop: "4px" }}>
-                      {hackpickCount}
-                    </div>
-                    <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px", fontWeight: 500 }}>
-                      ₹199 flat per squad
-                    </div>
+                    {whatsappSavedMsg && (
+                      <span style={{ fontSize: "12.5px", fontWeight: 800, color: "#059669", background: "rgba(16, 185, 129, 0.12)", padding: "6px 14px", borderRadius: "9px" }}>
+                        ✓ {whatsappSavedMsg}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
+                    {editions
+                      .filter((ed) => ed.status === "active")
+                      .map((ed) => {
+                        const draftVal = whatsappDrafts[ed.slug] ?? ed.whatsappLink ?? "";
+                        const isHpEd = ed.series === "hackpick";
+                        return (
+                          <div
+                            key={ed.slug}
+                            style={{
+                              padding: "20px",
+                              borderRadius: "16px",
+                              background: "#ffffff",
+                              border: isHpEd ? "1.5px solid #bfdbfe" : "1.5px solid #e9d5ff",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "12px",
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a" }}>
+                                {isHpEd ? "HackPick" : "ShePitch"}
+                              </div>
+                              <div style={{ fontSize: "13px", fontWeight: 700, color: isHpEd ? "#2563EB" : "#9333EA" }}>
+                                {ed.title.replace(/^(HackPick|ShePitch)\s*/i, "").trim() || ed.title}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                              <input
+                                type="url"
+                                placeholder="https://chat.whatsapp.com/..."
+                                value={draftVal}
+                                onChange={(e) =>
+                                  setWhatsappDrafts((prev) => ({
+                                    ...prev,
+                                    [ed.slug]: e.target.value,
+                                  }))
+                                }
+                                style={{
+                                  flex: 1,
+                                  minWidth: "200px",
+                                  height: "46px",
+                                  padding: "0 14px",
+                                  borderRadius: "10px",
+                                  border: "1.5px solid #cbd5e1",
+                                  background: "#f8fafc",
+                                  fontSize: "13.5px",
+                                  color: "#0f172a",
+                                  outline: "none",
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={savingWhatsappSlug === ed.slug}
+                                onClick={() => handleSaveWhatsappLink(ed)}
+                                className="glacier-btn"
+                                style={{
+                                  height: "46px",
+                                  padding: "0 20px",
+                                  borderRadius: "10px",
+                                  border: "none",
+                                  background: isHpEd ? HACKPICK_BLUE_GRADIENT : LOGO_GRADIENT,
+                                  color: "#ffffff",
+                                  fontSize: "13px",
+                                  fontWeight: 800,
+                                  cursor: savingWhatsappSlug === ed.slug ? "wait" : "pointer",
+                                }}
+                              >
+                                {savingWhatsappSlug === ed.slug ? "Saving..." : "Update Link"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                   </div>
                 </div>
 
@@ -2821,181 +2733,142 @@ export default function MyAdminPage() {
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                      gap: "18px",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                      gap: "20px",
                     }}
                   >
-                    {/* Box 1: ShePitch Chennai Edition 2 */}
-                    <div
-                      onClick={() => setSelectedEventConsole(selectedEventConsole === "shepitch_chennai" ? null : "shepitch_chennai")}
-                      style={{
-                        background: selectedEventConsole === "shepitch_chennai" ? "linear-gradient(135deg, rgba(192, 38, 211, 0.08) 0%, rgba(124, 58, 237, 0.08) 100%)" : "#ffffff",
-                        border: selectedEventConsole === "shepitch_chennai" ? "2px solid #C026D3" : "1.5px solid #e2e8f0",
-                        borderRadius: "20px",
-                        padding: "24px",
-                        cursor: "pointer",
-                        boxShadow: selectedEventConsole === "shepitch_chennai" ? "0 10px 30px rgba(192, 38, 211, 0.15)" : "0 2px 8px rgba(0,0,0,0.02)",
-                        transition: "all 0.2s ease",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                        <span
-                          style={{
-                            background: "linear-gradient(135deg, #C026D3, #7C3AED)",
-                            color: "#ffffff",
-                            padding: "4px 10px",
-                            borderRadius: "100px",
-                            fontSize: "11px",
-                            fontWeight: 800,
-                            letterSpacing: "0.5px",
-                            textTransform: "uppercase",
-                          }}
-                        >
-                          CHENNAI EDITION 2
-                        </span>
-                        <span style={{ fontSize: "14px", fontWeight: 800, color: "#C026D3" }}>
-                          ₹{shepitchChennaiRevenue}
-                        </span>
-                      </div>
-
-                      <h4 style={{ fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "0 0 6px 0" }}>
-                        ShePitch Chennai Edition 2
-                      </h4>
-                      <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 16px 0" }}>
-                        Women-led innovation challenge • Chennai Hub
-                      </p>
-
-                      <div style={{ display: "flex", gap: "20px", paddingTop: "14px", borderTop: "1px solid #f1f5f9" }}>
-                        <div>
-                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Registered Squads</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>{shepitchChennaiCount}</div>
-                        </div>
-                        <div>
-                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Colleges</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#7C3AED" }}>
-                            {new Set(visibleRegistrations.filter(r => r.event_name === "shepitch_chennai" || r.event_name === "shepitch").map(r => r.college_name.trim().toLowerCase())).size}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ marginTop: "14px", fontSize: "12.5px", fontWeight: 800, color: "#C026D3" }}>
-                        {selectedEventConsole === "shepitch_chennai" ? "✓ Console Open" : "Open College-Wise Console ↗"}
-                      </div>
-                    </div>
-
-                    {/* Box 2: ShePitch Coimbatore Edition */}
-                    <div
-                      onClick={() => setSelectedEventConsole(selectedEventConsole === "shepitch_coimbatore" ? null : "shepitch_coimbatore")}
-                      style={{
-                        background: selectedEventConsole === "shepitch_coimbatore" ? "linear-gradient(135deg, rgba(168, 85, 247, 0.08) 0%, rgba(99, 102, 241, 0.08) 100%)" : "#ffffff",
-                        border: selectedEventConsole === "shepitch_coimbatore" ? "2px solid #9333EA" : "1.5px solid #e2e8f0",
-                        borderRadius: "20px",
-                        padding: "24px",
-                        cursor: "pointer",
-                        boxShadow: selectedEventConsole === "shepitch_coimbatore" ? "0 10px 30px rgba(147, 51, 234, 0.15)" : "0 2px 8px rgba(0,0,0,0.02)",
-                        transition: "all 0.2s ease",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                        <span
-                          style={{
-                            background: "linear-gradient(135deg, #9333EA, #4F46E5)",
-                            color: "#ffffff",
-                            padding: "4px 10px",
-                            borderRadius: "100px",
-                            fontSize: "11px",
-                            fontWeight: 800,
-                            letterSpacing: "0.5px",
-                            textTransform: "uppercase",
-                          }}
-                        >
-                          COIMBATORE EDITION
-                        </span>
-                        <span style={{ fontSize: "14px", fontWeight: 800, color: "#9333EA" }}>
-                          ₹{shepitchCoimbatoreRevenue}
-                        </span>
-                      </div>
-
-                      <h4 style={{ fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "0 0 6px 0" }}>
-                        ShePitch Coimbatore Edition
-                      </h4>
-                      <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 16px 0" }}>
-                        Women-led innovation challenge • Western TN
-                      </p>
-
-                      <div style={{ display: "flex", gap: "20px", paddingTop: "14px", borderTop: "1px solid #f1f5f9" }}>
-                        <div>
-                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Registered Squads</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>{shepitchCoimbatoreCount}</div>
-                        </div>
-                        <div>
-                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Colleges</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#9333EA" }}>
-                            {new Set(visibleRegistrations.filter(r => r.event_name === "shepitch_coimbatore").map(r => r.college_name.trim().toLowerCase())).size}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ marginTop: "14px", fontSize: "12.5px", fontWeight: 800, color: "#9333EA" }}>
-                        {selectedEventConsole === "shepitch_coimbatore" ? "✓ Console Open" : "Open College-Wise Console ↗"}
-                      </div>
-                    </div>
-
-                    {/* Box 3: HackPick 2026 */}
+                    {/* Box 1: HackPick (First, BIG, Title Top + Edition Below, No Top Tags) */}
                     <div
                       onClick={() => setSelectedEventConsole(selectedEventConsole === "hackpick" ? null : "hackpick")}
                       style={{
-                        background: selectedEventConsole === "hackpick" ? "linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(99, 102, 241, 0.08) 100%)" : "#ffffff",
-                        border: selectedEventConsole === "hackpick" ? "2px solid #2563EB" : "1.5px solid #e2e8f0",
-                        borderRadius: "20px",
-                        padding: "24px",
+                        background: selectedEventConsole === "hackpick" ? "linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(14, 165, 233, 0.08) 100%)" : "#ffffff",
+                        border: selectedEventConsole === "hackpick" ? "2px solid #2563EB" : "1.5px solid #dbeafe",
+                        borderRadius: "22px",
+                        padding: "28px",
                         cursor: "pointer",
-                        boxShadow: selectedEventConsole === "hackpick" ? "0 10px 30px rgba(37, 99, 235, 0.15)" : "0 2px 8px rgba(0,0,0,0.02)",
+                        boxShadow: "0 6px 20px rgba(37, 99, 235, 0.06)",
                         transition: "all 0.2s ease",
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                        <span
-                          style={{
-                            background: "linear-gradient(135deg, #2563EB, #6366F1)",
-                            color: "#ffffff",
-                            padding: "4px 10px",
-                            borderRadius: "100px",
-                            fontSize: "11px",
-                            fontWeight: 800,
-                            letterSpacing: "0.5px",
-                            textTransform: "uppercase",
-                          }}
-                        >
-                          DEEP-TECH SPRINT
-                        </span>
-                        <span style={{ fontSize: "14px", fontWeight: 800, color: "#2563EB" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px" }}>
+                        <div>
+                          <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "26px", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.1 }}>
+                            HackPick
+                          </h4>
+                          <div style={{ fontSize: "14px", fontWeight: 800, color: "#2563EB", marginTop: "3px" }}>
+                            {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
+                          </div>
+                        </div>
+                        <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#2563EB" }}>
                           ₹{hackpickRevenue}
                         </span>
                       </div>
 
-                      <h4 style={{ fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "0 0 6px 0" }}>
-                        HackPick 2026
-                      </h4>
-                      <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 16px 0" }}>
-                        Rapid engineering marathon • Flat ₹199/squad
-                      </p>
-
-                      <div style={{ display: "flex", gap: "20px", paddingTop: "14px", borderTop: "1px solid #f1f5f9" }}>
+                      <div style={{ display: "flex", gap: "24px", paddingTop: "16px", marginTop: "14px", borderTop: "1px solid #f1f5f9" }}>
                         <div>
                           <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Registered Squads</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>{hackpickCount}</div>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#0f172a" }}>{hackpickCount}</div>
                         </div>
                         <div>
                           <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Colleges</span>
-                          <div style={{ fontSize: "20px", fontWeight: 900, color: "#2563EB" }}>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#2563EB" }}>
                             {new Set(visibleRegistrations.filter(r => r.event_name === "hackpick").map(r => r.college_name.trim().toLowerCase())).size}
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ marginTop: "14px", fontSize: "12.5px", fontWeight: 800, color: "#2563EB" }}>
+                      <div style={{ marginTop: "16px", fontSize: "13px", fontWeight: 800, color: "#2563EB" }}>
                         {selectedEventConsole === "hackpick" ? "✓ Console Open" : "Open College-Wise Console ↗"}
+                      </div>
+                    </div>
+
+                    {/* Box 2: ShePitch Chennai Edition 2 (BIG, Title Top + Edition Below, No Top Tags) */}
+                    <div
+                      onClick={() => setSelectedEventConsole(selectedEventConsole === "shepitch_chennai" ? null : "shepitch_chennai")}
+                      style={{
+                        background: selectedEventConsole === "shepitch_chennai" ? "linear-gradient(135deg, rgba(192, 38, 211, 0.08) 0%, rgba(124, 58, 237, 0.08) 100%)" : "#ffffff",
+                        border: selectedEventConsole === "shepitch_chennai" ? "2px solid #C026D3" : "1.5px solid #f3e8ff",
+                        borderRadius: "22px",
+                        padding: "28px",
+                        cursor: "pointer",
+                        boxShadow: "0 6px 20px rgba(192, 38, 211, 0.06)",
+                        transition: "all 0.2s ease",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px" }}>
+                        <div>
+                          <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "26px", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.1 }}>
+                            ShePitch
+                          </h4>
+                          <div style={{ fontSize: "14px", fontWeight: 800, color: "#C026D3", marginTop: "3px" }}>
+                            Chennai Edition 2
+                          </div>
+                        </div>
+                        <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#C026D3" }}>
+                          ₹{shepitchChennaiRevenue}
+                        </span>
+                      </div>
+
+                      <div style={{ display: "flex", gap: "24px", paddingTop: "16px", marginTop: "14px", borderTop: "1px solid #f1f5f9" }}>
+                        <div>
+                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Registered Squads</span>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#0f172a" }}>{shepitchChennaiCount}</div>
+                        </div>
+                        <div>
+                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Colleges</span>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#7C3AED" }}>
+                            {new Set(visibleRegistrations.filter(r => r.event_name === "shepitch_chennai" || r.event_name === "shepitch").map(r => r.college_name.trim().toLowerCase())).size}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ marginTop: "16px", fontSize: "13px", fontWeight: 800, color: "#C026D3" }}>
+                        {selectedEventConsole === "shepitch_chennai" ? "✓ Console Open" : "Open College-Wise Console ↗"}
+                      </div>
+                    </div>
+
+                    {/* Box 3: ShePitch Coimbatore Edition (BIG, Title Top + Edition Below, No Top Tags) */}
+                    <div
+                      onClick={() => setSelectedEventConsole(selectedEventConsole === "shepitch_coimbatore" ? null : "shepitch_coimbatore")}
+                      style={{
+                        background: selectedEventConsole === "shepitch_coimbatore" ? "linear-gradient(135deg, rgba(168, 85, 247, 0.08) 0%, rgba(99, 102, 241, 0.08) 100%)" : "#ffffff",
+                        border: selectedEventConsole === "shepitch_coimbatore" ? "2px solid #9333EA" : "1.5px solid #e9d5ff",
+                        borderRadius: "22px",
+                        padding: "28px",
+                        cursor: "pointer",
+                        boxShadow: "0 6px 20px rgba(147, 51, 234, 0.06)",
+                        transition: "all 0.2s ease",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px" }}>
+                        <div>
+                          <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "26px", fontWeight: 900, color: "#0f172a", margin: 0, lineHeight: 1.1 }}>
+                            ShePitch
+                          </h4>
+                          <div style={{ fontSize: "14px", fontWeight: 800, color: "#9333EA", marginTop: "3px" }}>
+                            Coimbatore Edition
+                          </div>
+                        </div>
+                        <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#9333EA" }}>
+                          ₹{shepitchCoimbatoreRevenue}
+                        </span>
+                      </div>
+
+                      <div style={{ display: "flex", gap: "24px", paddingTop: "16px", marginTop: "14px", borderTop: "1px solid #f1f5f9" }}>
+                        <div>
+                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Registered Squads</span>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#0f172a" }}>{shepitchCoimbatoreCount}</div>
+                        </div>
+                        <div>
+                          <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 800, textTransform: "uppercase" }}>Colleges</span>
+                          <div style={{ fontSize: "26px", fontWeight: 900, color: "#9333EA" }}>
+                            {new Set(visibleRegistrations.filter(r => r.event_name === "shepitch_coimbatore").map(r => r.college_name.trim().toLowerCase())).size}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ marginTop: "16px", fontSize: "13px", fontWeight: 800, color: "#9333EA" }}>
+                        {selectedEventConsole === "shepitch_coimbatore" ? "✓ Console Open" : "Open College-Wise Console ↗"}
                       </div>
                     </div>
                   </div>
@@ -3436,34 +3309,29 @@ export default function MyAdminPage() {
                     marginBottom: "28px",
                   }}
                 >
-                  {/* Card 1: HackPick Console (First) */}
+                  {/* Card 1: HackPick Console (First - No Teams Tag) */}
                   <div
                     style={{
                       background: "#ffffff",
-                      borderRadius: "20px",
+                      borderRadius: "22px",
                       border: "1.5px solid #dbeafe",
-                      padding: "24px",
-                      boxShadow: "0 4px 16px rgba(37, 99, 235, 0.05)",
+                      padding: "28px",
+                      boxShadow: "0 4px 18px rgba(37, 99, 235, 0.05)",
                       display: "flex",
                       flexDirection: "column",
                       gap: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 900, color: "#0f172a" }}>
-                          HackPick
-                        </h3>
-                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#2563EB" }}>
-                          {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "4px 10px", borderRadius: "6px" }}>
-                        {hackpickCount} Teams
+                    <div>
+                      <h3 style={{ fontFamily: "'Outfit', sans-serif", margin: 0, fontSize: "24px", fontWeight: 900, color: "#0f172a" }}>
+                        HackPick
+                      </h3>
+                      <span style={{ fontSize: "13.5px", fontWeight: 700, color: "#2563EB" }}>
+                        {currentHackPickTitle.replace(/^HackPick\s*/i, "").trim() || "Chennai Edition"}
                       </span>
                     </div>
-                    <p style={{ fontSize: "13px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
-                      Manage HackPick registrations, payments, colleges, email resends, jury logins, and edition lifecycle.
+                    <p style={{ fontSize: "13.5px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
+                      Manage HackPick registrations, payments, refunds, colleges, documents, certificates, problem statements, and edition lifecycle.
                     </p>
                     <SequentialEventTimer phases={HACKPICK_PHASES} size="sm" accentColor="#2563EB" />
                     <button
@@ -3471,9 +3339,9 @@ export default function MyAdminPage() {
                       onClick={() => setActiveTab("hackpick")}
                       style={{
                         alignSelf: "flex-start",
-                        padding: "10px 18px",
+                        padding: "11px 20px",
                         borderRadius: "10px",
-                        fontSize: "13px",
+                        fontSize: "13.5px",
                         fontWeight: 700,
                         border: "none",
                         background: HACKPICK_BLUE_GRADIENT,
@@ -3485,45 +3353,130 @@ export default function MyAdminPage() {
                     </button>
                   </div>
 
-                  {/* Card 2: ShePitch Event Console */}
+                  {/* Card 2: ShePitch Event Console (No Teams Tag) */}
                   <div
                     style={{
                       background: "#ffffff",
-                      borderRadius: "20px",
+                      borderRadius: "22px",
                       border: "1.5px solid #f3e8ff",
-                      padding: "24px",
-                      boxShadow: "0 4px 16px rgba(124, 58, 237, 0.05)",
+                      padding: "28px",
+                      boxShadow: "0 4px 18px rgba(124, 58, 237, 0.05)",
                       display: "flex",
                       flexDirection: "column",
                       gap: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 900, color: "#0f172a" }}>
-                          ShePitch
-                        </h3>
-                        <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#9333EA" }}>
-                          Chennai &amp; Coimbatore Editions
-                        </span>
-                      </div>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#7C3AED", background: "rgba(124, 58, 237, 0.08)", padding: "4px 10px", borderRadius: "6px" }}>
-                        {shepitchChennaiCount + shepitchCoimbatoreCount} Teams
+                    <div>
+                      <h3 style={{ fontFamily: "'Outfit', sans-serif", margin: 0, fontSize: "24px", fontWeight: 900, color: "#0f172a" }}>
+                        ShePitch
+                      </h3>
+                      <span style={{ fontSize: "13.5px", fontWeight: 700, color: "#9333EA" }}>
+                        Chennai &amp; Coimbatore Editions
                       </span>
                     </div>
-                    <p style={{ fontSize: "13px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
-                      Manage Chennai &amp; Coimbatore editions: registrations, payments, colleges, emails, juries, and launches.
+                    <p style={{ fontSize: "13.5px", color: "#64748b", margin: 0, lineHeight: "1.55" }}>
+                      Manage Chennai &amp; Coimbatore editions: registrations, payments, refunds, documents, certificates, juries, and launches.
                     </p>
                     <SequentialEventTimer phases={SHEPITCH_PHASES} size="sm" accentColor="#9333EA" />
                     <button
                       type="button"
                       onClick={() => setActiveTab("shepitch")}
                       className="btn-primary"
-                      style={{ alignSelf: "flex-start", padding: "10px 18px", borderRadius: "10px", fontSize: "13px", background: LOGO_GRADIENT }}
+                      style={{ alignSelf: "flex-start", padding: "11px 20px", borderRadius: "10px", fontSize: "13.5px", background: LOGO_GRADIENT }}
                     >
                       Open ShePitch Console &rarr;
                     </button>
                   </div>
+                </div>
+
+                {/* Testing Data Sandbox Toggle Strip — VERY LAST on Overview */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    border: "1.5px solid #e2e8f0",
+                    borderRadius: "16px",
+                    padding: "16px 22px",
+                    marginTop: "6px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.02)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                    <span
+                      style={{
+                        width: "10px",
+                        height: "10px",
+                        borderRadius: "50%",
+                        background: showTestingData ? "#0f172a" : "#94a3b8",
+                        display: "inline-block",
+                      }}
+                    />
+                    <div>
+                      <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>
+                        Testing Sandbox Records ({testingCount} Test Squads)
+                      </div>
+                      <div style={{ fontSize: "12px", color: "#64748b" }}>
+                        {showTestingData
+                          ? "Showing live + testing data across Registrations, Payments, Overview & Colleges. Real-time Emails Sent always excludes testing records."
+                          : "Testing records hidden — showing strictly real student registrations & live revenue."}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTestingData((prev) => !prev);
+                      setRegistrationsPage(1);
+                      setPaymentsPage(1);
+                      setCollegesPage(1);
+                    }}
+                    className="glacier-btn"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      padding: "8px 14px",
+                      borderRadius: "10px",
+                      border: showTestingData ? "1.5px solid #0f172a" : "1.5px solid #cbd5e1",
+                      background: showTestingData ? "#0f172a" : "#f8fafc",
+                      color: showTestingData ? "#ffffff" : "#475569",
+                      fontSize: "12.5px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>{showTestingData ? "Testing Data: ON" : "Testing Data: OFF"}</span>
+                    <span
+                      style={{
+                        width: "34px",
+                        height: "18px",
+                        borderRadius: "99px",
+                        background: showTestingData ? "rgba(255,255,255,0.22)" : "#cbd5e1",
+                        position: "relative",
+                        display: "inline-block",
+                        transition: "background 0.2s ease",
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: "absolute",
+                          top: "2px",
+                          left: showTestingData ? "18px" : "2px",
+                          width: "14px",
+                          height: "14px",
+                          borderRadius: "50%",
+                          background: "#ffffff",
+                          transition: "left 0.2s cubic-bezier(0.22, 1, 0.36, 1)",
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                        }}
+                      />
+                    </span>
+                  </button>
                 </div>
               </div>
             )}

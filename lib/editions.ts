@@ -55,6 +55,14 @@ export interface EventEditionMetadata {
   round2VideoRequirements?: string[];
   finaleGuideUrl?: string;
   finaleSamplePptUrl?: string;
+  certificateTemplates?: {
+    participation?: string;
+    appreciation?: string;
+    excellence?: string;
+    winner?: string;
+    womensAward?: string;
+    internship?: string;
+  };
   problemStatementsByDomain?: Record<string, string[]>;
   customFields?: CustomFormFieldDef[];
 }
