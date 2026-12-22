@@ -12,6 +12,7 @@ import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
 import AdminCertificatesTab from "@/components/admin/AdminCertificatesTab";
 import AdminProblemsTab from "@/components/admin/AdminProblemsTab";
 import AdminAttendanceTab from "@/components/admin/AdminAttendanceTab";
+import AdminPagination from "@/components/admin/AdminPagination";
 import type { RegistrationRecord, RefundRequestRecord } from "@/lib/db";
 import type { EventEditionRecord } from "@/lib/editions";
 import type { JuryCredentialRecord } from "@/lib/juries";
@@ -141,6 +142,23 @@ export default function AdminEventWorkspace({
 
   // Teams & Rounds unified modal state
   const [teamCategoryFilter, setTeamCategoryFilter] = useState<"all" | "Regular Team" | "Women's Only Team">("all");
+  const [teamsSubTab, setTeamsSubTab] = useState<"current" | "published" | "certificates" | "links">("current");
+  const [certRoundFilter, setCertRoundFilter] = useState<"all" | "round1" | "round2" | "round3" | "winner">("all");
+  const [linksRoundFilter, setLinksRoundFilter] = useState<"all" | "round1" | "round2" | "round3">("all");
+  const [resendingCertId, setResendingCertId] = useState<string | null>(null);
+  const [certResendMsg, setCertResendMsg] = useState("");
+  const [regPage, setRegPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [studentsPage, setStudentsPage] = useState(1);
+  const [collegeTeamsPage, setCollegeTeamsPage] = useState(1);
+  const [collegesListPage, setCollegesListPage] = useState(1);
+  const [emailsPage, setEmailsPage] = useState(1);
+  const [juriesPage, setJuriesPage] = useState(1);
+  const [teamsPage, setTeamsPage] = useState(1);
+  const EVENT_PAGE_SIZE = 4;
+  const [publishingAll, setPublishingAll] = useState(false);
+  const [showRejectFeedbackBox, setShowRejectFeedbackBox] = useState(false);
+  const [rejectFeedbackDraft, setRejectFeedbackDraft] = useState("");
   const [regViewMode, setRegViewMode] = useState<"active" | "refunded">("active");
   const [paymentsViewMode, setPaymentsViewMode] = useState<"active" | "refunded">("active");
   const [modalTeam, setModalTeam] = useState<RegistrationRecord | null>(null);
@@ -212,6 +230,7 @@ export default function AdminEventWorkspace({
   const [launchModalEdition, setLaunchModalEdition] = useState<EventEditionRecord | null>(null);
   const [launchRegWindow, setLaunchRegWindow] = useState("");
   const [launchCalendarDate, setLaunchCalendarDate] = useState("");
+  const [launchVenue, setLaunchVenue] = useState("");
   const [launchScheduleNote, setLaunchScheduleNote] = useState("");
   const [launchWhatsappLink, setLaunchWhatsappLink] = useState("");
   const [launchTagline, setLaunchTagline] = useState("");
@@ -259,6 +278,7 @@ export default function AdminEventWorkspace({
     setLaunchModalEdition(ed);
     setLaunchRegWindow(ed.metadata?.registrationWindow || "Registration Opens: To be announced • Registration Closes: To be announced");
     setLaunchCalendarDate(ed.metadata?.calendarDate || "To be announced");
+    setLaunchVenue(ed.metadata?.venue || "");
     setLaunchScheduleNote(ed.scheduleNote || "");
     setLaunchWhatsappLink(ed.whatsappLink || "");
     setLaunchTagline(ed.tagline || "");
@@ -280,6 +300,7 @@ export default function AdminEventWorkspace({
           ...(launchModalEdition.metadata || {}),
           registrationWindow: launchRegWindow.trim() || launchModalEdition.metadata?.registrationWindow,
           calendarDate: launchCalendarDate.trim() || launchModalEdition.metadata?.calendarDate,
+          venue: launchVenue.trim() || launchModalEdition.metadata?.venue,
         },
       };
       const res = await fetch("/api/events/editions", {
@@ -867,44 +888,76 @@ export default function AdminEventWorkspace({
                   className="admin-studio-input"
                   placeholder={`Search squads, colleges, phone, IDs...`}
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setRegPage(1); }}
                   style={{ maxWidth: "300px" }}
                 />
                 {scope === "hackpick" && (
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                    {(["all", "Regular Team", "Women's Only Team"] as const).map((catOpt) => {
-                      const active = teamCategoryFilter === catOpt;
-                      const isWomen = catOpt === "Women's Only Team";
-                      const isReg = catOpt === "Regular Team";
-                      return (
-                        <button
-                          key={catOpt}
-                          type="button"
-                          onClick={() => setTeamCategoryFilter(catOpt)}
-                          className="admin-studio-btn sm"
-                          style={
-                            active
-                              ? {
-                                  background: isWomen ? "#EC4899" : isReg ? "#2563EB" : accentGrad,
-                                  borderColor: "transparent",
-                                  color: "#ffffff",
-                                }
-                              : undefined
-                          }
-                        >
-                          {catOpt === "all" ? "All Categories" : catOpt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <>
+                    <div className="ugham-mobile-menu-dd" style={{ width: "100%" }}>
+                      <CustomSelect
+                        compact
+                        options={[
+                          { value: "all", label: "All Categories" },
+                          { value: "Regular Team", label: "Regular Team" },
+                          { value: "Women's Only Team", label: "Women's Only Team" },
+                        ]}
+                        value={teamCategoryFilter}
+                        onChange={(val) => {
+                          setTeamCategoryFilter(val as "all" | "Regular Team" | "Women's Only Team");
+                          setRegPage(1);
+                        }}
+                      />
+                    </div>
+                    <div className="ugham-desktop-menu-tabs" style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {(["all", "Regular Team", "Women's Only Team"] as const).map((catOpt) => {
+                        const active = teamCategoryFilter === catOpt;
+                        const isWomen = catOpt === "Women's Only Team";
+                        const isReg = catOpt === "Regular Team";
+                        return (
+                          <button
+                            key={catOpt}
+                            type="button"
+                            onClick={() => { setTeamCategoryFilter(catOpt); setRegPage(1); }}
+                            className="admin-studio-btn sm"
+                            style={
+                              active
+                                ? {
+                                    background: isWomen ? "#EC4899" : isReg ? "#2563EB" : accentGrad,
+                                    borderColor: "transparent",
+                                    color: "#ffffff",
+                                  }
+                                : undefined
+                            }
+                          >
+                            {catOpt === "all" ? "All Categories" : catOpt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <div className="ugham-mobile-menu-dd" style={{ width: "100%" }}>
+                <CustomSelect
+                  compact
+                  options={[
+                    { value: "active", label: `Active Teams (${activeScopedRegs.length})` },
+                    { value: "refunded", label: `Refunded Teams (${refundedScopedRegs.length})` },
+                  ]}
+                  value={regViewMode}
+                  onChange={(val) => {
+                    setRegViewMode(val as "active" | "refunded");
+                    setRegPage(1);
+                  }}
+                />
+              </div>
+
+              <div className="ugham-desktop-menu-tabs" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   className="admin-studio-btn sm"
-                  onClick={() => setRegViewMode("active")}
+                  onClick={() => { setRegViewMode("active"); setRegPage(1); }}
                   style={regViewMode === "active" ? { background: accentGrad, borderColor: "transparent", color: "#ffffff" } : undefined}
                 >
                   Active Teams ({activeScopedRegs.length})
@@ -912,7 +965,7 @@ export default function AdminEventWorkspace({
                 <button
                   type="button"
                   className="admin-studio-btn sm"
-                  onClick={() => setRegViewMode("refunded")}
+                  onClick={() => { setRegViewMode("refunded"); setRegPage(1); }}
                   style={regViewMode === "refunded" ? { background: "#059669", borderColor: "transparent", color: "#ffffff" } : undefined}
                 >
                   Refunded Teams ({refundedScopedRegs.length})
@@ -931,7 +984,7 @@ export default function AdminEventWorkspace({
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {baseList.map((reg) => {
+                {baseList.slice((regPage - 1) * EVENT_PAGE_SIZE, regPage * EVENT_PAGE_SIZE).map((reg) => {
                   const isHp = scope === "hackpick";
                   const isWomen = reg.team_category === "Women's Only Team";
                   const isRefunded = reg.refund_status === "refunded";
@@ -992,31 +1045,71 @@ export default function AdminEventWorkspace({
                           </div>
                         </div>
 
-                        {/* Payment Rectangular Box Anchored in Right Corner */}
-                        <div
-                          style={{
-                            minWidth: "175px",
-                            padding: "12px 16px",
-                            borderRadius: "10px",
-                            background: "#ffffff",
-                            border: isRefunded ? "1.5px solid #86efac" : `1.5px solid ${rowBorder}`,
-                            textAlign: "right",
-                            flexShrink: 0,
-                          }}
-                        >
-                          <div style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                            {isRefunded ? "Amount Refunded" : "Payment Verified"}
+                        {/* Right Corner: Payment Box + BIG Expand/Collapse Down Arrow */}
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
+                          <div
+                            style={{
+                              minWidth: "165px",
+                              padding: "10px 15px",
+                              borderRadius: "10px",
+                              background: "#ffffff",
+                              border: isRefunded ? "1.5px solid #86efac" : `1.5px solid ${rowBorder}`,
+                              textAlign: "right",
+                            }}
+                          >
+                            <div style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                              {isRefunded ? "Amount Refunded" : "Payment Verified"}
+                            </div>
+                            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#059669", lineHeight: 1.15 }}>
+                              ₹{isRefunded ? (reg.refund_amount || reg.amount_paid) : reg.amount_paid}
+                            </div>
+                            <div style={{ fontSize: "10.5px", color: "#64748b", fontFamily: "monospace", marginTop: "2px", wordBreak: "break-all" }}>
+                              {isRefunded ? (reg.refund_reference || "Refunded") : (reg.payment_id || "Verified")}
+                            </div>
                           </div>
-                          <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#059669", lineHeight: 1.15 }}>
-                            ₹{isRefunded ? (reg.refund_amount || reg.amount_paid) : reg.amount_paid}
-                          </div>
-                          <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace", marginTop: "2px", wordBreak: "break-all" }}>
-                            {isRefunded ? (reg.refund_reference || "Refunded") : (reg.payment_id || "Verified")}
-                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setExpandedTeamId((prev) => (prev === reg.id ? null : reg.id))}
+                            aria-label={expandedTeamId === reg.id ? "Collapse team details" : "Expand team details"}
+                            title={expandedTeamId === reg.id ? "Hide Member Details" : "View Member Details"}
+                            style={{
+                              width: "46px",
+                              height: "46px",
+                              borderRadius: "12px",
+                              border: `1.5px solid ${rowBorder}`,
+                              background: expandedTeamId === reg.id ? (isHp ? catColor : accentHex) : "#ffffff",
+                              color: expandedTeamId === reg.id ? "#ffffff" : (isHp ? catColor : accentHex),
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              flexShrink: 0,
+                              transition: "all 0.22s ease",
+                            }}
+                          >
+                            <svg
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              style={{
+                                transform: expandedTeamId === reg.id ? "rotate(180deg)" : "rotate(0deg)",
+                                transition: "transform 0.22s ease",
+                              }}
+                            >
+                              <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                          </button>
                         </div>
                       </div>
 
-                      {/* All Students / Members Clear Flexbox View */}
+                      {/* Collapsible Students / Members Clear Flexbox View */}
+                      {expandedTeamId === reg.id && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", borderTop: "1px solid rgba(148,163,184,0.3)", paddingTop: "14px" }}>
                         {memberList.map((m, idx) => (
                           <div
@@ -1058,11 +1151,20 @@ export default function AdminEventWorkspace({
                           </div>
                         ))}
                       </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
             )}
+            <AdminPagination
+              currentPage={regPage}
+              totalItems={baseList.length}
+              pageSize={EVENT_PAGE_SIZE}
+              onPageChange={setRegPage}
+              accentGrad={accentGrad}
+              accentHex={accentHex}
+            />
           </div>
         );
       })()}
@@ -1128,6 +1230,7 @@ export default function AdminEventWorkspace({
                 ) : (
                   (paymentsViewMode === "active" ? activeScopedRegs : refundedScopedRegs)
                     .filter((r) => !q || r.team_name.toLowerCase().includes(q) || (r.payment_id || "").toLowerCase().includes(q) || r.college_name.toLowerCase().includes(q))
+                    .slice((paymentsPage - 1) * EVENT_PAGE_SIZE, paymentsPage * EVENT_PAGE_SIZE)
                     .map((r) => (
                       <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                         <td style={{ padding: "12px 14px" }}><code>{paymentsViewMode === "refunded" ? (r.refund_reference || r.payment_id) : (r.payment_id || r.id)}</code></td>
@@ -1150,6 +1253,18 @@ export default function AdminEventWorkspace({
               </tbody>
             </table>
           </div>
+          <AdminPagination
+            currentPage={paymentsPage}
+            totalItems={
+              (paymentsViewMode === "active" ? activeScopedRegs : refundedScopedRegs).filter(
+                (r) => !q || r.team_name.toLowerCase().includes(q) || (r.payment_id || "").toLowerCase().includes(q) || r.college_name.toLowerCase().includes(q)
+              ).length
+            }
+            pageSize={EVENT_PAGE_SIZE}
+            onPageChange={setPaymentsPage}
+            accentGrad={accentGrad}
+            accentHex={accentHex}
+          />
         </div>
       )}
 
@@ -1366,7 +1481,7 @@ export default function AdminEventWorkspace({
                           </tr>
                         </thead>
                         <tbody>
-                          {allStudentsInCol.map((stu, sIdx) => (
+                          {allStudentsInCol.slice((studentsPage - 1) * EVENT_PAGE_SIZE, studentsPage * EVENT_PAGE_SIZE).map((stu, sIdx) => (
                             <tr key={`${stu.teamId}-${stu.studentEmail}-${sIdx}`} style={{ borderBottom: "1px solid #f1f5f9" }}>
                               <td style={{ padding: "12px 14px" }}>
                                 <strong style={{ color: "#0f172a" }}>{stu.studentName}</strong>
@@ -1407,10 +1522,18 @@ export default function AdminEventWorkspace({
                           ))}
                         </tbody>
                       </table>
+                      <AdminPagination
+                        currentPage={studentsPage}
+                        totalItems={allStudentsInCol.length}
+                        pageSize={EVENT_PAGE_SIZE}
+                        onPageChange={setStudentsPage}
+                        accentGrad={accentGrad}
+                        accentHex={accentHex}
+                      />
                     </div>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-                      {activeColObj.teams.map((tm) => {
+                      {activeColObj.teams.slice((collegeTeamsPage - 1) * EVENT_PAGE_SIZE, collegeTeamsPage * EVENT_PAGE_SIZE).map((tm) => {
                         const members = Array.isArray(tm.members) && tm.members.length > 0
                           ? tm.members
                           : [{ name: tm.leader_name, email: tm.leader_email, role: "Leader" }];
@@ -1488,6 +1611,14 @@ export default function AdminEventWorkspace({
                           </div>
                         );
                       })}
+                      <AdminPagination
+                        currentPage={collegeTeamsPage}
+                        totalItems={activeColObj.teams.length}
+                        pageSize={EVENT_PAGE_SIZE}
+                        onPageChange={setCollegeTeamsPage}
+                        accentGrad={accentGrad}
+                        accentHex={accentHex}
+                      />
                     </div>
                   )}
                 </div>
@@ -1516,13 +1647,15 @@ export default function AdminEventWorkspace({
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "12px" }}>
-                    {matchedColleges.map((c) => (
+                    {matchedColleges.slice((collegesListPage - 1) * EVENT_PAGE_SIZE, collegesListPage * EVENT_PAGE_SIZE).map((c) => (
                       <button
                         key={c.name}
                         type="button"
                         onClick={() => {
                           setSelectedStudentCollege(c.name);
                           setCollegeInspectorTab("students");
+                          setStudentsPage(1);
+                          setCollegeTeamsPage(1);
                         }}
                         style={{
                           textAlign: "left",
@@ -1553,6 +1686,14 @@ export default function AdminEventWorkspace({
                     ))}
                   </div>
                 )}
+                <AdminPagination
+                  currentPage={collegesListPage}
+                  totalItems={matchedColleges.length}
+                  pageSize={EVENT_PAGE_SIZE}
+                  onPageChange={setCollegesListPage}
+                  accentGrad={accentGrad}
+                  accentHex={accentHex}
+                />
               </div>
             );
           })()}
@@ -1749,9 +1890,40 @@ export default function AdminEventWorkspace({
         </div>
       )}
 
-      {/* ── SUB-TAB 4: TEAMS & ROUNDS (SINGLE UNIFIED LIST + CENTERED BLURRED MODAL) ── */}
+      {/* ── SUB-TAB 4: TEAMS & ROUNDS (CURRENT + PUBLISHED + CERTIFICATES + SUBMITTED LINKS) ── */}
       {subTab === "teams" && (() => {
         const activeList = filteredRegs.filter((r) => r.refund_status !== "refunded");
+        // Published teams MUST NOT appear in Current Teams Status
+        const currentUnpublishedList = activeList.filter((r) => !Boolean(r.round_published));
+        const publishedList = activeList.filter((r) => Boolean(r.round_published));
+
+        const certFilteredList = activeList.filter((r) => {
+          const st = (r.round_status || "").toLowerCase();
+          if (certRoundFilter === "round1") return st.includes("round 1");
+          if (certRoundFilter === "round2") return st.includes("round 2");
+          if (certRoundFilter === "round3") return st.includes("round 3") || st.includes("finale");
+          if (certRoundFilter === "winner") return st.includes("winner");
+          return true;
+        });
+
+        const linksFilteredList = activeList.filter((r) => {
+          const subs = r.round_submissions || {};
+          if (linksRoundFilter === "round1") return Boolean(subs.round1?.pptLink || subs.round1?.videoLink || subs.round1?.problemStatement || r.problem_statement);
+          if (linksRoundFilter === "round2") return Boolean(subs.round2?.prototypeLink || subs.round2?.videoLink);
+          if (linksRoundFilter === "round3") return Boolean(subs.round3?.deckLink);
+          return true;
+        });
+
+        const displayedList =
+          teamsSubTab === "published"
+            ? publishedList
+            : teamsSubTab === "certificates"
+            ? certFilteredList
+            : teamsSubTab === "links"
+            ? linksFilteredList
+            : currentUnpublishedList;
+
+        const pagedList = displayedList.slice((teamsPage - 1) * EVENT_PAGE_SIZE, teamsPage * EVENT_PAGE_SIZE);
         const liveModalTeam = modalTeam ? registrations.find((r) => r.id === modalTeam.id) || modalTeam : null;
 
         const getNextRoundStatus = (cur: string): string => {
@@ -1768,6 +1940,47 @@ export default function AdminEventWorkspace({
           return "Round 1 - Not Selected (Participation Certificate)";
         };
 
+        const handlePublishAll = async () => {
+          if (publishingAll || currentUnpublishedList.length === 0) return;
+          setPublishingAll(true);
+          try {
+            await Promise.all(
+              currentUnpublishedList.map((tm) =>
+                onUpdateTeamStatus(tm.id, {
+                  round_published: true,
+                  published_round_status: tm.round_status || "Round 1 (PPT & Video Submission)",
+                })
+              )
+            );
+            setTeamsPage(1);
+          } finally {
+            setPublishingAll(false);
+          }
+        };
+
+        const handleResendCertificate = async (teamId: string) => {
+          setResendingCertId(teamId);
+          setCertResendMsg("");
+          try {
+            const res = await fetch("/api/admin/certificates/resend", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ teamId }),
+            });
+            const data = await res.json();
+            if (data.success) {
+              setCertResendMsg(data.message || "Certificate email re-sent!");
+              await onRefreshAll();
+            } else {
+              setCertResendMsg(data.error || "Failed to resend certificate.");
+            }
+          } catch {
+            setCertResendMsg("Network error while resending certificate.");
+          } finally {
+            setResendingCertId(null);
+          }
+        };
+
         return (
           <div style={{ background: "#ffffff", borderRadius: "22px", border: "1.5px solid #e2e8f0", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
@@ -1776,33 +1989,323 @@ export default function AdminEventWorkspace({
                   Teams &amp; Rounds Evaluation ({activeList.length})
                 </h3>
                 <p style={{ margin: "3px 0 0", fontSize: "13px", color: "#64748b" }}>
-                  Click <strong>Change Round Status</strong> on any squad to promote/reject, inspect member details &amp; submitted links, and assign presentation allotment.
+                  Published teams move automatically from <strong>Current Teams Status</strong> into <strong>Published Status</strong>.
                 </p>
               </div>
-              <input
-                type="text"
-                className="admin-studio-input"
-                placeholder="Filter teams..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: "260px" }}
+              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                {teamsSubTab === "current" && currentUnpublishedList.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={publishingAll}
+                    onClick={() => void handlePublishAll()}
+                    style={{
+                      padding: "10px 18px",
+                      borderRadius: "11px",
+                      border: "none",
+                      background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                      color: "#ffffff",
+                      fontSize: "13px",
+                      fontWeight: 800,
+                      cursor: publishingAll ? "wait" : "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {publishingAll ? "Publishing All..." : `Overall Publish All (${currentUnpublishedList.length}) →`}
+                  </button>
+                )}
+                <input
+                  type="text"
+                  className="admin-studio-input"
+                  placeholder="Filter teams..."
+                  value={searchQuery}
+                  onChange={(e) => { setSearchQuery(e.target.value); setTeamsPage(1); }}
+                  style={{ width: "240px" }}
+                />
+              </div>
+            </div>
+
+            {/* Mobile Dropdown for 4 Sub-Tabs */}
+            <div className="ugham-mobile-menu-dd">
+              <CustomSelect
+                compact
+                options={[
+                  { value: "current", label: `Current Teams Status (${currentUnpublishedList.length})` },
+                  { value: "published", label: `Published Status (${publishedList.length})` },
+                  { value: "certificates", label: `Certificates Status (${activeList.length})` },
+                  { value: "links", label: `Submitted Links (${activeList.length})` },
+                ]}
+                value={teamsSubTab}
+                onChange={(val) => {
+                  setTeamsSubTab(val as "current" | "published" | "certificates" | "links");
+                  setTeamsPage(1);
+                }}
               />
             </div>
 
-            {activeList.length === 0 ? (
+            {/* Desktop Sub-Tab Buttons: Current | Published | Certificates Status | Submitted Links */}
+            <div className="ugham-desktop-menu-tabs" style={{ display: "flex", gap: "10px", flexWrap: "wrap", borderBottom: "1px solid #e2e8f0", paddingBottom: "12px" }}>
+              <button
+                type="button"
+                onClick={() => { setTeamsSubTab("current"); setTeamsPage(1); }}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "12px",
+                  border: teamsSubTab === "current" ? "none" : "1.5px solid #cbd5e1",
+                  background: teamsSubTab === "current" ? accentGrad : "#f8fafc",
+                  color: teamsSubTab === "current" ? "#ffffff" : "#334155",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Current Teams Status ({currentUnpublishedList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTeamsSubTab("published"); setTeamsPage(1); }}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "12px",
+                  border: teamsSubTab === "published" ? "none" : "1.5px solid #cbd5e1",
+                  background: teamsSubTab === "published" ? "linear-gradient(135deg, #059669 0%, #10b981 100%)" : "#f8fafc",
+                  color: teamsSubTab === "published" ? "#ffffff" : "#334155",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Published Status ({publishedList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTeamsSubTab("certificates"); setTeamsPage(1); }}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "12px",
+                  border: teamsSubTab === "certificates" ? "none" : "1.5px solid #cbd5e1",
+                  background: teamsSubTab === "certificates" ? accentGrad : "#f8fafc",
+                  color: teamsSubTab === "certificates" ? "#ffffff" : "#334155",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Certificates Status ({activeList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTeamsSubTab("links"); setTeamsPage(1); }}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "12px",
+                  border: teamsSubTab === "links" ? "none" : "1.5px solid #cbd5e1",
+                  background: teamsSubTab === "links" ? accentGrad : "#f8fafc",
+                  color: teamsSubTab === "links" ? "#ffffff" : "#334155",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Submitted Links ({activeList.length})
+              </button>
+            </div>
+
+            {/* Round Filter Dropdown for Certificates Status & Submitted Links */}
+            {teamsSubTab === "certificates" && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
+                <div style={{ minWidth: "240px" }}>
+                  <CustomSelect
+                    compact
+                    options={[
+                      { value: "all", label: "All Rounds" },
+                      { value: "round1", label: "Round 1 Teams" },
+                      { value: "round2", label: "Round 2 Teams" },
+                      { value: "round3", label: "Round 3 / Finale Teams" },
+                      { value: "winner", label: "Winner Teams" },
+                    ]}
+                    value={certRoundFilter}
+                    onChange={(val) => {
+                      setCertRoundFilter(val as "all" | "round1" | "round2" | "round3" | "winner");
+                      setTeamsPage(1);
+                    }}
+                  />
+                </div>
+                {certResendMsg && (
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#059669" }}>
+                    ✓ {certResendMsg}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {teamsSubTab === "links" && (
+              <div style={{ minWidth: "240px", maxWidth: "300px" }}>
+                <CustomSelect
+                  compact
+                  options={[
+                    { value: "all", label: "All Rounds Links" },
+                    { value: "round1", label: "Round 1 (PPT / Video / Problem)" },
+                    { value: "round2", label: "Round 2 (Prototype / Video)" },
+                    { value: "round3", label: "Round 3 (Grand Finale Deck)" },
+                  ]}
+                  value={linksRoundFilter}
+                  onChange={(val) => {
+                    setLinksRoundFilter(val as "all" | "round1" | "round2" | "round3");
+                    setTeamsPage(1);
+                  }}
+                />
+              </div>
+            )}
+
+            {pagedList.length === 0 ? (
               <div style={{ padding: "36px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "14px", border: "1.5px dashed #cbd5e1" }}>
-                No active squads registered yet.
+                {teamsSubTab === "published"
+                  ? "No team statuses have been published yet."
+                  : teamsSubTab === "current"
+                  ? "All teams have been published! Check Published Status tab."
+                  : teamsSubTab === "links"
+                  ? "No submitted links found for the selected round filter."
+                  : "No certificate records matched the selected filter."}
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                {activeList.map((team) => {
+                {pagedList.map((team) => {
                   const isHp = scope === "hackpick";
                   const isWomen = team.team_category === "Women's Only Team";
                   const cardBg = isHp ? (isWomen ? "#fdf2f8" : "#eff6ff") : "#f8fafc";
                   const cardBorder = isHp ? (isWomen ? "#f9a8d4" : "#93c5fd") : "#e2e8f0";
-                  const st = team.round_status || "Round 1 (PPT & Video Submission)";
+                  const st =
+                    teamsSubTab === "published"
+                      ? team.published_round_status || team.round_status || "Round 1 (PPT & Video Submission)"
+                      : team.round_status || "Round 1 (PPT & Video Submission)";
                   const isRej = st.toLowerCase().includes("not selected");
                   const isWin = st.toLowerCase().includes("winner");
+                  const isPublished = Boolean(team.round_published);
+
+                  if (teamsSubTab === "certificates") {
+                    const rejectedRound = isRej
+                      ? st.split("-")[0].trim()
+                      : isWin
+                      ? "Winner (Completed)"
+                      : "Active / Not Rejected";
+                    const certName =
+                      team.certificate_title ||
+                      (isWin
+                        ? `${title} — Winner Certificate`
+                        : isRej
+                        ? `${title} — ${st.includes("Appreciation") ? "Appreciation" : st.includes("Excellence") ? "Excellence" : "Participation"} Certificate`
+                        : "Pending Issue");
+                    return (
+                      <div
+                        key={team.id}
+                        style={{
+                          padding: "18px 20px",
+                          borderRadius: "16px",
+                          background: cardBg,
+                          border: `1.5px solid ${cardBorder}`,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "14px",
+                        }}
+                      >
+                        <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                            <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "17px", color: "#0f172a" }}>{team.team_name}</strong>
+                            <code style={{ fontSize: "11px", fontWeight: 800, background: "#ffffff", padding: "2px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", color: "#334155" }}>{team.id}</code>
+                            <span style={{ fontSize: "11px", fontWeight: 800, padding: "2px 9px", borderRadius: "999px", background: team.certificate_issued ? "#dcfce7" : "#fef3c7", color: team.certificate_issued ? "#15803d" : "#b45309" }}>
+                              {team.certificate_issued ? "Issued" : "Not Issued"}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: "13px", color: "#334155", marginTop: "6px" }}>
+                            Round Status: <strong style={{ color: isRej ? "#dc2626" : isWin ? "#059669" : accentHex }}>{rejectedRound}</strong>
+                          </div>
+                          <div style={{ fontSize: "13px", color: "#475569", marginTop: "2px" }}>
+                            Certificate Name: <strong>{certName}</strong>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={resendingCertId === team.id}
+                          onClick={() => void handleResendCertificate(team.id)}
+                          title="Resend Certificate Email"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            padding: "10px 16px",
+                            borderRadius: "11px",
+                            border: "1.5px solid #cbd5e1",
+                            background: "#ffffff",
+                            color: accentHex,
+                            fontSize: "13px",
+                            fontWeight: 800,
+                            cursor: resendingCertId === team.id ? "wait" : "pointer",
+                          }}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                          </svg>
+                          <span>{resendingCertId === team.id ? "Sending..." : "Resend Certificate"}</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (teamsSubTab === "links") {
+                    const subs = team.round_submissions || {};
+                    return (
+                      <div
+                        key={team.id}
+                        style={{
+                          padding: "18px 20px",
+                          borderRadius: "16px",
+                          background: cardBg,
+                          border: `1.5px solid ${cardBorder}`,
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "12px",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                          <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "17px", color: "#0f172a" }}>{team.team_name}</strong>
+                          <code style={{ fontSize: "11px", fontWeight: 800, background: "#ffffff", padding: "2px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", color: "#334155" }}>{team.id}</code>
+                          <span style={{ fontSize: "12px", color: "#64748b" }}>{team.college_name}</span>
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" }}>
+                          {(linksRoundFilter === "all" || linksRoundFilter === "round1") && (
+                            <div style={{ padding: "12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 1</div>
+                              {(subs.round1?.problemStatement || team.problem_statement) && (
+                                <div style={{ fontSize: "11.5px", color: "#334155", marginTop: "3px" }}>
+                                  PS: {subs.round1?.problemStatement || team.problem_statement}
+                                </div>
+                              )}
+                              {subs.round1?.pptLink ? <a href={subs.round1.pptLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Drive PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No PPT</span>}
+                              {subs.round1?.videoLink && <a href={subs.round1.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block" }}>Video ↗</a>}
+                            </div>
+                          )}
+                          {(linksRoundFilter === "all" || linksRoundFilter === "round2") && (
+                            <div style={{ padding: "12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 2</div>
+                              {subs.round2?.prototypeLink ? <a href={subs.round2.prototypeLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Prototype PPT ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No Prototype</span>}
+                              {subs.round2?.videoLink && <a href={subs.round2.videoLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block" }}>Demo Video ↗</a>}
+                            </div>
+                          )}
+                          {(linksRoundFilter === "all" || linksRoundFilter === "round3") && (
+                            <div style={{ padding: "12px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
+                              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b" }}>ROUND 3</div>
+                              {subs.round3?.deckLink ? <a href={subs.round3.deckLink} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12.5px", color: accentHex, fontWeight: 700, display: "block", marginTop: "4px" }}>Finale Deck ↗</a> : <span style={{ fontSize: "12px", color: "#94a3b8" }}>No Deck</span>}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={team.id}
@@ -1829,37 +2332,86 @@ export default function AdminEventWorkspace({
                               {team.team_category || "Regular Team"}
                             </span>
                           )}
+                          {isPublished && (
+                            <span style={{ fontSize: "10.5px", fontWeight: 800, padding: "2px 9px", borderRadius: "999px", background: "#dcfce7", color: "#15803d" }}>
+                              ✓ Published
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: "13px", color: "#475569", marginTop: "4px" }}>
                           {team.college_name} • {team.domain} • {team.team_size} Members
                         </div>
                         <div style={{ marginTop: "8px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "5px 12px", borderRadius: "8px", background: isWin ? "#dcfce7" : isRej ? "#fee2e2" : "#ffffff", border: isWin ? "1px solid #86efac" : isRej ? "1px solid #fca5a5" : `1px solid ${cardBorder}`, fontSize: "12.5px", fontWeight: 800, color: isWin ? "#15803d" : isRej ? "#dc2626" : accentHex }}>
-                          Status: {st}
+                          {teamsSubTab === "published" ? "Published Status: " : "Status: "}{st}
                         </div>
+                        {team.jury_feedback && (
+                          <div style={{ marginTop: "6px", fontSize: "12px", color: "#475569" }}>
+                            Feedback: <em>{team.jury_feedback}</em>
+                          </div>
+                        )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setModalTeam(team)}
-                        style={{
-                          padding: "12px 20px",
-                          borderRadius: "11px",
-                          border: "none",
-                          background: accentGrad,
-                          color: "#ffffff",
-                          fontSize: "13.5px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        Change Round Status →
-                      </button>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                        {teamsSubTab === "current" && (
+                          <button
+                            type="button"
+                            disabled={updatingTeamId === team.id}
+                            onClick={() =>
+                              void onUpdateTeamStatus(team.id, {
+                                round_published: true,
+                                published_round_status: team.round_status || "Round 1 (PPT & Video Submission)",
+                              })
+                            }
+                            style={{
+                              padding: "11px 16px",
+                              borderRadius: "11px",
+                              border: "1.5px solid #10b981",
+                              background: "#ecfdf5",
+                              color: "#059669",
+                              fontSize: "13px",
+                              fontWeight: 800,
+                              cursor: "pointer",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            Publish
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowRejectFeedbackBox(false);
+                            setRejectFeedbackDraft(team.jury_feedback || "");
+                            setModalTeam(team);
+                          }}
+                          style={{
+                            padding: "12px 20px",
+                            borderRadius: "11px",
+                            border: "none",
+                            background: accentGrad,
+                            color: "#ffffff",
+                            fontSize: "13.5px",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          Change Round Status →
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
             )}
+            <AdminPagination
+              currentPage={teamsPage}
+              totalItems={displayedList.length}
+              pageSize={EVENT_PAGE_SIZE}
+              onPageChange={setTeamsPage}
+              accentGrad={accentGrad}
+              accentHex={accentHex}
+            />
 
             {/* Centered Blurred Modal for Round Status Actions, Members, Links & Presentation Allotment */}
             {liveModalTeam && (() => {
@@ -1952,14 +2504,10 @@ export default function AdminEventWorkspace({
                           <button
                             type="button"
                             disabled={updatingTeamId === liveModalTeam.id}
-                            onClick={() =>
-                              void onUpdateTeamStatus(liveModalTeam.id, {
-                                round_status: rejectStatusLabel,
-                                certificate_issued: true,
-                                certificate_title: `${title} — ${rejectStatusLabel.includes("Appreciation") ? "Appreciation" : rejectStatusLabel.includes("Excellence") ? "Excellence" : "Participation"} Certificate`,
-                                certificate_issued_at: new Date().toISOString(),
-                              })
-                            }
+                            onClick={() => {
+                              setShowRejectFeedbackBox(true);
+                              setRejectFeedbackDraft(liveModalTeam.jury_feedback || "");
+                            }}
                             style={{ padding: "12px 20px", borderRadius: "11px", border: "1.5px solid #fca5a5", background: "#fef2f2", color: "#dc2626", fontSize: "13.5px", fontWeight: 800, cursor: "pointer" }}
                           >
                             Reject &amp; Send Certificate
@@ -1983,6 +2531,47 @@ export default function AdminEventWorkspace({
                             </button>
                           )}
                         </div>
+
+                        {showRejectFeedbackBox && (
+                          <div style={{ marginTop: "8px", padding: "16px", borderRadius: "12px", background: "#fef2f2", border: "1.5px solid #fca5a5", display: "flex", flexDirection: "column", gap: "10px" }}>
+                            <label style={{ fontSize: "12.5px", fontWeight: 800, color: "#991b1b" }}>
+                              Rejection Feedback (sent &amp; displayed to the student team)
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={rejectFeedbackDraft}
+                              onChange={(e) => setRejectFeedbackDraft(e.target.value)}
+                              placeholder="Enter constructive feedback explaining why this squad was not shortlisted for the next round..."
+                              style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1.5px solid #fca5a5", fontSize: "13px", resize: "vertical", outline: "none" }}
+                            />
+                            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                disabled={updatingTeamId === liveModalTeam.id}
+                                onClick={async () => {
+                                  await onUpdateTeamStatus(liveModalTeam.id, {
+                                    round_status: rejectStatusLabel,
+                                    jury_feedback: rejectFeedbackDraft.trim(),
+                                    certificate_issued: true,
+                                    certificate_title: `${title} — ${rejectStatusLabel.includes("Appreciation") ? "Appreciation" : rejectStatusLabel.includes("Excellence") ? "Excellence" : "Participation"} Certificate`,
+                                    certificate_issued_at: new Date().toISOString(),
+                                  });
+                                  setShowRejectFeedbackBox(false);
+                                }}
+                                style={{ padding: "10px 18px", borderRadius: "10px", border: "none", background: "#dc2626", color: "#ffffff", fontSize: "13px", fontWeight: 800, cursor: "pointer" }}
+                              >
+                                Confirm Reject &amp; Send Certificate
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowRejectFeedbackBox(false)}
+                                style={{ padding: "10px 14px", borderRadius: "10px", border: "1.5px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* All Team Members Complete Details */}
@@ -2219,7 +2808,7 @@ export default function AdminEventWorkspace({
                     <td colSpan={4} style={{ padding: "32px", textAlign: "center", color: "#64748b" }}>No participant email records matched.</td>
                   </tr>
                 ) : (
-                  filteredEmails.map((item, idx) => {
+                  filteredEmails.slice((emailsPage - 1) * EVENT_PAGE_SIZE, emailsPage * EVENT_PAGE_SIZE).map((item, idx) => {
                     const notSent = item.status !== "sent";
                     const busy = resendingEmail === item.memberEmail;
                     return (
@@ -2288,6 +2877,14 @@ export default function AdminEventWorkspace({
               </tbody>
             </table>
           </div>
+          <AdminPagination
+            currentPage={emailsPage}
+            totalItems={filteredEmails.length}
+            pageSize={EVENT_PAGE_SIZE}
+            onPageChange={setEmailsPage}
+            accentGrad={accentGrad}
+            accentHex={accentHex}
+          />
         </div>
       )}
 
@@ -2368,7 +2965,7 @@ export default function AdminEventWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {scopedJuries.map((j) => {
+                  {scopedJuries.slice((juriesPage - 1) * EVENT_PAGE_SIZE, juriesPage * EVENT_PAGE_SIZE).map((j) => {
                     const shown = !!revealedPass[j.id];
                     return (
                       <tr key={j.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -2428,6 +3025,14 @@ export default function AdminEventWorkspace({
                   })}
                 </tbody>
               </table>
+              <AdminPagination
+                currentPage={juriesPage}
+                totalItems={scopedJuries.length}
+                pageSize={EVENT_PAGE_SIZE}
+                onPageChange={setJuriesPage}
+                accentGrad={accentGrad}
+                accentHex={accentHex}
+              />
             </div>
           )}
         </div>
@@ -2615,6 +3220,17 @@ export default function AdminEventWorkspace({
                   placeholder="e.g. Mar 20, 2027"
                   value={launchCalendarDate}
                   onChange={(e) => setLaunchCalendarDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="admin-studio-label">Grand Finale Venue (Place) *</label>
+                <input
+                  type="text"
+                  required
+                  className="admin-studio-input"
+                  placeholder="e.g. IIT Madras Research Park, Chennai"
+                  value={launchVenue}
+                  onChange={(e) => setLaunchVenue(e.target.value)}
                 />
               </div>
               <div>

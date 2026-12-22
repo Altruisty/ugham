@@ -1,5 +1,29 @@
 [
   {
+    "id": "disp_1797938856865_jtk7",
+    "recipientEmail": "boomeshwara888b@gmail.com",
+    "recipientName": "boomeshwara888b",
+    "subject": "437791 — Verify Your Email | UGHAM",
+    "type": "OTP Verification (SMTP Fallback)",
+    "eventName": "UGHAM Auth",
+    "teamName": "Password Reset",
+    "status": "sent",
+    "messageId": "<fa998def-59bc-0ff7-37c3-54353cc0bec3@ugham.com>",
+    "timestamp": "2026-12-22T11:27:36.865Z"
+  },
+  {
+    "id": "disp_1797938856861_o5z6",
+    "recipientEmail": "boomeshwara888b@gmail.com",
+    "recipientName": "boomeshwara888b",
+    "subject": "437791 — Verify Your Email | UGHAM",
+    "type": "Transactional Notice",
+    "eventName": "UGHAM Events",
+    "teamName": "Squad Participant",
+    "status": "sent",
+    "messageId": "<fa998def-59bc-0ff7-37c3-54353cc0bec3@ugham.com>",
+    "timestamp": "2026-12-22T11:27:36.861Z"
+  },
+  {
     "id": "disp_1795594977307_o6qu",
     "recipientEmail": "dear@gmail.com",
     "recipientName": "dear",

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { resolveDocUrl } from "@/lib/docUrl";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EventEditionRecord } from "@/lib/editions";
@@ -208,7 +209,27 @@ export default function ParticipantPortalPage() {
   const [teamInvites, setTeamInvites] = useState<any[]>([]);
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
   const [showBigQrModal, setShowBigQrModal] = useState(false);
-  const [showCheckinDetailsNoScan, setShowCheckinDetailsNoScan] = useState(false);
+
+  // First-Login Change Password Prompt Modal
+  const [showFirstLoginPwModal, setShowFirstLoginPwModal] = useState(false);
+  const [flNewPass, setFlNewPass] = useState("");
+  const [flConfirmPass, setFlConfirmPass] = useState("");
+  const [flBusy, setFlBusy] = useState(false);
+  const [flErr, setFlErr] = useState("");
+  const [flMsg, setFlMsg] = useState("");
+
+  // Standalone Join Team by Team Code Modal (for newly signed-up students with 0 active events)
+  const [showStandaloneJoinModal, setShowStandaloneJoinModal] = useState(false);
+  const [standaloneCode, setStandaloneCode] = useState("");
+  const [standalonePhone, setStandalonePhone] = useState("");
+  const [standaloneBusy, setStandaloneBusy] = useState(false);
+  const [standaloneFeedback, setStandaloneFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && sessionStorage.getItem("ugham_needs_pw_change") === "1") {
+      setShowFirstLoginPwModal(true);
+    }
+  }, []);
 
   const loadTeamInvites = async (email: string) => {
     try {
@@ -643,11 +664,18 @@ export default function ParticipantPortalPage() {
                     <h1 style={{ fontSize: "clamp(26px, 4vw, 38px)", fontWeight: 900, margin: "0 0 10px 0", lineHeight: 1.15 }}>
                       Welcome, {user.name}
                     </h1>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 14px", color: "#cbd5e1", fontSize: "14px", marginBottom: "14px" }}>
-                      <span>{user.college}</span>
-                      <span>•</span>
-                      <span>{user.department} ({user.yearOfStudy})</span>
-                    </div>
+                    {(user.college || user.department || user.yearOfStudy) && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 14px", color: "#cbd5e1", fontSize: "14px", marginBottom: "14px" }}>
+                        {user.college && <span>{user.college}</span>}
+                        {user.college && (user.department || user.yearOfStudy) && <span>•</span>}
+                        {(user.department || user.yearOfStudy) && (
+                          <span>
+                            {user.department}
+                            {user.yearOfStudy ? ` (${user.yearOfStudy})` : ""}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p style={{ color: "rgba(226, 232, 240, 0.85)", fontSize: "14.5px", lineHeight: 1.65, maxWidth: "520px", margin: 0 }}>
                       Track your live competition rounds, submit prototype and pitch deliverables, join event communities, and download verified certificates from one executive workspace.
                     </p>
@@ -1248,16 +1276,38 @@ export default function ParticipantPortalPage() {
                 <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: "0 0 8px 0" }}>
                   No Active Events Found
                 </h3>
-                <p style={{ color: "#64748b", fontSize: "14px", maxWidth: "420px", margin: "0 auto 20px" }}>
-                  Explore open flagship challenges to register a new squad.
+                <p style={{ color: "#64748b", fontSize: "14px", maxWidth: "460px", margin: "0 auto 22px" }}>
+                  Explore open flagship challenges to register a new squad, or request to join an existing team using their Team Code.
                 </p>
-                <Link
-                  href="/register"
-                  className="btn-primary glacier-btn"
-                  style={{ padding: "12px 26px", borderRadius: "10px", textDecoration: "none", display: "inline-block" }}
-                >
-                  Register for Activities Hub →
-                </Link>
+                <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+                  <Link
+                    href="/register"
+                    className="btn-primary glacier-btn"
+                    style={{ padding: "12px 26px", borderRadius: "10px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                  >
+                    Register for Activities Hub →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStandaloneFeedback(null);
+                      setStandaloneCode("");
+                      setShowStandaloneJoinModal(true);
+                    }}
+                    style={{
+                      padding: "12px 24px",
+                      borderRadius: "10px",
+                      border: "1.5px solid #7C3AED",
+                      background: "#faf5ff",
+                      color: "#6d28d9",
+                      fontSize: "14px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Join a Team (Team Code)
+                  </button>
+                </div>
               </div>
             ) : (
               <>
@@ -1331,11 +1381,10 @@ export default function ParticipantPortalPage() {
                   const subs = reg.round_submissions || {};
                   const teamCode = reg.team_code || `HP-${reg.id.slice(-6).toUpperCase()}`;
                   const checkinId = reg.checkin_id || `CHK-${reg.id.slice(-8).toUpperCase()}`;
-                  const guideBookUrl = matchedEd?.metadata?.guideBookUrl || `/api/resources/doc?type=guidebook&event=${reg.event_name}`;
-                  const brochureUrl = matchedEd?.metadata?.brochureUrl || `/api/resources/doc?type=brochure&event=${reg.event_name}`;
-                  const r1SamplePpt = matchedEd?.metadata?.round1SamplePptUrl || `/api/resources/doc?type=round1-ppt&event=${reg.event_name}`;
-                  const r2SamplePpt = matchedEd?.metadata?.round2SamplePptUrl || `/api/resources/doc?type=round2-ppt&event=${reg.event_name}`;
-                  const r2SampleVideo = matchedEd?.metadata?.round2SampleVideoUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+                  const guideBookUrl = resolveDocUrl(matchedEd?.metadata?.guideBookUrl || `/api/resources/doc?type=guidebook&event=${reg.event_name}`);
+                  const brochureUrl = resolveDocUrl(matchedEd?.metadata?.brochureUrl || `/api/resources/doc?type=brochure&event=${reg.event_name}`);
+                  const r1SamplePpt = resolveDocUrl(matchedEd?.metadata?.round1SamplePptUrl || `/api/resources/doc?type=round1-ppt&event=${reg.event_name}`);
+                  const r2SamplePpt = resolveDocUrl(matchedEd?.metadata?.round2SamplePptUrl || `/api/resources/doc?type=round2-ppt&event=${reg.event_name}`);
                   const r2VideoChecklist = matchedEd?.metadata?.round2VideoRequirements || [
                     "Team Introduction & Selected Problem Statement (0:00 – 0:45)",
                     "System Architecture & Tech Stack Design Walkthrough (0:45 – 2:00)",
@@ -1343,8 +1392,8 @@ export default function ParticipantPortalPage() {
                     "Real-World Scalability & Impact Summary (3:30 – 4:30)",
                     "Ensure Google Drive access is Open to View ('Anyone with the link can view')",
                   ];
-                  const finaleGuideUrl = matchedEd?.metadata?.finaleGuideUrl || `/api/resources/doc?type=finale-guide&event=${reg.event_name}`;
-                  const finaleSamplePpt = matchedEd?.metadata?.finaleSamplePptUrl || `/api/resources/doc?type=finale-ppt&event=${reg.event_name}`;
+                  const finaleGuideUrl = resolveDocUrl(matchedEd?.metadata?.finaleGuideUrl || `/api/resources/doc?type=finale-guide&event=${reg.event_name}`);
+                  const finaleSamplePpt = resolveDocUrl(matchedEd?.metadata?.finaleSamplePptUrl || `/api/resources/doc?type=finale-ppt&event=${reg.event_name}`);
 
                   const steps = isShePitch
                     ? [
@@ -1375,7 +1424,7 @@ export default function ParticipantPortalPage() {
                           desc: "Follow the sample video blueprint below and upload both your Prototype Design PPT and Video Presentation Google Drive links (Open to View).",
                           certNote: "APPRECIATION CERTIFICATE FOR NOT MOVED NEXT",
                           samplePptUrl: r2SamplePpt,
-                          sampleVideoUrl: r2SampleVideo,
+                          sampleVideoUrl: "",
                           videoChecklist: r2VideoChecklist,
                           finaleGuideUrl: "",
                           canSubmit: true,
@@ -1433,7 +1482,7 @@ export default function ParticipantPortalPage() {
                           desc: "Watch the Sample Video & cover all listed requirements. Upload both your Video Presentation Drive Link and Prototype PPT Drive Link (Note: Both Drive links should be open to view).",
                           certNote: "TOP 250 TEAMS ADVANCE TO OFFLINE GRAND FINALE",
                           samplePptUrl: r2SamplePpt,
-                          sampleVideoUrl: r2SampleVideo,
+                          sampleVideoUrl: "",
                           videoChecklist: r2VideoChecklist,
                           finaleGuideUrl: "",
                           canSubmit: true,
@@ -1602,114 +1651,123 @@ export default function ParticipantPortalPage() {
                           </div>
                         </div>
 
-                        <div className="portal-uniform-row" style={{ flex: "1 1 360px", maxWidth: "540px" }}>
-                          {(() => {
-                            const groupLink =
-                              matchedEd?.whatsappLink ||
-                              (isShePitch
-                                ? "https://chat.whatsapp.com/invite/ugham-shepitch-chennai"
-                                : "https://chat.whatsapp.com/invite/ugham-hackpick-2026");
-                            return (
+                        <div style={{ flex: "1 1 360px", maxWidth: "500px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                          <div className="portal-uniform-row">
+                            {(() => {
+                              const groupLink =
+                                matchedEd?.whatsappLink ||
+                                (isShePitch
+                                  ? "https://chat.whatsapp.com/invite/ugham-shepitch-chennai"
+                                  : "https://chat.whatsapp.com/invite/ugham-hackpick-2026");
+                              return (
+                                <a
+                                  href={groupLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="portal-uniform-btn"
+                                  style={{
+                                    background: LOGO_GRADIENT,
+                                    border: "none",
+                                    color: "#ffffff",
+                                  }}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4">
+                                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                                  </svg>
+                                  <span>WhatsApp Group</span>
+                                </a>
+                              );
+                            })()}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowJoinTeamForm((prev) => !prev);
+                                void fetch(`/api/portal/team-invite?email=${encodeURIComponent(user.email)}&teamCode=${encodeURIComponent(teamCode)}`)
+                                  .then((r) => r.json())
+                                  .then((d) => {
+                                    if (d?.success && Array.isArray(d.invites)) setTeamInvites(d.invites);
+                                  })
+                                  .catch(() => {});
+                              }}
+                              className="portal-uniform-btn"
+                              style={{
+                                background: showJoinTeamForm ? "#7C3AED" : "#ffffff",
+                                border: "1.5px solid #cbd5e1",
+                                color: showJoinTeamForm ? "#ffffff" : "#0f172a",
+                              }}
+                            >
+                              Member Status
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowRoundsPanel(false)}
+                              aria-label="Close Event Rounds Box"
+                              className="portal-uniform-btn"
+                              style={{
+                                background: "#f1f5f9",
+                                border: "1px solid #cbd5e1",
+                                color: "#475569",
+                              }}
+                            >
+                              × Close View
+                            </button>
+                          </div>
+
+                          {/* Official Handbook, Brochure & Live Stage — 2x2 Grid filling Right Side */}
+                          <div
+                            style={{
+                              padding: "14px 16px",
+                              borderRadius: "14px",
+                              background: "#f8fafc",
+                              border: "1px solid #e2e8f0",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "10px",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                Official Handbook, Brochure &amp; Live Stage
+                              </span>
+                              <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED" }}>
+                                {reg.round_status || "Round 1 Active"}
+                              </span>
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px" }}>
                               <a
-                                href={groupLink}
+                                href={guideBookUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="portal-uniform-btn"
-                                style={{
-                                  background: LOGO_GRADIENT,
-                                  border: "none",
-                                  color: "#ffffff",
-                                }}
+                                style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a", fontSize: "12.5px" }}
                               >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4">
-                                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-                                </svg>
-                                <span>WhatsApp Group</span>
+                                View Guide Book
                               </a>
-                            );
-                          })()}
-                          <button
-                            type="button"
-                            onClick={() => setShowJoinTeamForm((prev) => !prev)}
-                            className="portal-uniform-btn"
-                            style={{
-                              background: showJoinTeamForm ? "#7C3AED" : "#ffffff",
-                              border: "1.5px solid #cbd5e1",
-                              color: showJoinTeamForm ? "#ffffff" : "#0f172a",
-                            }}
-                          >
-                            + Add Member
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowRoundsPanel(false)}
-                            aria-label="Close Event Rounds Box"
-                            className="portal-uniform-btn"
-                            style={{
-                              background: "#f1f5f9",
-                              border: "1px solid #cbd5e1",
-                              color: "#475569",
-                            }}
-                          >
-                            × Close View
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Uniform-Height Guide Book & Event Brochure Bar */}
-                      <div
-                        style={{
-                          padding: "14px 16px",
-                          borderRadius: "14px",
-                          background: "#f8fafc",
-                          border: "1px solid #e2e8f0",
-                          marginBottom: "20px",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "10px",
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                          <span style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase" }}>
-                            Official Handbook, Brochure &amp; Live Stage
-                          </span>
-                          <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#7C3AED" }}>
-                            Stage: {reg.round_status || "Round 1 Active"}
-                          </span>
-                        </div>
-                        <div className="portal-uniform-row">
-                          <a
-                            href={guideBookUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="portal-uniform-btn"
-                            style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a" }}
-                          >
-                            View Guide Book
-                          </a>
-                          <a
-                            href={`${guideBookUrl}${guideBookUrl.includes("?") ? "&" : "?"}download=1`}
-                            className="portal-uniform-btn"
-                            style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED" }}
-                          >
-                            Download Guide ↓
-                          </a>
-                          <a
-                            href={brochureUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="portal-uniform-btn"
-                            style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a" }}
-                          >
-                            View Brochure
-                          </a>
-                          <a
-                            href={`${brochureUrl}${brochureUrl.includes("?") ? "&" : "?"}download=1`}
-                            className="portal-uniform-btn"
-                            style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED" }}
-                          >
-                            Download Brochure ↓
-                          </a>
+                              <a
+                                href={`${guideBookUrl}${guideBookUrl.includes("?") ? "&" : "?"}download=1`}
+                                className="portal-uniform-btn"
+                                style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED", fontSize: "12.5px" }}
+                              >
+                                Download Guide ↓
+                              </a>
+                              <a
+                                href={brochureUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="portal-uniform-btn"
+                                style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", color: "#0f172a", fontSize: "12.5px" }}
+                              >
+                                View Brochure
+                              </a>
+                              <a
+                                href={`${brochureUrl}${brochureUrl.includes("?") ? "&" : "?"}download=1`}
+                                className="portal-uniform-btn"
+                                style={{ background: "#faf5ff", border: "1.5px solid #e9d5ff", color: "#7C3AED", fontSize: "12.5px" }}
+                              >
+                                Download Brochure ↓
+                              </a>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -2001,50 +2059,61 @@ export default function ParticipantPortalPage() {
                         ) : null;
                       })()}
 
-                      {/* Mobile Dropdown for >3 Sub-Tabs + Desktop Uniform Grid Row */}
-                      <MobileMenuDropdown
-                        label="Event Workspace Menu"
-                        options={[
-                          { id: "rounds", label: "Rounds & Submissions" },
-                          { id: "results", label: "Round Results" },
-                          { id: "checkin", label: "Check-In & Schedule" },
-                          { id: "calendar", label: "Schedule Calendar" },
-                        ]}
-                        value={eventSubTab}
-                        onChange={(val) => {
-                          const next = val as "rounds" | "results" | "checkin" | "calendar";
-                          setEventSubTab(next);
-                          if (next === "results") void loadRoundResults(reg.event_name);
-                        }}
-                      />
-                      <div className="portal-uniform-row ugham-desktop-menu-tabs" style={{ marginBottom: "22px" }}>
-                        {([
-                          { id: "rounds" as const, label: "Rounds & Submissions" },
-                          { id: "results" as const, label: "Round Results" },
-                          { id: "checkin" as const, label: "Check-In & Schedule" },
-                          { id: "calendar" as const, label: "Schedule Calendar" },
-                        ]).map((tabItem) => {
-                          const active = eventSubTab === tabItem.id;
-                          return (
-                            <button
-                              key={tabItem.id}
-                              type="button"
-                              className="portal-uniform-btn"
-                              onClick={() => {
-                                setEventSubTab(tabItem.id);
-                                if (tabItem.id === "results") void loadRoundResults(reg.event_name);
+                      {/* Mobile Dropdown for Sub-Tabs + Desktop Uniform Grid Row (Check-In ONLY for Grand Finale) */}
+                      {(() => {
+                        const isGrandFinale = /round\s*3|finale|winner/i.test(reg.round_status || "");
+                        const subTabList = isGrandFinale
+                          ? ([
+                              { id: "rounds" as const, label: "Rounds & Submissions" },
+                              { id: "results" as const, label: "Round Results" },
+                              { id: "checkin" as const, label: "Check-In & Schedule" },
+                              { id: "calendar" as const, label: "Schedule Calendar" },
+                            ])
+                          : ([
+                              { id: "rounds" as const, label: "Rounds & Submissions" },
+                              { id: "results" as const, label: "Round Results" },
+                              { id: "calendar" as const, label: "Schedule Calendar" },
+                            ]);
+                        const effectiveSubTab = !isGrandFinale && eventSubTab === "checkin" ? "rounds" : eventSubTab;
+
+                        return (
+                          <>
+                            <MobileMenuDropdown
+                              label="Event Workspace Menu"
+                              options={subTabList}
+                              value={effectiveSubTab}
+                              onChange={(val) => {
+                                const next = val as "rounds" | "results" | "checkin" | "calendar";
+                                setEventSubTab(next);
+                                if (next === "results") void loadRoundResults(reg.event_name);
                               }}
-                              style={{
-                                border: active ? "none" : "1.5px solid #e2e8f0",
-                                background: active ? LOGO_GRADIENT : "#ffffff",
-                                color: active ? "#ffffff" : "#475569",
-                              }}
-                            >
-                              {tabItem.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                            />
+                            <div className="portal-uniform-row ugham-desktop-menu-tabs" style={{ marginBottom: "22px" }}>
+                              {subTabList.map((tabItem) => {
+                                const active = effectiveSubTab === tabItem.id;
+                                return (
+                                  <button
+                                    key={tabItem.id}
+                                    type="button"
+                                    className="portal-uniform-btn"
+                                    onClick={() => {
+                                      setEventSubTab(tabItem.id);
+                                      if (tabItem.id === "results") void loadRoundResults(reg.event_name);
+                                    }}
+                                    style={{
+                                      border: active ? "none" : "1.5px solid #e2e8f0",
+                                      background: active ? LOGO_GRADIENT : "#ffffff",
+                                      color: active ? "#ffffff" : "#475569",
+                                    }}
+                                  >
+                                    {tabItem.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        );
+                      })()}
 
                       {/* Two-Column Ergonomic Layout ONLY inside Rounds & Submissions */}
                       <div className={eventSubTab === "rounds" ? "portal-two-col" : undefined}>
@@ -2220,6 +2289,31 @@ export default function ParticipantPortalPage() {
                                   {step.certNote}
                                 </div>
 
+                                {step.roundNum === 3 && (
+                                  <div
+                                    style={{
+                                      padding: "18px 20px",
+                                      borderRadius: "16px",
+                                      background: "linear-gradient(135deg, #1e1b4b 0%, #581c87 60%, #701a75 100%)",
+                                      color: "#ffffff",
+                                      marginBottom: "14px",
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      gap: "6px",
+                                    }}
+                                  >
+                                    <div style={{ fontSize: "12px", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#f0abfc" }}>
+                                      Offline Grand Finale
+                                    </div>
+                                    <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 900, lineHeight: 1.15 }}>
+                                      Selected for Grand Finale
+                                    </div>
+                                    <div style={{ fontSize: "16px", fontWeight: 800, color: "#e9d5ff", marginTop: "2px" }}>
+                                      Venue: {matchedEd?.metadata?.venue || "To be announced to selected teams"}
+                                    </div>
+                                  </div>
+                                )}
+
                                 {/* Already Submitted Round Links */}
                                 {step.existingLinks.length > 0 && (
                                   <div
@@ -2271,21 +2365,6 @@ export default function ParticipantPortalPage() {
                                       <span>{step.roundNum === 3 ? "Finale Sample PPT" : "Sample PPT Format"}</span>
                                     </a>
                                   )}
-                                  {step.sampleVideoUrl && (
-                                    <a
-                                      href={step.sampleVideoUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="portal-uniform-btn"
-                                      style={{
-                                        background: "#ffffff",
-                                        border: "1.5px solid #cbd5e1",
-                                        color: "#7C3AED",
-                                      }}
-                                    >
-                                      <span>Watch Sample Video</span>
-                                    </a>
-                                  )}
                                   {step.finaleGuideUrl && (
                                     <a
                                       href={step.finaleGuideUrl}
@@ -2301,10 +2380,10 @@ export default function ParticipantPortalPage() {
                                       Grand Finale Guide ↗
                                     </a>
                                   )}
-                                  {step.canSubmit && (
+                                  {step.roundNum === 3 ? (
                                     <button
                                       type="button"
-                                      onClick={() => handleOpenSubmissionModal(reg, step.roundNum, `${eventTitle} - ROUND ${step.stepNum}`)}
+                                      onClick={() => setEventSubTab("checkin")}
                                       className="portal-uniform-btn"
                                       style={{
                                         background: LOGO_GRADIENT,
@@ -2312,8 +2391,23 @@ export default function ParticipantPortalPage() {
                                         color: "#ffffff",
                                       }}
                                     >
-                                      {step.submitLabel}
+                                      See Jury Details →
                                     </button>
+                                  ) : (
+                                    step.canSubmit && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenSubmissionModal(reg, step.roundNum, `${eventTitle} - ROUND ${step.stepNum}`)}
+                                        className="portal-uniform-btn"
+                                        style={{
+                                          background: LOGO_GRADIENT,
+                                          border: "none",
+                                          color: "#ffffff",
+                                        }}
+                                      >
+                                        {step.submitLabel}
+                                      </button>
+                                    )
                                   )}
                                 </div>
                               </div>
@@ -2407,21 +2501,18 @@ export default function ParticipantPortalPage() {
                         </div>
                       )}
 
-                      {/* SUB-VIEW C: CHECK-IN SCAN ID & REAL QR CODE + PRESENTATION SCHEDULE */}
-                      {eventSubTab === "checkin" && (() => {
+                      {/* SUB-VIEW C: CHECK-IN ATTENDANCE TICKET QR (GRAND FINALE ONLY) + ROOM & TABLE */}
+                      {eventSubTab === "checkin" && /round\s*3|finale|winner/i.test(reg.round_status || "") && (() => {
                         const ps = reg.presentation_schedule;
-                        const hasAllotment = Boolean(ps && (ps.slotTime || ps.juryName || ps.roomName || ps.tableNumber));
-                        const qrUrl = typeof window !== "undefined"
-                          ? `${window.location.origin}/checkin-pass?teamId=${encodeURIComponent(reg.id)}`
-                          : `https://ugham.com/checkin-pass?teamId=${encodeURIComponent(reg.id)}`;
+                        const qrTicketPayload = `UGHAM_CHECKIN:${reg.id}`;
                         return (
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
-                            {/* Digital Check-In Pass with Scannable QR */}
+                            {/* Digital Attendance Check-In Pass (Movie-Ticket QR strictly for Volunteers) */}
                             <div style={{ padding: "22px", borderRadius: "18px", background: "linear-gradient(135deg, #1e1b4b 0%, #3b0764 100%)", color: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "14px", flexWrap: "wrap" }}>
                                 <div>
                                   <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#f0abfc", letterSpacing: "0.8px", textTransform: "uppercase" }}>
-                                    ATTENDANCE CHECK-IN PASS
+                                    ATTENDANCE ENTRY TICKET
                                   </span>
                                   <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, margin: "6px 0 4px 0" }}>
                                     {reg.team_name}
@@ -2433,36 +2524,28 @@ export default function ParticipantPortalPage() {
                                     Scan ID: <strong>{checkinId}</strong>
                                   </div>
                                 </div>
-                                {hasAllotment ? (
-                                  <div style={{ padding: "6px", borderRadius: "14px", background: "#ffffff", flexShrink: 0 }}>
-                                    <QrCodeImage value={qrUrl} size={96} alt="Team Check-In QR" />
-                                  </div>
-                                ) : (
-                                  <div style={{ width: "86px", height: "86px", borderRadius: "12px", background: "rgba(255,255,255,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", fontWeight: 700, textAlign: "center", padding: "6px", color: "#e2e8f0" }}>
-                                    QR unlocks once allotted
-                                  </div>
-                                )}
+                                <div style={{ padding: "6px", borderRadius: "14px", background: "#ffffff", flexShrink: 0 }}>
+                                  <QrCodeImage value={qrTicketPayload} size={96} alt="Team Attendance QR" />
+                                </div>
                               </div>
 
                               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-                                {hasAllotment && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setShowBigQrModal(true)}
-                                    style={{
-                                      padding: "10px 16px",
-                                      borderRadius: "10px",
-                                      border: "none",
-                                      background: "#ffffff",
-                                      color: "#581c87",
-                                      fontSize: "12.5px",
-                                      fontWeight: 800,
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    Show QR Code Big ⤢
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setShowBigQrModal(true)}
+                                  style={{
+                                    padding: "10px 16px",
+                                    borderRadius: "10px",
+                                    border: "none",
+                                    background: "#ffffff",
+                                    color: "#581c87",
+                                    fontSize: "12.5px",
+                                    fontWeight: 800,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Show QR Code Big ⤢
+                                </button>
                                 <span
                                   style={{
                                     fontSize: "11.5px",
@@ -2473,75 +2556,39 @@ export default function ParticipantPortalPage() {
                                     color: "#ffffff",
                                   }}
                                 >
-                                  {reg.attendance_checked_in ? "Checked In Verified" : "Pending Desk Check-In"}
+                                  {reg.attendance_checked_in ? "Checked In Verified" : "Pending Desk Scan"}
                                 </span>
                               </div>
                             </div>
 
-                            {/* Presentation Schedule (Allotted Details + Toggle without Scanning) */}
+                            {/* Right Box: ONLY Room / Hall Name & Table Number */}
                             <div style={{ padding: "22px", borderRadius: "18px", background: "#f8fafc", border: "1.5px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px" }}>
                               <div>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                                  <div>
-                                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.6px" }}>
-                                      PRESENTATION SCHEDULE ALLOTMENT
-                                    </span>
-                                    <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "18px", fontWeight: 900, color: "#0f172a", margin: "4px 0 8px 0" }}>
-                                      Jury, Room &amp; Table Assignment
-                                    </h4>
-                                  </div>
-                                  {hasAllotment && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setShowCheckinDetailsNoScan((v) => !v)}
-                                      style={{
-                                        padding: "7px 13px",
-                                        borderRadius: "9px",
-                                        border: "1.5px solid #c084fc",
-                                        background: showCheckinDetailsNoScan ? "#7C3AED" : "#ffffff",
-                                        color: showCheckinDetailsNoScan ? "#ffffff" : "#7C3AED",
-                                        fontSize: "12px",
-                                        fontWeight: 800,
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      {showCheckinDetailsNoScan ? "Hide Details" : "View Details Without Scanning"}
-                                    </button>
-                                  )}
-                                </div>
+                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.6px" }}>
+                                  GRAND FINALE ASSIGNMENT
+                                </span>
+                                <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", fontWeight: 900, color: "#0f172a", margin: "4px 0 16px 0" }}>
+                                  Room &amp; Table Allotment
+                                </h4>
 
-                                {hasAllotment && showCheckinDetailsNoScan ? (
-                                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px", marginTop: "8px" }}>
-                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Time Slot</span>
-                                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>{ps?.slotTime || "TBA"}</strong>
-                                    </div>
-                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Jury Panel</span>
-                                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>{ps?.juryName || "TBA"}</strong>
-                                    </div>
-                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Room / Hall Name</span>
-                                      <strong style={{ fontSize: "14px", color: "#7C3AED" }}>{ps?.roomName || "TBA"}</strong>
-                                    </div>
-                                    <div style={{ padding: "12px 14px", borderRadius: "10px", background: "#ffffff", border: "1px solid #e2e8f0" }}>
-                                      <span style={{ fontSize: "10.5px", fontWeight: 700, color: "#64748b", display: "block" }}>Table Number</span>
-                                      <strong style={{ fontSize: "14px", color: "#C026D3" }}>{ps?.tableNumber || "TBA"}</strong>
-                                    </div>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px" }}>
+                                  <div style={{ padding: "18px 16px", borderRadius: "14px", background: "#ffffff", border: "1.5px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", display: "block", textTransform: "uppercase" }}>Room / Hall Name</span>
+                                    <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", color: "#7C3AED", display: "block", marginTop: "6px" }}>
+                                      {ps?.roomName || "TBA"}
+                                    </strong>
                                   </div>
-                                ) : hasAllotment ? (
-                                  <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px solid #e2e8f0", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
-                                    Your presentation allotment is ready! Scan the QR code with any camera to open all 4 assignment details, or click <strong>View Details Without Scanning</strong> above.
+                                  <div style={{ padding: "18px 16px", borderRadius: "14px", background: "#ffffff", border: "1.5px solid #e2e8f0" }}>
+                                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", display: "block", textTransform: "uppercase" }}>Table Number</span>
+                                    <strong style={{ fontFamily: "'Outfit', sans-serif", fontSize: "20px", color: "#C026D3", display: "block", marginTop: "6px" }}>
+                                      {ps?.tableNumber || "TBA"}
+                                    </strong>
                                   </div>
-                                ) : (
-                                  <div style={{ padding: "16px", borderRadius: "12px", background: "#ffffff", border: "1px dashed #cbd5e1", fontSize: "13px", color: "#475569", lineHeight: 1.55 }}>
-                                    Present your Check-In Scan ID (<strong style={{ color: "#7C3AED" }}>{checkinId}</strong>) at the venue check-in desk. Once the organisers allot your presentation slot, your scannable QR code and Jury, Room, Time Slot, and Table Number will appear automatically here.
-                                  </div>
-                                )}
+                                </div>
                               </div>
                             </div>
 
-                            {/* Big Centered Blurred QR Modal (rendered via Portal above full viewport) */}
+                            {/* Big Centered Blurred QR Modal (Attendance Ticket for Volunteer Scan) */}
                             {showBigQrModal && typeof document !== "undefined" && createPortal(
                               <div
                                 onClick={(e) => {
@@ -2562,13 +2609,13 @@ export default function ParticipantPortalPage() {
                               >
                                 <div className="modal-animate-in" style={{ background: "#ffffff", borderRadius: "24px", padding: "28px", maxWidth: "380px", width: "100%", textAlign: "center", boxShadow: "0 28px 70px rgba(15, 23, 42, 0.35)" }}>
                                   <div style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                                    Scan to View Allotment Pass
+                                    Attendance Entry QR Ticket
                                   </div>
                                   <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#0f172a", margin: "4px 0 16px 0" }}>
                                     {reg.team_name}
                                   </h4>
                                   <div style={{ display: "inline-flex", padding: "14px", borderRadius: "18px", border: "2px solid #e9d5ff", background: "#ffffff" }}>
-                                    <QrCodeImage value={qrUrl} size={240} alt="Large Check-In QR" />
+                                    <QrCodeImage value={qrTicketPayload} size={240} alt="Large Attendance QR" />
                                   </div>
                                   <div style={{ marginTop: "12px", fontSize: "12.5px", color: "#64748b" }}>
                                     Scan ID: <strong style={{ color: "#0f172a" }}>{checkinId}</strong>
@@ -3589,34 +3636,30 @@ export default function ParticipantPortalPage() {
                         <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
                           Select Domain *
                         </label>
-                        <select
+                        <CustomSelect
+                          compact
+                          options={domainList.map((d) => ({ value: d, label: d }))}
                           value={subDomain}
-                          onChange={(e) => {
-                            const nextDom = e.target.value;
+                          onChange={(nextDom) => {
                             setSubDomain(nextDom);
                             const nextList = psMap[nextDom] || [`${nextDom} — Industry Challenge 01`];
                             setSubProblem(nextList[0] || "");
                           }}
-                          style={{ width: "100%", height: "42px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                        >
-                          {domainList.map((d) => (
-                            <option key={d} value={d}>{d}</option>
-                          ))}
-                        </select>
+                          placeholder="Select Domain..."
+                        />
                       </div>
                       <div>
                         <label style={{ display: "block", fontSize: "11.5px", fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: "6px" }}>
                           Select Problem Statement *
                         </label>
-                        <select
+                        <CustomSelect
+                          compact
+                          searchable
+                          options={currentProblems.map((p) => ({ value: p, label: p }))}
                           value={subProblem || currentProblems[0]}
-                          onChange={(e) => setSubProblem(e.target.value)}
-                          style={{ width: "100%", height: "42px", padding: "0 12px", borderRadius: "10px", border: "1.5px solid #cbd5e1", fontSize: "13px", background: "#ffffff" }}
-                        >
-                          {currentProblems.map((p) => (
-                            <option key={p} value={p}>{p}</option>
-                          ))}
-                        </select>
+                          onChange={(val) => setSubProblem(val)}
+                          placeholder="Select Problem Statement..."
+                        />
                       </div>
                     </>
                   );
@@ -3794,6 +3837,341 @@ export default function ParticipantPortalPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── FIRST-LOGIN CHANGE PASSWORD MODAL (SKIPPABLE, CENTERED BLURRED) ── */}
+      {showFirstLoginPwModal && typeof document !== "undefined" && createPortal(
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.62)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
+            zIndex: 100000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "24px",
+              padding: "30px 28px",
+              maxWidth: "460px",
+              width: "100%",
+              boxShadow: "0 28px 70px rgba(15, 23, 42, 0.3)",
+              border: "1.5px solid #e5ccff",
+            }}
+          >
+            <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+              Account Security Notice
+            </span>
+            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "24px", fontWeight: 900, color: "#0f172a", margin: "6px 0 8px" }}>
+              Change Your Default Password
+            </h3>
+            <p style={{ fontSize: "13.5px", color: "#64748b", margin: "0 0 18px", lineHeight: 1.55 }}>
+              You logged in with the default password (<code>UGHAM2026</code>). For better security, we recommend setting your own password now — or you can skip for later.
+            </p>
+
+            {flErr && (
+              <div style={{ padding: "10px 14px", borderRadius: "10px", background: "#fef2f2", border: "1.5px solid #fecaca", color: "#dc2626", fontSize: "13px", fontWeight: 700, marginBottom: "12px" }}>
+                {flErr}
+              </div>
+            )}
+            {flMsg && (
+              <div style={{ padding: "10px 14px", borderRadius: "10px", background: "#ecfdf5", border: "1.5px solid #a7f3d0", color: "#065f46", fontSize: "13px", fontWeight: 700, marginBottom: "12px" }}>
+                ✓ {flMsg}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setFlErr("");
+                setFlMsg("");
+                if (flNewPass.trim().length < 6) {
+                  setFlErr("Password must be at least 6 characters long.");
+                  return;
+                }
+                if (flNewPass !== flConfirmPass) {
+                  setFlErr("Passwords do not match.");
+                  return;
+                }
+                setFlBusy(true);
+                try {
+                  const res = await fetch("/api/portal/auth/otp", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "change-direct",
+                      email: user.email,
+                      newPassword: flNewPass.trim(),
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!data.success) {
+                    setFlErr(data.error || "Could not update password.");
+                  } else {
+                    setFlMsg("Password updated securely!");
+                    sessionStorage.removeItem("ugham_needs_pw_change");
+                    setTimeout(() => setShowFirstLoginPwModal(false), 900);
+                  }
+                } catch {
+                  setFlErr("Network error while updating password.");
+                } finally {
+                  setFlBusy(false);
+                }
+              }}
+              style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+            >
+              <input
+                type="password"
+                required
+                placeholder="New password (min 6 characters)"
+                value={flNewPass}
+                onChange={(e) => setFlNewPass(e.target.value)}
+                disabled={flBusy}
+                style={{ width: "100%", padding: "12px 14px", borderRadius: "12px", border: "1.5px solid #cbd5e1", fontSize: "14px", outline: "none" }}
+              />
+              <input
+                type="password"
+                required
+                placeholder="Confirm new password"
+                value={flConfirmPass}
+                onChange={(e) => setFlConfirmPass(e.target.value)}
+                disabled={flBusy}
+                style={{ width: "100%", padding: "12px 14px", borderRadius: "12px", border: "1.5px solid #cbd5e1", fontSize: "14px", outline: "none" }}
+              />
+
+              <div style={{ display: "flex", gap: "10px", marginTop: "6px", flexWrap: "wrap" }}>
+                <button
+                  type="submit"
+                  disabled={flBusy}
+                  style={{
+                    flex: "1 1 180px",
+                    height: "46px",
+                    borderRadius: "12px",
+                    border: "none",
+                    background: "linear-gradient(135deg, #6200EA 0%, #C000D8 100%)",
+                    color: "#ffffff",
+                    fontSize: "14px",
+                    fontWeight: 800,
+                    cursor: flBusy ? "wait" : "pointer",
+                  }}
+                >
+                  {flBusy ? "Saving..." : "Update Password"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.removeItem("ugham_needs_pw_change");
+                    setShowFirstLoginPwModal(false);
+                  }}
+                  style={{
+                    height: "46px",
+                    padding: "0 18px",
+                    borderRadius: "12px",
+                    border: "1.5px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#475569",
+                    fontSize: "13.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Skip for Now
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── STANDALONE JOIN TEAM BY TEAM CODE MODAL (NEW STUDENTS) ── */}
+      {showStandaloneJoinModal && typeof document !== "undefined" && createPortal(
+        <div
+          onClick={() => setShowStandaloneJoinModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.62)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
+            zIndex: 100000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#ffffff",
+              borderRadius: "24px",
+              padding: "28px 26px",
+              maxWidth: "460px",
+              width: "100%",
+              boxShadow: "0 28px 70px rgba(15, 23, 42, 0.3)",
+              border: "1.5px solid #e5ccff",
+              position: "relative",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowStandaloneJoinModal(false)}
+              aria-label="Close"
+              style={{
+                position: "absolute",
+                top: "16px",
+                right: "16px",
+                width: "34px",
+                height: "34px",
+                borderRadius: "10px",
+                border: "1px solid #e2e8f0",
+                background: "#f8fafc",
+                color: "#475569",
+                fontSize: "18px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              ×
+            </button>
+
+            <span style={{ fontSize: "11px", fontWeight: 800, color: "#7C3AED", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+              Join Existing Squad
+            </span>
+            <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "23px", fontWeight: 900, color: "#0f172a", margin: "4px 0 8px" }}>
+              Join a Team via Team Code
+            </h3>
+            <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 18px", lineHeight: 1.5 }}>
+              Enter the Team Code shared by your squad leader. Your request will appear inside their <strong>Member Status → Invitations to Accept</strong> tab.
+            </p>
+
+            {standaloneFeedback && (
+              <div
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: "10px",
+                  background: standaloneFeedback.ok ? "#ecfdf5" : "#fef2f2",
+                  border: `1.5px solid ${standaloneFeedback.ok ? "#a7f3d0" : "#fecaca"}`,
+                  color: standaloneFeedback.ok ? "#065f46" : "#dc2626",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  marginBottom: "14px",
+                }}
+              >
+                {standaloneFeedback.msg}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!standaloneCode.trim() || standaloneBusy) return;
+                setStandaloneBusy(true);
+                setStandaloneFeedback(null);
+                try {
+                  const res = await fetch("/api/portal/team-invite", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "request_join",
+                      teamCode: standaloneCode.trim().toUpperCase(),
+                      fromName: user.name,
+                      fromEmail: user.email,
+                      targetName: user.name,
+                      targetEmail: user.email,
+                      targetPhone: standalonePhone.trim() || undefined,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!data.success) {
+                    setStandaloneFeedback({ ok: false, msg: data.error || "Could not send join request." });
+                  } else {
+                    setStandaloneFeedback({
+                      ok: true,
+                      msg: `Join request sent to team ${standaloneCode.trim().toUpperCase()}! Once accepted by the team leader, the event will appear here automatically.`,
+                    });
+                    setStandaloneCode("");
+                    setStandalonePhone("");
+                  }
+                } catch {
+                  setStandaloneFeedback({ ok: false, msg: "Network error while sending join request." });
+                } finally {
+                  setStandaloneBusy(false);
+                }
+              }}
+              style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+            >
+              <div>
+                <label className="admin-studio-label">Team Code *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. HP-STHP02"
+                  value={standaloneCode}
+                  onChange={(e) => setStandaloneCode(e.target.value.toUpperCase())}
+                  className="admin-studio-input"
+                  style={{ width: "100%", fontWeight: 800, letterSpacing: "0.06em" }}
+                />
+              </div>
+              <div>
+                <label className="admin-studio-label">Phone Number (Optional)</label>
+                <input
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  value={standalonePhone}
+                  onChange={(e) => setStandalonePhone(e.target.value)}
+                  className="admin-studio-input"
+                  style={{ width: "100%" }}
+                />
+              </div>
+              <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
+                <button
+                  type="submit"
+                  disabled={standaloneBusy || !standaloneCode.trim()}
+                  style={{
+                    flex: 1,
+                    height: "46px",
+                    borderRadius: "12px",
+                    border: "none",
+                    background: LOGO_GRADIENT,
+                    color: "#ffffff",
+                    fontSize: "14px",
+                    fontWeight: 800,
+                    cursor: standaloneBusy ? "wait" : "pointer",
+                  }}
+                >
+                  {standaloneBusy ? "Sending Request..." : "Send Join Request →"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowStandaloneJoinModal(false)}
+                  style={{
+                    height: "46px",
+                    padding: "0 18px",
+                    borderRadius: "12px",
+                    border: "1.5px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#475569",
+                    fontSize: "13.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
     </main>
   );

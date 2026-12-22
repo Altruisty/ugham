@@ -74,7 +74,7 @@ export async function getJuryCredentials(): Promise<JuryCredentialRecord[]> {
         createdAt: new Date(r.created_at).toISOString(),
       }));
     } catch (err) {
-      console.error("Postgres getJuryCredentials fallback:", err);
+      console.warn("Postgres getJuryCredentials fallback:", err?.message || err);
     }
   }
   return ensureLocalJuriesFile();

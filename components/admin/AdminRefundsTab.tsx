@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CustomSelect from "@/components/CustomSelect";
+import AdminPagination from "@/components/admin/AdminPagination";
 import type { RegistrationRecord, RefundRequestRecord } from "@/lib/db";
 
 interface AdminRefundsTabProps {
@@ -37,6 +38,8 @@ export default function AdminRefundsTab({
   const [processing, setProcessing] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [viewMode, setViewMode] = useState<"pending" | "refunded">("pending");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 4;
 
   // Direct Admin Refund from All Teams Dropdown
   const [showInitiateModal, setShowInitiateModal] = useState(false);
@@ -191,7 +194,7 @@ export default function AdminRefundsTab({
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {listToRender.map((rf) => (
+          {listToRender.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((rf) => (
             <button
               key={rf.id}
               type="button"
@@ -241,6 +244,14 @@ export default function AdminRefundsTab({
           ))}
         </div>
       )}
+      <AdminPagination
+        currentPage={page}
+        totalItems={listToRender.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        accentGrad={accentGrad}
+        accentHex={accentHex}
+      />
 
       {/* Centered Blurred Modal to Initiate Direct Admin Refund */}
       {showInitiateModal && (

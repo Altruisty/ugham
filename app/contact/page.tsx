@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import CustomSelect from "@/components/CustomSelect";
 
 export default function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [contactReason, setContactReason] = useState("");
   const [showFloatBtn, setShowFloatBtn] = useState(true);
   const formRef = useRef<HTMLDivElement | null>(null);
 
@@ -281,25 +283,25 @@ export default function ContactPage() {
                   <label>
                     <i className="fa-solid fa-circle-question" style={{ color: "var(--primary)", marginRight: "8px" }}></i> Why do you want to contact us?
                   </label>
-                  <div className="select-wrapper">
-                    <select name="reason" required defaultValue="">
-                      <option value="" disabled>
-                        Select an option...
-                      </option>
-                      <option value="Institutional Partnerships">Institutional Partnerships</option>
-                      <option value="Industry and Startup Collaborations">Industry and Startup Collaborations</option>
-                      <option value="Mentorship and Workshops">Mentorship and Workshops</option>
-                      <option value="Investment and Incubation Opportunities">Investment and Incubation Opportunities</option>
-                      <option value="Start a club in your college with us">Start a club in your college with us</option>
-                      <option value="Arrange an event with us">Arrange an event with us</option>
-                      <option value="Industry Partners">Industry Partners</option>
-                      <option value="Incubation Partners">Incubation Partners</option>
-                      <option value="Ecosystem Partners">Ecosystem Partners</option>
-                      <option value="Investment Partners">Investment Partners</option>
-                      <option value="Mentor Partners">Mentor Partners</option>
-                    </select>
-                    <i className="fa-solid fa-chevron-down select-icon"></i>
-                  </div>
+                  <input type="hidden" name="reason" value={contactReason} />
+                  <CustomSelect
+                    options={[
+                      "Institutional Partnerships",
+                      "Industry and Startup Collaborations",
+                      "Mentorship and Workshops",
+                      "Investment and Incubation Opportunities",
+                      "Start a club in your college with us",
+                      "Arrange an event with us",
+                      "Industry Partners",
+                      "Incubation Partners",
+                      "Ecosystem Partners",
+                      "Investment Partners",
+                      "Mentor Partners",
+                    ]}
+                    value={contactReason}
+                    onChange={(val) => setContactReason(val)}
+                    placeholder="Select an option..."
+                  />
                 </div>
 
                 {submitError && (

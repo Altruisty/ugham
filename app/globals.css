@@ -4415,7 +4415,7 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 130px 20px 80px;
+  padding: 158px 20px 80px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6865,8 +6865,9 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   gap: 10px;
 }
 
-.ugham-mobile-menu-dropdown {
-  display: none;
+.ugham-mobile-menu-dropdown,
+.ugham-mobile-menu-dd {
+  display: none !important;
 }
 
 @media (max-width: 768px) {
@@ -6874,7 +6875,8 @@ div:not(#registration-form):has(+ .cta-contact-strip),
     display: none !important;
   }
 
-  .ugham-mobile-menu-dropdown {
+  .ugham-mobile-menu-dropdown,
+  .ugham-mobile-menu-dd {
     display: block !important;
   }
 }

@@ -37,6 +37,7 @@ export interface EventEditionMetadata {
   whyEvent?: Array<{ title: string; desc: string }>;
   timeline?: Array<{ activity: string; schedule: string }>;
   calendarDate?: string;
+  venue?: string;
   registrationWindow?: string;
   partnersList?: Array<{ role: string; name: string; logoUrl?: string }>;
   organizedBy?: { name: string; description: string; logoUrl?: string };
@@ -589,7 +590,7 @@ async function initEditionsDb() {
       client.release();
     }
   }).catch((err) => {
-    console.error("Postgres initEditionsDb error, falling back to local:", err);
+    console.warn("Postgres initEditionsDb warning:", err?.message || err);
     throw err;
   });
 }

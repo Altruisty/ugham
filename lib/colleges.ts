@@ -57,7 +57,7 @@ async function initCollegesTable() {
       client.release();
     }
   }).catch((err) => {
-    console.error("Colleges table init error:", err);
+    console.warn("Colleges table init warning:", err?.message || err);
     throw err;
   });
 }

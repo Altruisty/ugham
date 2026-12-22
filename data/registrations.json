@@ -94,7 +94,9 @@
     "jury_feedback": "Impressive zero-trust packet inspection demo. Cleared Round 2 prototype review.",
     "is_past_event": false,
     "certificate_issued": false,
-    "created_at": "2026-11-23T14:15:00.000Z"
+    "created_at": "2026-11-23T14:15:00.000Z",
+    "round_published": true,
+    "published_round_status": "Round 3 (Present to Juries)"
   },
   {
     "id": "UGH-TEST-SP03",
@@ -260,7 +262,10 @@
     "jury_feedback": "Round 1 submission under initial technical screening.",
     "is_past_event": false,
     "certificate_issued": false,
-    "created_at": "2026-11-25T08:40:00.000Z"
+    "created_at": "2026-11-25T08:40:00.000Z",
+    "attendance_checked_in": false,
+    "attendance_checked_in_at": "",
+    "present_members": []
   },
   {
     "id": "UGH-TEST-PAST01",
@@ -341,6 +346,11 @@
     "certificate_issued": true,
     "certificate_title": "Certificate of Appreciation — Round 2 Qualifier",
     "certificate_issued_at": "2026-03-20T14:30:00.000Z",
-    "created_at": "2026-03-01T11:30:00.000Z"
+    "created_at": "2026-03-01T11:30:00.000Z",
+    "attendance_checked_in": false,
+    "attendance_checked_in_at": "",
+    "present_members": [],
+    "round_published": true,
+    "published_round_status": "Round 2 - Not Selected (Appreciation Certificate)"
   }
 ]

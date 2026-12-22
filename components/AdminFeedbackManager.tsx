@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
+import AdminPagination from "@/components/admin/AdminPagination";
+import CustomSelect from "@/components/CustomSelect";
 import type { StudentFeedbackRecord, FollowUpStatus } from "@/lib/feedback";
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)";
@@ -16,6 +18,8 @@ export default function AdminFeedbackManager() {
   const [selectedItem, setSelectedItem] = useState<StudentFeedbackRecord | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [adminNotesDraft, setAdminNotesDraft] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 5;
 
   const fetchFeedback = async () => {
     setLoading(true);
@@ -204,7 +208,7 @@ export default function AdminFeedbackManager() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((item) => {
+              {filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => {
                 const st = item.followUpStatus || "Not Contacted";
                 return (
                   <tr key={item.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -241,26 +245,14 @@ export default function AdminFeedbackManager() {
                     <td style={{ padding: "12px 14px", color: "#475569" }}>
                       {new Date(item.createdAt).toLocaleDateString("en-IN")}
                     </td>
-                    <td style={{ padding: "12px 14px" }}>
-                      <select
-                        value={st}
+                    <td style={{ padding: "12px 14px", minWidth: "165px" }}>
+                      <CustomSelect
+                        compact
                         disabled={updatingId === item.id}
-                        onChange={(e) => handleUpdateStatus(item.id, e.target.value as FollowUpStatus)}
-                        style={{
-                          padding: "6px 10px",
-                          borderRadius: "8px",
-                          border: "1.5px solid #cbd5e1",
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          background: st === "Resolved" ? "#ecfdf5" : st === "Contacted" ? "#eff6ff" : "#fffbeb",
-                          color: st === "Resolved" ? "#059669" : st === "Contacted" ? "#1d4ed8" : "#b45309",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>{opt}</option>
-                        ))}
-                      </select>
+                        options={STATUS_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                        value={st}
+                        onChange={(val) => handleUpdateStatus(item.id, val as FollowUpStatus)}
+                      />
                     </td>
                     <td style={{ padding: "12px 14px", textAlign: "right" }}>
                       <button
@@ -281,6 +273,12 @@ export default function AdminFeedbackManager() {
             </tbody>
           </table>
         )}
+        <AdminPagination
+          currentPage={page}
+          totalItems={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modal: Full 10 Answers + Call Notes */}

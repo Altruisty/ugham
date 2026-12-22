@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
+import AdminPagination from "@/components/admin/AdminPagination";
 import type { StudentReviewRecord, ReviewsSummary } from "@/lib/reviews";
 
 const LOGO_GRADIENT = "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)";
@@ -16,6 +17,8 @@ export default function AdminReviewsManager() {
   const [loading, setLoading] = useState(true);
   const [starFilter, setStarFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 5;
 
   const fetchReviews = async () => {
     setLoading(true);
@@ -188,7 +191,7 @@ export default function AdminReviewsManager() {
             No reviews found for this filter.
           </div>
         ) : (
-          filteredReviews.map((rev) => (
+          filteredReviews.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((rev) => (
             <div
               key={rev.id}
               style={{
@@ -238,6 +241,12 @@ export default function AdminReviewsManager() {
             </div>
           ))
         )}
+        <AdminPagination
+          currentPage={page}
+          totalItems={filteredReviews.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

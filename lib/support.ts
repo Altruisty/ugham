@@ -63,7 +63,7 @@ async function initSupportTable() {
       client.release();
     }
   }).catch((err) => {
-    console.error("Postgres support_queries init error:", err);
+    console.warn("Postgres support_queries init warning:", err?.message || err);
     throw err;
   });
 }

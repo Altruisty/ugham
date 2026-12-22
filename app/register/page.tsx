@@ -188,10 +188,13 @@ function RegisterContent() {
   const isLeaderNameValid = leaderName.trim().length >= 2;
   const isLeaderEmailValid = emailRegex.test(leaderEmail.trim());
   const isMobileValid = phoneClean.length >= 10 && phoneClean.length <= 13;
-  const isMember2NameValid = member2Name.trim().length >= 2;
-  const isMember2EmailValid = emailRegex.test(member2Email.trim());
-  const isMember3NameValid = currentTeamSize < 3 || member3Name.trim().length >= 2;
-  const isMember3EmailValid = currentTeamSize < 3 || emailRegex.test(member3Email.trim());
+  // Only Member 1 (Team Leader) is mandatory; Member 2 & Member 3 are optional
+  const hasM2 = member2Name.trim().length > 0 || member2Email.trim().length > 0;
+  const isMember2NameValid = !hasM2 || member2Name.trim().length >= 2;
+  const isMember2EmailValid = !hasM2 || emailRegex.test(member2Email.trim());
+  const hasM3 = currentTeamSize >= 3 && (member3Name.trim().length > 0 || member3Email.trim().length > 0);
+  const isMember3NameValid = !hasM3 || member3Name.trim().length >= 2;
+  const isMember3EmailValid = !hasM3 || emailRegex.test(member3Email.trim());
   const isMember4NameValid = !(currentTeamSize >= 4) || member4Name.trim().length >= 2;
   const isMember4EmailValid = !(currentTeamSize >= 4) || emailRegex.test(member4Email.trim());
 
@@ -246,10 +249,11 @@ function RegisterContent() {
     if (!isFormValid || isCurrentEditionClosed) return;
     setErrorMessage("");
 
-    const membersList = [
-      { name: member2Name.trim(), email: member2Email.trim(), role: "Member" },
-    ];
-    if (currentTeamSize >= 3) {
+    const membersList: Array<{ name: string; email: string; role: string }> = [];
+    if (member2Name.trim() && member2Email.trim()) {
+      membersList.push({ name: member2Name.trim(), email: member2Email.trim(), role: "Member" });
+    }
+    if (currentTeamSize >= 3 && member3Name.trim() && member3Email.trim()) {
       membersList.push({ name: member3Name.trim(), email: member3Email.trim(), role: "Member" });
     }
     if (currentTeamSize >= 4) {
@@ -866,23 +870,23 @@ function RegisterContent() {
                   </div>
                 </div>
 
-                {/* Member 2 */}
+                {/* Member 2 (Optional) */}
                 <div className="hub-member-box">
                   <div className="hub-member-header">
                     <div>
-                      <div className="hub-member-title">02. SQUAD MEMBER 2</div>
-                      <div className="hub-member-subtitle">Portal credentials will be dispatched to this email</div>
+                      <div className="hub-member-title">02. SQUAD MEMBER 2 (OPTIONAL)</div>
+                      <div className="hub-member-subtitle">Optional — leave blank if registering solo or add teammate later</div>
                     </div>
-                    <span className="hub-role-tag">Member</span>
+                    <span className="hub-role-tag">Optional</span>
                   </div>
                   <div className="hub-grid-2">
                     <div className="hub-field" style={{ marginBottom: 0 }}>
-                      <label className="hub-label">Member 2 Full Name <span className="req-star">*</span></label>
-                      <input type="text" className="hub-input" placeholder="e.g. Priya Patel" value={member2Name} onChange={(e) => setMember2Name(e.target.value)} required />
+                      <label className="hub-label">Member 2 Full Name</label>
+                      <input type="text" className="hub-input" placeholder="e.g. Priya Patel (Optional)" value={member2Name} onChange={(e) => setMember2Name(e.target.value)} />
                     </div>
                     <div className="hub-field" style={{ marginBottom: 0 }}>
-                      <label className="hub-label">Member 2 Email <span className="req-star">*</span></label>
-                      <input type="email" className="hub-input" placeholder="priya@example.com" value={member2Email} onChange={(e) => setMember2Email(e.target.value)} required />
+                      <label className="hub-label">Member 2 Email</label>
+                      <input type="email" className="hub-input" placeholder="priya@example.com (Optional)" value={member2Email} onChange={(e) => setMember2Email(e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -891,19 +895,19 @@ function RegisterContent() {
                   <div className="hub-member-box">
                     <div className="hub-member-header">
                       <div>
-                        <div className="hub-member-title">03. SQUAD MEMBER 3</div>
-                        <div className="hub-member-subtitle">Portal credentials will be dispatched to this email</div>
+                        <div className="hub-member-title">03. SQUAD MEMBER 3 (OPTIONAL)</div>
+                        <div className="hub-member-subtitle">Optional — leave blank if not needed</div>
                       </div>
-                      <span className="hub-role-tag">Member</span>
+                      <span className="hub-role-tag">Optional</span>
                     </div>
                     <div className="hub-grid-2">
                       <div className="hub-field" style={{ marginBottom: 0 }}>
-                        <label className="hub-label">Member 3 Full Name <span className="req-star">*</span></label>
-                        <input type="text" className="hub-input" placeholder="e.g. Sarah Khan" value={member3Name} onChange={(e) => setMember3Name(e.target.value)} required />
+                        <label className="hub-label">Member 3 Full Name</label>
+                        <input type="text" className="hub-input" placeholder="e.g. Sarah Khan (Optional)" value={member3Name} onChange={(e) => setMember3Name(e.target.value)} />
                       </div>
                       <div className="hub-field" style={{ marginBottom: 0 }}>
-                        <label className="hub-label">Member 3 Email <span className="req-star">*</span></label>
-                        <input type="email" className="hub-input" placeholder="sarah@example.com" value={member3Email} onChange={(e) => setMember3Email(e.target.value)} required />
+                        <label className="hub-label">Member 3 Email</label>
+                        <input type="email" className="hub-input" placeholder="sarah@example.com (Optional)" value={member3Email} onChange={(e) => setMember3Email(e.target.value)} />
                       </div>
                     </div>
                   </div>

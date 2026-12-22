@@ -11,6 +11,10 @@ import type { SupportQueryRecord } from "@/lib/support";
 import AdminEventWorkspace, { matchesEventSeries } from "@/components/AdminEventWorkspace";
 import AdminFeedbackManager from "@/components/AdminFeedbackManager";
 import AdminReviewsManager from "@/components/AdminReviewsManager";
+import AdminVolunteersPanel from "@/components/admin/AdminVolunteersPanel";
+import AdminWarningStudentsPanel from "@/components/admin/AdminWarningStudentsPanel";
+import AdminResendSection from "@/components/admin/AdminResendSection";
+import AdminPagination from "@/components/admin/AdminPagination";
 import { SequentialEventTimer, HACKPICK_PHASES, SHEPITCH_PHASES } from "@/components/RoundCountdown";
 import type { JuryCredentialRecord } from "@/lib/juries";
 
@@ -178,7 +182,7 @@ export default function MyAdminPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterEvent, setFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
-  const [activeTab, setActiveTab] = useState<"overview" | "shepitch" | "hackpick" | "support-queries" | "feedback" | "reviews" | "brevo-db" | "warning">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "shepitch" | "hackpick" | "volunteers" | "support-queries" | "feedback" | "reviews" | "brevo-db" | "warning">("overview");
   const [shepitchEditionTab, setShepitchEditionTab] = useState<"shepitch_chennai" | "shepitch_coimbatore">("shepitch_chennai");
   const [juries, setJuries] = useState<JuryCredentialRecord[]>([]);
   const [paymentsFilterEvent, setPaymentsFilterEvent] = useState<"all" | "shepitch" | "shepitch_chennai" | "shepitch_coimbatore" | "hackpick">("all");
@@ -197,7 +201,9 @@ export default function MyAdminPage() {
   const [whatsappSavedMsg, setWhatsappSavedMsg] = useState("");
 
   // Warning Deletion Console States (requires password del@123)
-  const [warningSubTab, setWarningSubTab] = useState<"teams" | "colleges" | "emails">("teams");
+  const [warningSubTab, setWarningSubTab] = useState<"teams" | "colleges" | "emails" | "students">("teams");
+  const [warningPage, setWarningPage] = useState(1);
+  const WARNING_PAGE_SIZE = 5;
   const [warningSelectedIds, setWarningSelectedIds] = useState<string[]>([]);
   const [showWarningPasswordModal, setShowWarningPasswordModal] = useState(false);
   const [warningPasswordInput, setWarningPasswordInput] = useState("");
@@ -264,6 +270,7 @@ export default function MyAdminPage() {
   const [newEdWhyText, setNewEdWhyText] = useState<string>("Real Industry Exposure: Present before practicing engineers & founders\nInternship Fast-Tracks: Direct pathways to partner teams\nPortfolio Validation: Official verified certificates for every round");
   const [newEdTimelineText, setNewEdTimelineText] = useState<string>("Registrations Open: Now Live\nRound 1 Submission: May 10\nRound 2 Prototype Review: May 22\nGrand Finale Showcase: Jun 05");
   const [newEdCalendarDate, setNewEdCalendarDate] = useState<string>("May 10 – Jun 05, 2027");
+  const [newEdVenue, setNewEdVenue] = useState<string>("");
   const [newEdRegWindow, setNewEdRegWindow] = useState<string>("Registrations Open Now");
   const [newEdPartners, setNewEdPartners] = useState<Array<{ role: string; name: string; logoUrl: string }>>([
     { role: "Organised By", name: "UGHAM Innovation", logoUrl: "/assets/img/u-logo.png" },
@@ -740,6 +747,7 @@ export default function MyAdminPage() {
       ).join("\n")
     );
     setNewEdCalendarDate(meta.calendarDate || "");
+    setNewEdVenue(meta.venue || "");
     setNewEdRegWindow(meta.registrationWindow || ed.scheduleNote || "");
     setNewEdPartners(
       meta.partnersList && meta.partnersList.length > 0
@@ -857,6 +865,7 @@ export default function MyAdminPage() {
             whyEvent: parsedWhy,
             timeline: parsedTimeline,
             calendarDate: newEdCalendarDate.trim(),
+            venue: newEdVenue.trim(),
             registrationWindow: newEdRegWindow.trim(),
             partnersList: newEdPartners.filter((p) => p.name.trim()),
             organizedBy: { name: newEdOrgName.trim(), description: newEdOrgDesc.trim(), logoUrl: "/assets/img/u-logo.png" },
@@ -2014,6 +2023,8 @@ export default function MyAdminPage() {
                     ? "FEEDBACK DESK"
                     : activeTab === "reviews"
                     ? "REVIEWS DESK"
+                    : activeTab === "volunteers"
+                    ? "VOLUNTEER LOGINS"
                     : activeTab === "shepitch"
                     ? "SHEPITCH"
                     : activeTab === "hackpick"
@@ -2150,6 +2161,24 @@ export default function MyAdminPage() {
                 </div>
               </button>
 
+              {/* Menu 4D: Volunteer Logins */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("volunteers")}
+                className={`admin-nav-item ${activeTab === "volunteers" ? "active" : ""}`}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                    <path d="M14 14h3v3h-3z"></path>
+                    <path d="M18 18h3v3h-3z"></path>
+                  </svg>
+                  <span>Volunteer Logins</span>
+                </div>
+              </button>
+
               {/* Menu 5: Brevo Mail & Database */}
               <button
                 type="button"
@@ -2165,7 +2194,7 @@ export default function MyAdminPage() {
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
                     <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
                   </svg>
-                  <span>Brevo Mail &amp; Database</span>
+                  <span>Brevo &amp; Resend Mail</span>
                 </div>
                 <span className="admin-nav-badge">
                   {smtpInfo?.connected ? "Live" : "Brevo"}
@@ -2340,6 +2369,19 @@ export default function MyAdminPage() {
                   </span>
                 </button>
 
+                {/* 4D. Volunteer Logins */}
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab("volunteers"); setMobileMenuOpen(false); }}
+                  className={`admin-speed-dial-pill ${activeTab === "volunteers" ? "active" : ""}`}
+                  style={{ animationDelay: "0.105s" }}
+                >
+                  <span className="speed-dial-label">Volunteer Logins</span>
+                  <span className="speed-dial-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                  </span>
+                </button>
+
                 {/* 5. Brevo Mail & Database */}
                 <button
                   type="button"
@@ -2432,7 +2474,7 @@ export default function MyAdminPage() {
                   {activeTab === "feedback" && "Feedback Management Desk"}
                   {activeTab === "reviews" && "Reviews Management Console"}
                   {activeTab === "warning" && "Warning: Record Deletion Center"}
-                  {activeTab === "brevo-db" && "Brevo Mail & Database Infrastructure"}
+                  {activeTab === "brevo-db" && "Brevo & Resend Mail + Database Infrastructure"}
                 </h1>
                 <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
                   {activeTab === "overview" && "Live registration metrics, revenue counters, and WhatsApp community links."}
@@ -3722,6 +3764,16 @@ export default function MyAdminPage() {
                                   />
                                 </div>
                                 <div>
+                                  <label className="admin-studio-label">Grand Finale Venue (Place)</label>
+                                  <input
+                                    type="text"
+                                    className="admin-studio-input"
+                                    placeholder="e.g. IIT Madras Research Park, Chennai"
+                                    value={newEdVenue}
+                                    onChange={(e) => setNewEdVenue(e.target.value)}
+                                  />
+                                </div>
+                                <div>
                                   <label className="admin-studio-label">Registrations Window</label>
                                   <input
                                     type="text"
@@ -4423,21 +4475,22 @@ export default function MyAdminPage() {
                                           </div>
                                           <div>
                                             <label className="admin-studio-label">Input Type</label>
-                                            <select
-                                              className="admin-studio-input"
+                                            <CustomSelect
+                                              compact
+                                              options={[
+                                                { value: "text", label: "Text" },
+                                                { value: "url", label: "URL" },
+                                                { value: "tel", label: "Phone" },
+                                                { value: "email", label: "Email" },
+                                                { value: "select", label: "Dropdown Select" },
+                                              ]}
                                               value={cf.type}
-                                              onChange={(e) => {
+                                              onChange={(val) => {
                                                 const next = [...newEdCustomFields];
-                                                next[cfIdx] = { ...next[cfIdx], type: e.target.value as CustomFormFieldDef["type"] };
+                                                next[cfIdx] = { ...next[cfIdx], type: val as CustomFormFieldDef["type"] };
                                                 setNewEdCustomFields(next);
                                               }}
-                                            >
-                                              <option value="text">Text</option>
-                                              <option value="url">URL</option>
-                                              <option value="tel">Phone</option>
-                                              <option value="email">Email</option>
-                                              <option value="select">Dropdown Select</option>
-                                            </select>
+                                            />
                                           </div>
                                           <div>
                                             <label className="admin-studio-label">{cf.type === "select" ? "Options (Comma-Separated)" : "Placeholder Text"}</label>
@@ -4656,9 +4709,18 @@ export default function MyAdminPage() {
               />
             )}
 
-            {/* ── TAB 4: BREVO MAIL & DATABASE INFRASTRUCTURE ── */}
+            {/* ── TAB 4: BREVO & RESEND MAIL + DATABASE INFRASTRUCTURE ── */}
             {activeTab === "brevo-db" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
+                {/* ── SECTION 0: RESEND API (OTP & LOGIN CREDENTIALS) ── */}
+                <AdminResendSection
+                  brevoSentCount={
+                    Array.isArray(smtpInfo?.dispatchedEmails)
+                      ? smtpInfo.dispatchedEmails.filter((e: any) => e.status === "sent").length
+                      : 0
+                  }
+                />
+
                 {/* ── SECTION 1: BREVO SMTP RELAY & CUSTOM DOMAIN ── */}
                 <div
                   style={{
@@ -5430,6 +5492,11 @@ export default function MyAdminPage() {
               </div>
             )}
 
+            {/* ── TAB 7E: VOLUNTEER LOGINS MANAGEMENT ── */}
+            {activeTab === "volunteers" && (
+              <AdminVolunteersPanel editions={editions} />
+            )}
+
             {/* ── TAB 8: WARNING (SELECTIVE DELETION WITH PASSWORD del@123) ── */}
             {activeTab === "warning" && (() => {
               const warningCollegesList = availableCollegeOptions;
@@ -5542,6 +5609,7 @@ export default function MyAdminPage() {
                         { id: "teams", label: `Teams Registered (${registrations.length})` },
                         { id: "colleges", label: `Colleges (${warningCollegesList.length})` },
                         { id: "emails", label: `Email Logs (${warningEmailsList.length})` },
+                        { id: "students", label: "Students (Edit / Delete)" },
                       ].map((tab) => (
                         <button
                           key={tab.id}
@@ -5550,6 +5618,7 @@ export default function MyAdminPage() {
                           onClick={() => {
                             setWarningSubTab(tab.id as any);
                             setWarningSelectedIds([]);
+                            setWarningPage(1);
                           }}
                           style={{
                             padding: "9px 16px",
@@ -5603,57 +5672,91 @@ export default function MyAdminPage() {
                       (registrations.length === 0 ? (
                         <div style={{ padding: "36px", textAlign: "center", color: "#64748b" }}>No teams found.</div>
                       ) : (
-                        registrations.map((r) => (
-                          <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
-                            <AnimatedCheckbox
-                              checked={warningSelectedIds.includes(r.id)}
-                              onChange={() => toggleWarningId(r.id)}
-                              label={`${r.team_name} (${r.id})`}
-                              subLabel={`${formatEventName(r.event_name)} • ${r.college_name} • Leader: ${r.leader_email}`}
-                            />
-                            <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669" }}>₹{r.amount_paid}</span>
-                          </div>
-                        ))
+                        <>
+                          {registrations
+                            .slice((warningPage - 1) * WARNING_PAGE_SIZE, warningPage * WARNING_PAGE_SIZE)
+                            .map((r) => (
+                              <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
+                                <AnimatedCheckbox
+                                  checked={warningSelectedIds.includes(r.id)}
+                                  onChange={() => toggleWarningId(r.id)}
+                                  label={`${r.team_name} (${r.id})`}
+                                  subLabel={`${formatEventName(r.event_name)} • ${r.college_name} • Leader: ${r.leader_email}`}
+                                />
+                                <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669" }}>₹{r.amount_paid}</span>
+                              </div>
+                            ))}
+                          <AdminPagination
+                            currentPage={warningPage}
+                            totalItems={registrations.length}
+                            pageSize={WARNING_PAGE_SIZE}
+                            onPageChange={setWarningPage}
+                          />
+                        </>
                       ))}
 
                     {warningSubTab === "colleges" &&
                       (warningCollegesList.length === 0 ? (
                         <div style={{ padding: "36px", textAlign: "center", color: "#64748b" }}>No colleges found.</div>
                       ) : (
-                        warningCollegesList.map((colName) => (
-                          <div key={colName} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
-                            <AnimatedCheckbox
-                              checked={warningSelectedIds.includes(colName)}
-                              onChange={() => toggleWarningId(colName)}
-                              label={colName}
-                              subLabel={
-                                collegeCredentials.some((c) => c.collegeName.toLowerCase() === colName.toLowerCase())
-                                  ? "Directory entry + College login credentials will be deleted"
-                                  : "Directory entry"
-                              }
-                            />
-                          </div>
-                        ))
+                        <>
+                          {warningCollegesList
+                            .slice((warningPage - 1) * WARNING_PAGE_SIZE, warningPage * WARNING_PAGE_SIZE)
+                            .map((colName) => (
+                              <div key={colName} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
+                                <AnimatedCheckbox
+                                  checked={warningSelectedIds.includes(colName)}
+                                  onChange={() => toggleWarningId(colName)}
+                                  label={colName}
+                                  subLabel={
+                                    collegeCredentials.some((c) => c.collegeName.toLowerCase() === colName.toLowerCase())
+                                      ? "Directory entry + College login credentials will be deleted"
+                                      : "Directory entry"
+                                  }
+                                />
+                              </div>
+                            ))}
+                          <AdminPagination
+                            currentPage={warningPage}
+                            totalItems={warningCollegesList.length}
+                            pageSize={WARNING_PAGE_SIZE}
+                            onPageChange={setWarningPage}
+                          />
+                        </>
                       ))}
 
                     {warningSubTab === "emails" &&
                       (warningEmailsList.length === 0 ? (
                         <div style={{ padding: "36px", textAlign: "center", color: "#64748b" }}>No email transmission logs recorded.</div>
                       ) : (
-                        warningEmailsList.map((d, idx) => {
-                          const entryId = d.id || `${d.recipientEmail}-${idx}`;
-                          return (
-                            <div key={entryId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
-                              <AnimatedCheckbox
-                                checked={warningSelectedIds.includes(entryId)}
-                                onChange={() => toggleWarningId(entryId)}
-                                label={`${d.recipientEmail} — ${d.subject || "Email Dispatch"}`}
-                                subLabel={`Sent: ${d.timestamp ? new Date(d.timestamp).toLocaleString("en-IN") : "Unknown"} • Status: ${d.status || "sent"}`}
-                              />
-                            </div>
-                          );
-                        })
+                        <>
+                          {warningEmailsList
+                            .slice((warningPage - 1) * WARNING_PAGE_SIZE, warningPage * WARNING_PAGE_SIZE)
+                            .map((d, idx) => {
+                              const entryId = d.id || `${d.recipientEmail}-${idx}`;
+                              return (
+                                <div key={entryId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", padding: "10px 12px", borderRadius: "12px", border: "1px solid #f1f5f9", background: "#f8fafc" }}>
+                                  <AnimatedCheckbox
+                                    checked={warningSelectedIds.includes(entryId)}
+                                    onChange={() => toggleWarningId(entryId)}
+                                    label={`${d.recipientEmail} — ${d.subject || "Email Dispatch"}`}
+                                    subLabel={`Sent: ${d.timestamp ? new Date(d.timestamp).toLocaleString("en-IN") : "Unknown"} • Status: ${d.status || "sent"}`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          <AdminPagination
+                            currentPage={warningPage}
+                            totalItems={warningEmailsList.length}
+                            pageSize={WARNING_PAGE_SIZE}
+                            onPageChange={setWarningPage}
+                          />
+                        </>
                       ))}
+
+                    {warningSubTab === "students" && (
+                      <AdminWarningStudentsPanel />
+                    )}
                   </div>
                 </div>
               );

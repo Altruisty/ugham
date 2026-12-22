@@ -31,19 +31,159 @@ export interface ReviewsSummary {
   };
 }
 
+function getSeedReviewsRecords(): StudentReviewRecord[] {
+  const base = Date.now();
+  return [
+    {
+      id: "rev_seed_01",
+      userName: "Ananya Krishnan",
+      userEmail: "ananya.k@srm.edu.in",
+      phone: "9840123401",
+      collegeName: "SRM Institute of Science and Technology",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 5,
+      headline: "Best industry-focused student hackathon!",
+      comment: "Every problem statement felt realistic and relevant. The submission portal and QR check-in flow worked smoothly.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 3).toISOString(),
+    },
+    {
+      id: "rev_seed_02",
+      userName: "Divya Bharathi",
+      userEmail: "divya.b@annauniv.edu",
+      phone: "9840123403",
+      collegeName: "Anna University CEG",
+      eventSlug: "shepitch_chennai",
+      eventName: "ShePitch Chennai Edition 2",
+      rating: 5,
+      headline: "Empowering stage for women innovators",
+      comment: "The judges gave sharp, constructive business feedback. Walking away with real connections and mentor support.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 9).toISOString(),
+    },
+    {
+      id: "rev_seed_03",
+      userName: "Karthik Raja",
+      userEmail: "karthik.r@psgtech.ac.in",
+      phone: "9840123402",
+      collegeName: "PSG College of Technology",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 5,
+      headline: "Transparent round updates and fast UI",
+      comment: "Loved how easy it was to invite teammates, check timelines, and track Round 1 through Grand Finale.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 15).toISOString(),
+    },
+    {
+      id: "rev_seed_04",
+      userName: "Priyadharshini S.",
+      userEmail: "priya.s@vit.ac.in",
+      phone: "9840123405",
+      collegeName: "Vellore Institute of Technology (VIT)",
+      eventSlug: "shepitch_coimbatore",
+      eventName: "ShePitch Coimbatore Edition",
+      rating: 4,
+      headline: "Great energy and supportive volunteers",
+      comment: "Coimbatore edition was super well coordinated. Would love even more time for Q&A with investors.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 26).toISOString(),
+    },
+    {
+      id: "rev_seed_05",
+      userName: "Vikram Menon",
+      userEmail: "vikram.m@iitm.ac.in",
+      phone: "9840123404",
+      collegeName: "Indian Institute of Technology (IIT) Madras",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 5,
+      headline: "Strong technical jury panel",
+      comment: "The Q&A focused genuinely on architecture feasibility and real-world deployment rather than just slides.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 35).toISOString(),
+    },
+    {
+      id: "rev_seed_06",
+      userName: "Arjun Verma",
+      userEmail: "arjun.v@nitt.edu",
+      phone: "9840123406",
+      collegeName: "National Institute of Technology (NIT) Trichy",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 4,
+      headline: "Awesome networking & internship tracks",
+      comment: "High-quality teams competing from top colleges. The project internship promise is a huge motivator.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 48).toISOString(),
+    },
+    {
+      id: "rev_seed_07",
+      userName: "Meenakshi Nair",
+      userEmail: "meenakshi.n@amrita.edu",
+      phone: "9840123407",
+      collegeName: "Amrita Vishwa Vidyapeetham",
+      eventSlug: "shepitch_coimbatore",
+      eventName: "ShePitch Coimbatore Edition",
+      rating: 5,
+      headline: "Smooth experience from signup to finale",
+      comment: "Instant confirmation email, clear sample PPTs, and timely WhatsApp announcements kept us aligned.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 56).toISOString(),
+    },
+    {
+      id: "rev_seed_08",
+      userName: "Sanjay Kumar",
+      userEmail: "sanjay.k@ssn.edu.in",
+      phone: "9840123408",
+      collegeName: "SSN College of Engineering",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 3,
+      headline: "Great hackathon, support can be faster",
+      comment: "Enjoyed building our prototype and presenting. Faster helpdesk responses on deadline day would make it 5/5.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 68).toISOString(),
+    },
+    {
+      id: "rev_seed_09",
+      userName: "Nivetha Raman",
+      userEmail: "nivetha.r@cit.edu.in",
+      phone: "9840123409",
+      collegeName: "Coimbatore Institute of Technology",
+      eventSlug: "shepitch_coimbatore",
+      eventName: "ShePitch Coimbatore Edition",
+      rating: 4,
+      headline: "Super polished student platform",
+      comment: "Really appreciate the modern certificate vault, timeline countdowns, and profile highlights section.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 78).toISOString(),
+    },
+    {
+      id: "rev_seed_10",
+      userName: "Rohan Dev",
+      userEmail: "rohan.d@sastra.edu",
+      phone: "9840123410",
+      collegeName: "SASTRA Deemed University",
+      eventSlug: "hackpick",
+      eventName: "HackPick Chennai Edition",
+      rating: 5,
+      headline: "Must-attend event for builders!",
+      comment: "Our whole team learned a ton turning a problem statement into a working prototype in weeks.",
+      createdAt: new Date(base - 1000 * 60 * 60 * 90).toISOString(),
+    },
+  ];
+}
+
 function ensureLocalReviewsFile(): StudentReviewRecord[] {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(REVIEWS_FILE)) {
-    fs.writeFileSync(REVIEWS_FILE, JSON.stringify([], null, 2), "utf-8");
-    return [];
+    const seeded = getSeedReviewsRecords();
+    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
+    return seeded;
   }
   try {
     const raw = JSON.parse(fs.readFileSync(REVIEWS_FILE, "utf-8"));
-    return Array.isArray(raw) ? raw : [];
+    if (Array.isArray(raw) && raw.length > 0) return raw;
+    const seeded = getSeedReviewsRecords();
+    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
+    return seeded;
   } catch {
-    return [];
+    return getSeedReviewsRecords();
   }
 }
 

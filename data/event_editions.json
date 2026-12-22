@@ -1,0 +1,504 @@
+[
+  {
+    "slug": "hackpick",
+    "series": "hackpick",
+    "editionNumber": 1,
+    "title": "HackPick Chennai Edition",
+    "badgeText": "NATIONAL LEVEL INDUSTRY PROBLEM SOLVING HACKATHON",
+    "tagline": "IDEATE. DESIGN. BUILD. GET HIRED.",
+    "description": "Turn industry challenges into innovative solutions. Transform your ideas into working prototypes. Get recognized and unlock career opportunities. HACKPICK Chennai Edition challenges students and aspiring innovators to identify real-world problems and build functional working prototypes.",
+    "status": "active",
+    "registrationClosed": false,
+    "pricingMode": "flat_team",
+    "feeAmount": 299,
+    "teamSizeMin": 2,
+    "teamSizeMax": 3,
+    "tracks": [
+      "Deep-Tech Sprint"
+    ],
+    "domains": [
+      "AI & ML",
+      "Cloud Computing",
+      "FinTech",
+      "SAAS",
+      "Cybersecurity",
+      "Open Innovation"
+    ],
+    "whatsappLink": "https://chat.whatsapp.com/invite/ugham-hackpick-2026",
+    "scheduleNote": "Dec 8, 2026 – Jan 15, 2027 • Grand Finale Feb 27, 2027",
+    "rounds": [
+      {
+        "mode": "Online PPT submission",
+        "title": "ROUND 1 – Problem Statement Selection & Online Solution Submission",
+        "checklist": [
+          "Explore the available industry problem statements.",
+          "Select one problem statement.",
+          "Analyse the problem and identify its challenges.",
+          "Develop an innovative and practical solution.",
+          "Prepare your solution using the official PPT template provided by the organisers.",
+          "Submit the completed presentation online."
+        ],
+        "selection": "Shortlisted teams move to Round 2 Prototype Design",
+        "shortDate": "Jan 22",
+        "description": "Participants must select one problem statement from the industry-related challenges provided by the organisers. Teams must analyse their selected problem and develop an innovative solution that addresses the identified challenge.",
+        "roundNumber": 1,
+        "certificateNote": "Official PPT Template • Online PPT submission"
+      },
+      {
+        "mode": "Online Submission",
+        "title": "ROUND 2 – Prototype Design & Video Presentation",
+        "checklist": [
+          "Detailed prototype design.",
+          "Explanation of the prototype structure and functionality.",
+          "Video presentation explaining the problem, proposed solution, design, and implementation approach.",
+          "Online submission of both the prototype design and video presentation (Drive link open to view)."
+        ],
+        "selection": "Top 250 teams advance to the Offline Grand Finale",
+        "shortDate": "Feb 01",
+        "description": "The best teams will move to the prototype design stage, where they must transform their proposed solutions into detailed prototype designs.",
+        "roundNumber": 2,
+        "certificateNote": "Top 250 teams advance to the Offline Grand Finale"
+      },
+      {
+        "mode": "Offline – Physical prototype demonstration and presentation",
+        "title": "ROUND 3 – Working Prototype Development & Offline Grand Finale",
+        "checklist": [
+          "Develop a working prototype based on your submitted design.",
+          "Demonstrate the functionality of your prototype.",
+          "Explain the problem statement and proposed solution.",
+          "Present the technical implementation and real-world applications.",
+          "Participate in the final jury evaluation and Q&A session."
+        ],
+        "selection": "Top 3 Winners, Top 3 Women's Only Teams, Top 15 Best Teams & Top 230 Team of Excellence",
+        "shortDate": "Feb 27",
+        "description": "The Top 250 finalist teams will build and demonstrate their functional working prototypes at the offline Grand Finale.",
+        "roundNumber": 3,
+        "certificateNote": "₹1,00,000 Prize Pool + Stipend, Product & Guaranteed Project Internships"
+      }
+    ],
+    "metadata": {
+      "timeline": [
+        {
+          "activity": "Registration Opens",
+          "schedule": "Dec 8, 2026"
+        },
+        {
+          "activity": "Registration Closes",
+          "schedule": "Jan 15, 2027"
+        },
+        {
+          "activity": "Round 1 Start",
+          "schedule": "Jan 22, 2027"
+        },
+        {
+          "activity": "Round 1 End",
+          "schedule": "Jan 25, 2027"
+        },
+        {
+          "activity": "Round 1 Results",
+          "schedule": "Jan 30, 2027"
+        },
+        {
+          "activity": "Round 2 Start",
+          "schedule": "Feb 01, 2027"
+        },
+        {
+          "activity": "Round 2 End",
+          "schedule": "Feb 10, 2027"
+        },
+        {
+          "activity": "Round 2 Results",
+          "schedule": "Feb 12, 2027"
+        },
+        {
+          "activity": "Grand Finale",
+          "schedule": "Feb 27, 2027"
+        }
+      ],
+      "whyEvent": [
+        {
+          "desc": "Explore challenges and develop original solutions using your creativity and technical knowledge.",
+          "title": "Innovation & Creativity"
+        },
+        {
+          "desc": "Move beyond theoretical knowledge and gain practical experience through prototype development.",
+          "title": "Hands-on Experience"
+        },
+        {
+          "desc": "Showcase your work before an evaluation panel and gain exposure to industry-oriented challenges.",
+          "title": "Industry Exposure"
+        },
+        {
+          "desc": "Compete for cash prizes and recognition for your innovative solutions.",
+          "title": "Recognition & Rewards"
+        },
+        {
+          "desc": "Get considered for internship opportunities, including stipend-based opportunities for winning teams.",
+          "title": "Career Opportunities"
+        }
+      ],
+      "aboutText": "HACKPICK is an innovation-driven event designed to bridge the gap between academic knowledge and real-world industry challenges.\nThe event provides students with an opportunity to work on practical problem statements, think critically, develop creative solutions, and demonstrate their technical abilities.\nUnlike conventional competitions that focus only on presenting ideas, HACKPICK follows a structured approach that takes participants through problem identification, solution development, prototype designing, and working model implementation.\nOur objective is to encourage students to move beyond theoretical knowledge and develop solutions that have practical applications and industry relevance.",
+      "howItWorks": [
+        {
+          "desc": "Register for HACKPICK and get ready to participate in the national-level competition.",
+          "step": "01",
+          "title": "Register Your Team"
+        },
+        {
+          "desc": "Explore the industry problem statements and select one challenge your team wants to solve.",
+          "step": "02",
+          "title": "Choose Your Problem Statement"
+        },
+        {
+          "desc": "Develop your proposed solution and submit it using the official PPT template.",
+          "step": "03",
+          "title": "Submit Your Solution"
+        },
+        {
+          "desc": "Shortlisted teams prepare a prototype design and video presentation.",
+          "step": "04",
+          "title": "Design Your Prototype"
+        },
+        {
+          "desc": "Finalist teams develop functional prototypes and prepare for the offline Grand Finale.",
+          "step": "05",
+          "title": "Build Your Working Prototype"
+        },
+        {
+          "desc": "Demonstrate your innovation before the jury and compete for prizes and internship opportunities.",
+          "step": "06",
+          "title": "Present, Compete & Win"
+        }
+      ],
+      "pastImages": [
+        "/assets/img/event-1.jpg",
+        "/assets/img/event-2.jpg",
+        "/assets/img/final_photo_1.jpg"
+      ],
+      "prizesList": [
+        {
+          "note": "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates",
+          "label": "01 • 1st Prize",
+          "amount": "₹20,000"
+        },
+        {
+          "note": "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates",
+          "label": "02 • 2nd Prize",
+          "amount": "₹15,000"
+        },
+        {
+          "note": "Cash Prize + Stipend-based Internship for winning 3 teams + Participation certificates",
+          "label": "03 • 3rd Prize",
+          "amount": "₹10,000"
+        },
+        {
+          "note": "Cash Prize ₹5,000 + Product Development Internship for all 3 teams + Participation certificates",
+          "label": "Women's Only • Top 3 Teams",
+          "amount": "₹5,000"
+        },
+        {
+          "note": "Cash Prize ₹3,000 + Product Development Internship for all 15 teams + Participation certificates",
+          "label": "Top 15 Best Teams",
+          "amount": "₹3,000"
+        },
+        {
+          "note": "Project Internship for all 230 teams + Participation certificates",
+          "label": "Top 230 Team of Excellence",
+          "amount": "Internship"
+        }
+      ],
+      "bannerImage": "/assets/img/hackpick-logo-dummy.svg",
+      "brochureUrl": "/api/resources/doc?type=brochure&event=hackpick",
+      "contactInfo": {
+        "email": "info@ugham.com",
+        "phone": "8667839838",
+        "collaborationNote": "We are open for collaborations with colleges, companies, industry experts, and internship partners."
+      },
+      "organizedBy": {
+        "name": "Altruisty Innovation Private Limited",
+        "logoUrl": "/assets/img/partner-altruisty.png",
+        "description": "HACKPICK is organised with the objective of encouraging student innovation, promoting industry-oriented problem-solving, and creating opportunities for emerging talent."
+      },
+      "calendarDate": "Feb 27, 2027",
+      "guideBookUrl": "/uploads/hackpick/documents/Boomeshwara_KS_1797926426755.pdf",
+      "partnersList": [
+        {
+          "name": "Academic Partners",
+          "role": "COLLEGE PARTNER",
+          "logoUrl": "/assets/img/partner-campusx.png"
+        },
+        {
+          "name": "Industry Internship Partners",
+          "role": "INTERNSHIP PARTNERS",
+          "logoUrl": "/assets/img/partner-seclance.png"
+        },
+        {
+          "name": "Ecosystem Partner",
+          "role": "ECOSYSTEM PARTNER",
+          "logoUrl": "/assets/img/partner-shortfundly.png"
+        },
+        {
+          "name": "Altruisty Innovation",
+          "role": "POWERED BY",
+          "logoUrl": "/assets/img/partner-altruisty.png"
+        }
+      ],
+      "prizeSummary": "₹1,00,000 Total Cash Prize Pool",
+      "finaleGuideUrl": "/api/resources/doc?type=finale-guide&event=hackpick",
+      "quickHighlights": [
+        "National-Level Hackathon",
+        "3 Rounds of Innovation",
+        "299Rs Reg Fee for per Team",
+        "25+ Industry Partner for Intern & problem statement",
+        "6 Domain of problem statement",
+        "Cash Prizes Worth ₹1,00,000",
+        "Stipend-Based Internship Opportunities for Winner Teams",
+        "Guarantee Project Internship for all 230 finalists"
+      ],
+      "evaluationCriteria": [
+        {
+          "param": "Innovation",
+          "detail": "Originality and creativity of the idea"
+        },
+        {
+          "param": "Problem Understanding",
+          "detail": "Understanding of the selected challenge"
+        },
+        {
+          "param": "Technical Feasibility",
+          "detail": "Possibility of implementing the solution"
+        },
+        {
+          "param": "Practical Application",
+          "detail": "Real-world usefulness"
+        },
+        {
+          "param": "Prototype Quality",
+          "detail": "Design, functionality and execution"
+        },
+        {
+          "param": "Presentation",
+          "detail": "Clarity and communication"
+        }
+      ],
+      "finaleSamplePptUrl": "/api/resources/doc?type=finale-ppt&event=hackpick",
+      "pastHighlightsNote": "Innovation. Collaboration. Achievement.",
+      "registrationWindow": "Dec 8, 2026 – Jan 15, 2027",
+      "round1SamplePptUrl": "https://ugham-documents.e857b9684d1416c8d411d8253e553af5.r2.cloudflarestorage.com/hackpick/documents/TalentSphere_AI_finalppt1__1__1797934323224.pptx",
+      "round2SamplePptUrl": "/api/resources/doc?type=round2-ppt&event=hackpick",
+      "eligibilityCriteria": "Open to students and aspiring innovators across India (Regular Team or Women's Only Team • 2–3 members).",
+      "enableWomensCategory": true,
+      "round2SampleVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "round2VideoRequirements": [
+        "1. Team Introduction & Selected Industry Problem Statement (0:00 – 0:45)",
+        "2. System Architecture, Tech Stack & Design Walkthrough (0:45 – 2:00)",
+        "3. Live / Simulated Prototype Demonstration & Key Workflows (2:00 – 3:30)",
+        "4. Real-World Scalability, Security & Impact Summary (3:30 – 4:30)",
+        "5. Upload MP4/Video to Google Drive with 'Anyone with the link can view' enabled"
+      ],
+      "problemStatementsByDomain": {
+        "SAAS": [
+          "HP-SAAS-01: No-Code Workflow Automation Builder for College & Campus Placement Cells",
+          "HP-SAAS-02: Unified Client Onboarding & Milestone Billing Portal for Agencies",
+          "HP-SAAS-03: Collaborative QA Bug-Reproduction Recorder with DOM Snapshots"
+        ],
+        "AI & ML": [
+          "HP-AI-01: Real-Time Vernacular Customer Support & Ticket Auto-Triage Copilot",
+          "HP-AI-02: Predictive Equipment Maintenance using Edge Anomaly Detection",
+          "HP-AI-03: Automated Resume Verification & Skill Gap Matching Engine"
+        ],
+        "FinTech": [
+          "HP-FIN-01: Real-Time UPI Phishing & Mule-Account Anomaly Blocker",
+          "HP-FIN-02: MSME Invoice Financing & GST Cash-Flow Predictor",
+          "HP-FIN-03: Gamified Micro-Savings & Financial Literacy Engine for Gen-Z"
+        ],
+        "Cybersecurity": [
+          "HP-SEC-01: Real-Time Deepfake Voice & Scam Call Detector for Consumer Devices",
+          "HP-SEC-02: Automated API Endpoint Secrets & Vulnerability Scanner in CI/CD",
+          "HP-SEC-03: Campus Wi-Fi Zero-Trust Device Fingerprinting & Threat Monitor"
+        ],
+        "Cloud Computing": [
+          "HP-CLD-01: Multi-Cloud Cost Optimizer & Idle Container Auto-Scaler",
+          "HP-CLD-02: Zero-Downtime Blue/Green Microservice Deployment Dashboard",
+          "HP-CLD-03: Serverless Edge Function Cold-Start Reducer for SMEs"
+        ],
+        "Open Innovation": [
+          "HP-OPEN-01: Smart Assistive Navigation & Braille Reader for Visually Impaired Learners",
+          "HP-OPEN-02: Hyper-Local Farm-to-Market Cold Chain IoT Tracker",
+          "HP-OPEN-03: Smart Solid-Waste Segregation & Municipal Route Optimizer"
+        ]
+      }
+    },
+    "createdAt": "2026-12-22T10:12:20.072Z"
+  },
+  {
+    "slug": "shepitch_chennai",
+    "series": "shepitch_chennai",
+    "editionNumber": 2,
+    "title": "SHEPITCH CHENNAI EDITION - 2",
+    "badgeText": "NATIONAL LEVEL WOMEN'S PITCHING COMPETITION",
+    "tagline": "SHE DREAMS. SHE CREATES. SHE LEADS.",
+    "description": "ShePitch is a national-level women's pitching competition designed to encourage women students and aspiring innovators to transform their ideas, develop innovative solutions, explore entrepreneurship, and showcase their talents before industry experts, mentors, and investors.",
+    "status": "draft",
+    "pricingMode": "per_member",
+    "feeAmount": 99,
+    "teamSizeMin": 3,
+    "teamSizeMax": 4,
+    "tracks": [
+      "Business Pitch",
+      "Innovation Pitch"
+    ],
+    "domains": [
+      "AI",
+      "SAAS",
+      "EDUTECH",
+      "HEALTHCARE",
+      "FINTECH",
+      "AGRITECH",
+      "IOT",
+      "MECHANICAL",
+      "CYBER SECURITY",
+      "OPEN INNOVATION"
+    ],
+    "whatsappLink": "https://chat.whatsapp.com/invite/ugham-shepitch-chennai",
+    "scheduleNote": "Chennai Hub • ₹99 Per Student",
+    "rounds": [
+      {
+        "roundNumber": 1,
+        "title": "ROUND 1 – IDEA / BUSINESS CONCEPT SUBMISSION",
+        "description": "The first round focuses on identifying promising business ideas and innovative solutions using the official PPT template.",
+        "certificateNote": "Online Submission • Official PPT Template",
+        "mode": "Online Submission",
+        "selection": "Shortlisted teams advance to Round 2 Concept Development"
+      },
+      {
+        "roundNumber": 2,
+        "title": "ROUND 2 – CONCEPT DEVELOPMENT & VIDEO PRESENTATION",
+        "description": "Shortlisted teams demonstrate development, revenue strategy, prototype design, and customer feasibility through video presentation & PPT.",
+        "certificateNote": "Top 100 teams in each category selected for Offline Grand Finale",
+        "mode": "Online Evaluation",
+        "selection": "Top 100 teams in each category advance to Offline Grand Finale"
+      },
+      {
+        "roundNumber": 3,
+        "title": "ROUND 3 – FINAL PITCH & OFFLINE GRAND FINALE",
+        "description": "The 100 teams in each category present their business models or working prototypes before the final jury evaluation panel and investors.",
+        "certificateNote": "₹60,000 Total Prize Pool + Top 15 Product Development Internships",
+        "mode": "Offline – Physical presentation and demonstration",
+        "selection": "Top 3 Winners in each track & Top 15 Best Teams"
+      }
+    ],
+    "metadata": {
+      "bannerImage": "/assets/img/shepitch-logo-dummy.svg",
+      "quickHighlights": [
+        "National-Level Women's Competition",
+        "Open to Women Students",
+        "2 Pitch Categories",
+        "3 Rounds of Competition",
+        "500+ Expected Women Participants",
+        "20+ Industry Experts",
+        "₹60,000 Total Prize Pool"
+      ],
+      "aboutText": "ShePitch is an initiative by UGHAM designed to empower women students by providing a platform to demonstrate their entrepreneurial thinking, creativity, technical knowledge, and innovation capabilities.\nThe competition focuses on two important areas:\nBusiness Pitch: Encouraging women to transform business ideas into viable business models and entrepreneurial ventures.\nInnovation Pitch: Encouraging women to develop creative ideas, innovative projects, and practical technology-driven solutions.",
+      "eligibilityCriteria": "Eligibility: Women Students Only.",
+      "prizeSummary": "₹60,000 Total Cash Prize Pool",
+      "calendarDate": "To be announced",
+      "registrationWindow": "To be announced",
+      "organizedBy": {
+        "name": "UGHAM Innovation OPC Private Limited",
+        "description": "UGHAM is an innovation-focused organisation working to empower students through innovation development, skill development, industry connections, and career opportunities.",
+        "logoUrl": "/assets/img/u-logo.png"
+      },
+      "pastHighlightsNote": "Innovation. Empowerment. Achievement.",
+      "pastImages": [
+        "/assets/img/event-1.jpg",
+        "/assets/img/event-2.jpg",
+        "/assets/img/final_photo_1.jpg"
+      ],
+      "contactInfo": {
+        "phone": "8667839838",
+        "email": "info@ugham.com",
+        "collaborationNote": "We welcome collaborations with colleges, companies, industry experts, mentors, investors, and internship partners who wish to support women innovators and entrepreneurs."
+      }
+    },
+    "createdAt": "2026-10-01T00:00:00.000Z"
+  },
+  {
+    "slug": "shepitch_coimbatore",
+    "series": "shepitch_coimbatore",
+    "editionNumber": 1,
+    "title": "ShePitch Coimbatore Edition",
+    "badgeText": "COIMBATORE EDITION 1",
+    "tagline": "SHE DREAMS. SHE CREATES. SHE LEADS.",
+    "description": "Regional women-led startup & prototype challenge serving Coimbatore and Western Tamil Nadu innovation chapters across Business Pitch and Innovation Pitch tracks.",
+    "status": "draft",
+    "pricingMode": "per_member",
+    "feeAmount": 99,
+    "teamSizeMin": 3,
+    "teamSizeMax": 4,
+    "tracks": [
+      "Business Pitch",
+      "Innovation Pitch"
+    ],
+    "domains": [
+      "AI",
+      "SAAS",
+      "EDUTECH",
+      "HEALTHCARE",
+      "FINTECH",
+      "AGRITECH",
+      "IOT",
+      "MECHANICAL",
+      "CYBER SECURITY",
+      "OPEN INNOVATION"
+    ],
+    "whatsappLink": "https://chat.whatsapp.com/invite/ugham-shepitch-coimbatore",
+    "scheduleNote": "Coimbatore Chapter • ₹99 Per Student",
+    "rounds": [
+      {
+        "roundNumber": 1,
+        "title": "ROUND 1 – IDEA / BUSINESS CONCEPT SUBMISSION",
+        "description": "Submit your Business Pitch or Innovation Pitch concept deck using the official PPT template.",
+        "certificateNote": "Online Submission • Official PPT Template",
+        "mode": "Online Submission"
+      },
+      {
+        "roundNumber": 2,
+        "title": "ROUND 2 – CONCEPT DEVELOPMENT & VIDEO PRESENTATION",
+        "description": "Submit prototype design, concept feasibility, and video walkthrough online.",
+        "certificateNote": "Finalists advance to Offline Grand Finale",
+        "mode": "Online Evaluation"
+      },
+      {
+        "roundNumber": 3,
+        "title": "ROUND 3 – FINAL PITCH & OFFLINE GRAND FINALE",
+        "description": "On-stage finals in Coimbatore before venture partners, mentors, and technical jury.",
+        "certificateNote": "Grants, Incubation & Product Development Internships",
+        "mode": "Offline – Physical Grand Finale"
+      }
+    ],
+    "metadata": {
+      "bannerImage": "/assets/img/shepitch-logo-dummy.svg",
+      "quickHighlights": [
+        "Regional Women's Innovation Chapter",
+        "Open to Women Students",
+        "2 Pitch Categories",
+        "3 Rounds of Competition",
+        "₹60,000 Total Prize Pool"
+      ],
+      "eligibilityCriteria": "Eligibility: Women Students Only.",
+      "prizeSummary": "₹60,000 Total Cash Prize Pool",
+      "organizedBy": {
+        "name": "UGHAM Innovation OPC Private Limited",
+        "description": "UGHAM is an innovation-focused organisation working to empower students through innovation development, skill development, industry connections, and career opportunities.",
+        "logoUrl": "/assets/img/u-logo.png"
+      },
+      "contactInfo": {
+        "phone": "8667839838",
+        "email": "info@ugham.com",
+        "collaborationNote": "We welcome collaborations with colleges, companies, industry experts, mentors, investors, and internship partners who wish to support women innovators and entrepreneurs."
+      }
+    },
+    "createdAt": "2026-10-05T00:00:00.000Z"
+  }
+]

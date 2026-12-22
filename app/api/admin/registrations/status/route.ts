@@ -18,6 +18,9 @@ export async function POST(req: Request) {
       team_category,
       attendance_checked_in,
       attendance_checked_in_at,
+      present_members,
+      round_published,
+      published_round_status,
       presentation_schedule,
     } = await req.json();
     if (!id) {
@@ -36,6 +39,9 @@ export async function POST(req: Request) {
       team_category,
       attendance_checked_in,
       attendance_checked_in_at,
+      present_members,
+      round_published,
+      published_round_status,
       presentation_schedule,
     });
 

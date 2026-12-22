@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRegistrations } from "@/lib/db";
+import { getStudentPasswordHash, verifyStudentPassword } from "@/lib/authStore";
+import { getStudentProfile } from "@/lib/studentProfile";
 
 export const dynamic = "force-dynamic";
 
@@ -51,12 +53,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Validate default event password
-    if (password !== "UGHAM2026" && password !== "ugham2026") {
+    // Check if student has set a custom password (signed up directly or reset password)
+    const [existingHash, existingProfile] = await Promise.all([
+      getStudentPasswordHash(email),
+      getStudentProfile(email),
+    ]);
+
+    // Validate custom password (once set, default UGHAM2026 is permanently rejected!)
+    const passCheck = await verifyStudentPassword(email, password);
+    if (!passCheck.valid) {
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid portal password. Default event password is UGHAM2026.",
+          error: existingHash
+            ? "Invalid password. Your old default password no longer works after resetting. Use Forgot Password if needed."
+            : "Invalid portal password. Use Forgot Password to reset via Email OTP.",
         },
         { status: 401 }
       );
@@ -74,35 +85,56 @@ export async function POST(req: NextRequest) {
       return isLeader || isMember;
     });
 
+    // Allow standalone signed-up users (with password or profile record) into the portal directly
     if (userRegistrations.length === 0) {
-      // User has not registered for any events yet
+      if (existingHash || existingProfile) {
+        return NextResponse.json({
+          success: true,
+          role: "participant",
+          needsPasswordChange: false,
+          redirectUrl: "/portal",
+          user: {
+            email,
+            name: existingProfile?.name || email.split("@")[0],
+            college: existingProfile?.college || "",
+            department: existingProfile?.department || "",
+            yearOfStudy: existingProfile?.yearOfStudy || "",
+            registrations: [],
+          },
+        });
+      }
+
+      // Brand-new unregistered user with neither signup account nor event registration
       return NextResponse.json(
         {
           success: false,
           notRegistered: true,
-          error: "Kindly register for any one of the events.",
-          message: "No squad registration found for this email address. Please register for ShePitch Chennai Edition 2, ShePitch Coimbatore Edition, or HackPick 2026 to activate your member access pass.",
+          error: "Kindly register or sign up to access the portal.",
+          message: "No account or squad registration was found for this email. Click Create Student Account (Sign Up) to enter right away, or register a squad.",
         },
         { status: 404 }
       );
     }
 
-    // Extract student name & details
+    // Extract student name & details (prefer updated profile values when present)
     const firstReg = userRegistrations[0];
     const memberObj = (firstReg.members || []).find((m: any) => m.email?.toLowerCase() === email);
-    const studentName = memberObj?.name || firstReg.leader_name || email.split("@")[0].toUpperCase();
-    const collegeName = firstReg.college_name || "Registered Institution";
+    const studentName = existingProfile?.name || memberObj?.name || firstReg.leader_name || email.split("@")[0];
+    const collegeName = existingProfile?.college || firstReg.college_name || "";
+    const department = existingProfile?.department || firstReg.department || "";
+    const yearOfStudy = existingProfile?.yearOfStudy || firstReg.year_of_study || "";
 
     return NextResponse.json({
       success: true,
       role: "participant",
+      needsPasswordChange: existingHash ? false : passCheck.isDefault,
       redirectUrl: "/portal",
       user: {
         email,
         name: studentName,
         college: collegeName,
-        department: firstReg.department || "Innovation & Technology",
-        yearOfStudy: firstReg.year_of_study || "Final Year",
+        department,
+        yearOfStudy,
         registrations: userRegistrations,
       },
     });

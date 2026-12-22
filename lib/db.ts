@@ -80,6 +80,9 @@ export interface RegistrationRecord {
   checkin_id?: string;
   attendance_checked_in?: boolean;
   attendance_checked_in_at?: string;
+  present_members?: string[];
+  round_published?: boolean;
+  published_round_status?: string;
   presentation_schedule?: PresentationSchedule;
   round_submissions?: RoundSubmissions;
   custom_fields?: Record<string, string>;
@@ -451,6 +454,9 @@ export async function initDb() {
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS checkin_id VARCHAR(64);
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in BOOLEAN DEFAULT FALSE;
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS attendance_checked_in_at TIMESTAMP WITH TIME ZONE;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS present_members JSONB DEFAULT '[]';
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS round_published BOOLEAN DEFAULT FALSE;
+          ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS published_round_status VARCHAR(150);
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS presentation_schedule JSONB DEFAULT '{}';
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_status VARCHAR(40) DEFAULT 'none';
           ALTER TABLE event_registrations ADD COLUMN IF NOT EXISTS refund_upi VARCHAR(120);
@@ -635,6 +641,13 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
           checkin_id: row.checkin_id || undefined,
           attendance_checked_in: row.attendance_checked_in !== null && row.attendance_checked_in !== undefined ? Boolean(row.attendance_checked_in) : undefined,
           attendance_checked_in_at: row.attendance_checked_in_at ? new Date(row.attendance_checked_in_at).toISOString() : undefined,
+          present_members: Array.isArray(row.present_members)
+            ? row.present_members
+            : typeof row.present_members === "string"
+              ? JSON.parse(row.present_members || "[]")
+              : undefined,
+          round_published: Boolean(row.round_published),
+          published_round_status: row.published_round_status || undefined,
           presentation_schedule:
             typeof row.presentation_schedule === "string"
               ? JSON.parse(row.presentation_schedule)
@@ -712,6 +725,9 @@ export async function updateTeamStatus(
     team_category?: "Regular Team" | "Women's Only Team";
     attendance_checked_in?: boolean;
     attendance_checked_in_at?: string;
+    present_members?: string[];
+    round_published?: boolean;
+    published_round_status?: string;
     presentation_schedule?: PresentationSchedule;
   }
 ): Promise<void> {
@@ -731,8 +747,11 @@ export async function updateTeamStatus(
           team_category = COALESCE($9, team_category),
           attendance_checked_in = COALESCE($10, attendance_checked_in),
           attendance_checked_in_at = COALESCE($11, attendance_checked_in_at),
-          presentation_schedule = COALESCE($12, presentation_schedule)
-         WHERE id = $13`,
+          presentation_schedule = COALESCE($12, presentation_schedule),
+          present_members = COALESCE($13, present_members),
+          round_published = COALESCE($14, round_published),
+          published_round_status = COALESCE($15, published_round_status)
+         WHERE id = $16`,
         [
           updates.round_status !== undefined ? updates.round_status : null,
           updates.internship_selected !== undefined ? updates.internship_selected : null,
@@ -746,6 +765,9 @@ export async function updateTeamStatus(
           updates.attendance_checked_in !== undefined ? updates.attendance_checked_in : null,
           updates.attendance_checked_in_at !== undefined ? updates.attendance_checked_in_at : null,
           updates.presentation_schedule !== undefined ? JSON.stringify(updates.presentation_schedule) : null,
+          updates.present_members !== undefined ? JSON.stringify(updates.present_members) : null,
+          updates.round_published !== undefined ? updates.round_published : null,
+          updates.published_round_status !== undefined ? updates.published_round_status : null,
           id,
         ]
       );
@@ -770,6 +792,9 @@ export async function updateTeamStatus(
     if (updates.team_category !== undefined) item.team_category = updates.team_category;
     if (updates.attendance_checked_in !== undefined) item.attendance_checked_in = updates.attendance_checked_in;
     if (updates.attendance_checked_in_at !== undefined) item.attendance_checked_in_at = updates.attendance_checked_in_at;
+    if (updates.present_members !== undefined) item.present_members = updates.present_members;
+    if (updates.round_published !== undefined) item.round_published = updates.round_published;
+    if (updates.published_round_status !== undefined) item.published_round_status = updates.published_round_status;
     if (updates.presentation_schedule !== undefined) item.presentation_schedule = updates.presentation_schedule;
     fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
   }

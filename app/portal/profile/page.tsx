@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { UghamLoader } from "@/components/UghamLoader";
+import CustomSelect from "@/components/CustomSelect";
 import type { EventEditionRecord } from "@/lib/editions";
 import type {
   ProfileProjectItem,
@@ -2094,12 +2095,12 @@ export default function StudentProfilePage() {
               </div>
               <div>
                 <label className="admin-studio-label">Activity Type</label>
-                <select className="admin-studio-input" value={calType} onChange={(e) => setCalType(e.target.value as ProfileWorkCalendarItem["type"])}>
-                  <option value="Project Work">Project Work</option>
-                  <option value="Event">Event</option>
-                  <option value="Submission">Submission</option>
-                  <option value="Session">Session</option>
-                </select>
+                <CustomSelect
+                  compact
+                  options={["Project Work", "Event", "Submission", "Session"]}
+                  value={calType}
+                  onChange={(val) => setCalType(val as ProfileWorkCalendarItem["type"])}
+                />
               </div>
             </div>
             <div>
