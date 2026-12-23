@@ -1,9 +1,25 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { saveRegistration, updateEmailStatus, RegistrationRecord, TeamMember, deriveTeamCode, deriveCheckinId } from "@/lib/db";
+import {
+  getRegistrations,
+  saveRegistration,
+  updateEmailStatus,
+  RegistrationRecord,
+  TeamMember,
+  deriveTeamCode,
+  deriveCheckinId,
+} from "@/lib/db";
 import { sendMemberWelcomeEmail, sendSequentialEmails } from "@/lib/email";
 import { getEventEditions } from "@/lib/editions";
+import { safeCompare } from "@/lib/password";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
+import { isValidEmail, isValidPhone } from "@/lib/validation";
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit({ key: `register:${ip}`, limit: 15, windowMs: 15 * 60 * 1000 });
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   try {
     const body = await req.json();
 
@@ -21,6 +37,9 @@ export async function POST(req: NextRequest) {
       teamSize,
       members,
       paymentId,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
       teamCategory,
       customFields,
     } = body;
@@ -30,10 +49,16 @@ export async function POST(req: NextRequest) {
     const domainRequired = matchedEdition?.metadata?.requireDomain !== false;
     const effectiveDomain = (domain || (!domainRequired ? "General Track" : "")).trim();
 
-    // Validation
     if (!eventName || !teamName || !leaderName || !leaderEmail || !mobile || !collegeName || !yearOfStudy || !department || (domainRequired && !effectiveDomain)) {
       return NextResponse.json(
         { error: "Missing required fields. Please fill in all fields." },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(leaderEmail) || !isValidPhone(mobile)) {
+      return NextResponse.json(
+        { error: "Please provide a valid leader email address and 10-digit mobile number." },
         { status: 400 }
       );
     }
@@ -54,9 +79,10 @@ export async function POST(req: NextRequest) {
     const minSize = matchedEdition?.teamSizeMin ?? (isShePitch ? 3 : 2);
     const maxSize = matchedEdition?.teamSizeMax ?? (isShePitch ? 4 : 3);
     const pricingMode = matchedEdition?.pricingMode ?? (isShePitch ? "per_member" : "flat_team");
-    const feeAmount = matchedEdition?.feeAmount ?? (isShePitch ? 99 : 199);
+    const feeAmount = matchedEdition?.feeAmount ?? (isShePitch ? 99 : 299);
+    const parsedSize = Number(teamSize);
 
-    if (teamSize < minSize || teamSize > maxSize) {
+    if (!Number.isInteger(parsedSize) || parsedSize < minSize || parsedSize > maxSize) {
       return NextResponse.json(
         { error: `${matchedEdition?.title || eventName} requires ${minSize} to ${maxSize} team members.` },
         { status: 400 }
@@ -76,8 +102,82 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Pricing calculation
-    const amountPaid = pricingMode === "per_member" ? teamSize * feeAmount : feeAmount;
+    // Server-computed authoritative fee
+    const amountPaid = pricingMode === "per_member" ? parsedSize * feeAmount : feeAmount;
+    const expectedPaise = Math.round(amountPaid * 100);
+
+    // Mandatory server-side Razorpay verification
+    const rzpKeyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "").trim();
+    const rzpKeySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+    const verifiedOrderId = String(razorpay_order_id || "").trim();
+    const verifiedPaymentId = String(razorpay_payment_id || paymentId || "").trim();
+    const verifiedSignature = String(razorpay_signature || "").trim();
+
+    if (!rzpKeyId || !rzpKeySecret) {
+      return NextResponse.json(
+        { error: "Payment verification is not configured on the server." },
+        { status: 500 }
+      );
+    }
+
+    if (!verifiedOrderId || !verifiedPaymentId || !verifiedSignature) {
+      return NextResponse.json(
+        { error: "Payment verification failed: missing Razorpay order, payment ID, or signature." },
+        { status: 400 }
+      );
+    }
+
+    const expectedSignature = crypto
+      .createHmac("sha256", rzpKeySecret)
+      .update(`${verifiedOrderId}|${verifiedPaymentId}`)
+      .digest("hex");
+
+    if (!safeCompare(expectedSignature, verifiedSignature)) {
+      return NextResponse.json(
+        { error: "Payment verification failed: invalid Razorpay signature." },
+        { status: 401 }
+      );
+    }
+
+    // Verify captured/authorized status & exact amount directly with Razorpay API
+    try {
+      const authHeader = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString("base64");
+      const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(verifiedPaymentId)}`, {
+        headers: { Authorization: `Basic ${authHeader}` },
+      });
+      if (!payRes.ok) {
+        return NextResponse.json(
+          { error: "Unable to confirm payment status with Razorpay." },
+          { status: 402 }
+        );
+      }
+      const payData = await payRes.json();
+      if (
+        payData.order_id !== verifiedOrderId ||
+        Number(payData.amount) !== expectedPaise ||
+        String(payData.currency || "").toUpperCase() !== "INR" ||
+        (payData.status !== "captured" && payData.status !== "authorized")
+      ) {
+        return NextResponse.json(
+          { error: "Payment details do not match this registration fee or order." },
+          { status: 402 }
+        );
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "Payment gateway verification error. Please contact support with your payment ID." },
+        { status: 502 }
+      );
+    }
+
+    // Prevent duplicate payment IDs & replay attacks
+    const existingRegs = await getRegistrations();
+    if (existingRegs.some((r) => r.payment_id && r.payment_id === verifiedPaymentId)) {
+      return NextResponse.json(
+        { error: "This Razorpay payment has already been used for a registration." },
+        { status: 409 }
+      );
+    }
 
     // Assemble team members
     const allMembers: TeamMember[] = [
@@ -85,9 +185,8 @@ export async function POST(req: NextRequest) {
       ...(Array.isArray(members) ? members : []),
     ];
 
-    // Ensure all member emails are present
     for (let i = 0; i < allMembers.length; i++) {
-      if (!allMembers[i].email || !allMembers[i].email.includes("@")) {
+      if (!allMembers[i].email || !isValidEmail(allMembers[i].email)) {
         return NextResponse.json(
           { error: `Valid email is required for all members (Member ${i + 1}).` },
           { status: 400 }
@@ -119,19 +218,17 @@ export async function POST(req: NextRequest) {
       college_name: collegeName,
       year_of_study: yearOfStudy,
       department,
-      team_size: teamSize,
+      team_size: parsedSize,
       amount_paid: amountPaid,
-      payment_id: paymentId || "RZP_MOCK_" + Date.now(),
+      payment_id: verifiedPaymentId,
       members: allMembers,
       custom_fields: customFields && typeof customFields === "object" ? customFields : undefined,
       email_status: "sending",
       created_at: new Date().toISOString(),
     };
 
-    // Save to Database first
     await saveRegistration(record);
 
-    // Controlled background email dispatch via Brevo SMTP with rate limits
     (async () => {
       try {
         const tasks = allMembers.map(
@@ -153,15 +250,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       registrationId: regId,
-      eventName: eventName === "shepitch" ? "ShePitch" : "HackPick",
+      eventName: matchedEdition?.title || (isShePitch ? "ShePitch" : "HackPick"),
       teamName,
       amountPaid,
-      defaultPassword: "UGHAM2026",
       members: allMembers.map((m) => ({
         name: m.name,
         email: m.email,
         username: m.email,
-        password: "UGHAM2026",
       })),
     });
   } catch (err: any) {
