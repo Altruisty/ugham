@@ -343,12 +343,43 @@ function RegisterContent() {
     };
 
     try {
+      const membersDraft: Array<{ name: string; email: string; role: string }> = [];
+      if (member2Name.trim() && member2Email.trim()) {
+        membersDraft.push({ name: member2Name.trim(), email: member2Email.trim(), role: "Member" });
+      }
+      if (currentTeamSize >= 3 && member3Name.trim() && member3Email.trim()) {
+        membersDraft.push({ name: member3Name.trim(), email: member3Email.trim(), role: "Member" });
+      }
+      if (currentTeamSize >= 4 && member4Name.trim() && member4Email.trim()) {
+        membersDraft.push({ name: member4Name.trim(), email: member4Email.trim(), role: "Member" });
+      }
+      const effectiveTrackDraft = isCustomEdition
+        ? customTrack || currentEdition?.tracks?.[0] || undefined
+        : isShepitch
+        ? shepitchTrack
+        : undefined;
+
       const orderRes = await fetch("/api/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           eventName: currentEdition.slug,
           teamSize: currentTeamSize,
+          registrationDraft: {
+            track: effectiveTrackDraft,
+            teamCategory: isShepitch ? undefined : hackpickTeamCategory,
+            domain: isDomainRequired ? currentDomain : "Open Track",
+            teamName: teamName.trim(),
+            leaderName: leaderName.trim(),
+            leaderEmail: leaderEmail.trim(),
+            mobile: mobileNumber.trim(),
+            collegeName: effectiveCollegeName,
+            yearOfStudy,
+            department: department.trim(),
+            teamSize: currentTeamSize,
+            members: membersDraft,
+            customFields: customFieldValues,
+          },
         }),
       });
       const orderData = await orderRes.json();

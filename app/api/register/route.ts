@@ -1,19 +1,12 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getRegistrations,
-  saveRegistration,
-  updateEmailStatus,
-  RegistrationRecord,
-  TeamMember,
-  deriveTeamCode,
-  deriveCheckinId,
-} from "@/lib/db";
-import { sendMemberWelcomeEmail, sendSequentialEmails } from "@/lib/email";
+import { getRegistrations, TeamMember } from "@/lib/db";
 import { getEventEditions } from "@/lib/editions";
 import { safeCompare } from "@/lib/password";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 import { isValidEmail, isValidPhone } from "@/lib/validation";
+import { finalizeVerifiedRegistration } from "@/lib/registrationFinalize";
+import { getPendingRegistration } from "@/lib/pendingRegistrations";
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
@@ -170,23 +163,45 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Prevent duplicate payment IDs & replay attacks
+    // Prevent duplicate payment IDs & replay attacks.
+    // If the webhook already created the registration for this exact order_id + leaderEmail, return it idempotently!
     const existingRegs = await getRegistrations();
-    if (existingRegs.some((r) => r.payment_id && r.payment_id === verifiedPaymentId)) {
+    const existingByPayment = existingRegs.find((r) => r.payment_id && r.payment_id === verifiedPaymentId);
+    if (existingByPayment) {
+      const pending = await getPendingRegistration(verifiedOrderId);
+      const isSameOrder =
+        pending &&
+        pending.paymentId === verifiedPaymentId &&
+        existingByPayment.leader_email.toLowerCase() === String(leaderEmail).trim().toLowerCase();
+      if (isSameOrder) {
+        return NextResponse.json({
+          success: true,
+          alreadyCreated: true,
+          registrationId: existingByPayment.id,
+          eventName: matchedEdition?.title || (isShePitch ? "ShePitch" : "HackPick"),
+          teamName: existingByPayment.team_name,
+          amountPaid: existingByPayment.amount_paid,
+          members: (existingByPayment.members || []).map((m) => ({
+            name: m.name,
+            email: m.email,
+            username: m.email,
+          })),
+        });
+      }
       return NextResponse.json(
         { error: "This Razorpay payment has already been used for a registration." },
         { status: 409 }
       );
     }
 
-    // Assemble team members
-    const allMembers: TeamMember[] = [
+    // Validate member emails
+    const extraMembers: TeamMember[] = Array.isArray(members) ? members : [];
+    const allMembersCheck: TeamMember[] = [
       { name: leaderName, email: leaderEmail, phone: mobile, role: "Leader" },
-      ...(Array.isArray(members) ? members : []),
+      ...extraMembers,
     ];
-
-    for (let i = 0; i < allMembers.length; i++) {
-      if (!allMembers[i].email || !isValidEmail(allMembers[i].email)) {
+    for (let i = 0; i < allMembersCheck.length; i++) {
+      if (!allMembersCheck[i].email || !isValidEmail(allMembersCheck[i].email)) {
         return NextResponse.json(
           { error: `Valid email is required for all members (Member ${i + 1}).` },
           { status: 400 }
@@ -194,66 +209,40 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const regId = "UGH-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
-    const isHackpick = eventName === "hackpick" || eventName.startsWith("hackpick") || matchedEdition?.series === "hackpick";
-    const resolvedCategory =
-      teamCategory === "Women's Only Team" || teamCategory === "Regular Team"
-        ? teamCategory
-        : isHackpick
-          ? "Regular Team"
-          : undefined;
-
-    const record: RegistrationRecord = {
-      id: regId,
-      event_name: eventName,
-      track: isShePitch || (matchedEdition?.tracks && matchedEdition.tracks.length > 0) ? track : undefined,
-      team_category: resolvedCategory,
-      team_code: deriveTeamCode(regId, eventName),
-      checkin_id: deriveCheckinId(regId),
-      domain: effectiveDomain,
-      team_name: teamName,
-      leader_name: leaderName,
-      leader_email: leaderEmail,
-      mobile,
-      college_name: collegeName,
-      year_of_study: yearOfStudy,
-      department,
-      team_size: parsedSize,
-      amount_paid: amountPaid,
-      payment_id: verifiedPaymentId,
-      members: allMembers,
-      custom_fields: customFields && typeof customFields === "object" ? customFields : undefined,
-      email_status: "sending",
-      created_at: new Date().toISOString(),
-    };
-
-    await saveRegistration(record);
-
-    (async () => {
-      try {
-        const tasks = allMembers.map(
-          (m) => () =>
-            sendMemberWelcomeEmail(record, m, {
-              eventTitle: matchedEdition?.title,
-              regMailNote: matchedEdition?.metadata?.regMailNote,
-            })
-        );
-        const results = await sendSequentialEmails(tasks, 300);
-        const allSuccess = results.every((r) => r.success);
-        await updateEmailStatus(record.id, allSuccess ? "sent" : "failed");
-      } catch (err) {
-        console.error("Error in background email dispatch:", err);
-        await updateEmailStatus(record.id, "failed");
-      }
-    })();
+    const finalized = await finalizeVerifiedRegistration({
+      draft: {
+        eventName,
+        track: isShePitch || (matchedEdition?.tracks && matchedEdition.tracks.length > 0) ? track : undefined,
+        teamCategory:
+          teamCategory === "Women's Only Team" || teamCategory === "Regular Team"
+            ? teamCategory
+            : undefined,
+        domain: effectiveDomain,
+        teamName,
+        leaderName,
+        leaderEmail,
+        mobile,
+        collegeName,
+        yearOfStudy,
+        department,
+        teamSize: parsedSize,
+        members: extraMembers,
+        customFields: customFields && typeof customFields === "object" ? customFields : undefined,
+      },
+      paymentId: verifiedPaymentId,
+      orderId: verifiedOrderId,
+      amountPaid,
+      edition: matchedEdition || null,
+    });
 
     return NextResponse.json({
       success: true,
-      registrationId: regId,
+      alreadyCreated: !finalized.created,
+      registrationId: finalized.registration.id,
       eventName: matchedEdition?.title || (isShePitch ? "ShePitch" : "HackPick"),
-      teamName,
-      amountPaid,
-      members: allMembers.map((m) => ({
+      teamName: finalized.registration.team_name,
+      amountPaid: finalized.registration.amount_paid,
+      members: finalized.registration.members.map((m) => ({
         name: m.name,
         email: m.email,
         username: m.email,

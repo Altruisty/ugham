@@ -2,6 +2,9 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { pgPool as pool } from "@/lib/pgPool";
 import { safeCompare } from "@/lib/password";
+import { getEventEditions } from "@/lib/editions";
+import { getPendingRegistration } from "@/lib/pendingRegistrations";
+import { finalizeVerifiedRegistration } from "@/lib/registrationFinalize";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +14,9 @@ export const dynamic = "force-dynamic";
  *   URL: https://<your-domain>/api/razorpay/webhook
  *   Secret: RAZORPAY_WEBHOOK_SECRET
  *   Events: payment.captured, order.paid, refund.processed
+ *
+ * Guarantees that a captured payment ALWAYS creates the event_registrations
+ * record even if the user closes their browser immediately after paying.
  */
 export async function POST(req: NextRequest) {
   const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
@@ -51,6 +57,7 @@ export async function POST(req: NextRequest) {
 
   const eventType = String(payload?.event || "");
   const paymentEntity = payload?.payload?.payment?.entity;
+  const orderEntity = payload?.payload?.order?.entity;
   const refundEntity = payload?.payload?.refund?.entity;
 
   try {
@@ -69,7 +76,7 @@ export async function POST(req: NextRequest) {
 
       const eventId =
         req.headers.get("x-razorpay-event-id") ||
-        `${eventType}:${paymentEntity?.id || refundEntity?.id || Date.now()}`;
+        `${eventType}:${paymentEntity?.id || orderEntity?.id || refundEntity?.id || Date.now()}`;
 
       // Idempotent insert — duplicate deliveries return 200 without double-processing
       const insertRes = await pool.query(
@@ -81,27 +88,60 @@ export async function POST(req: NextRequest) {
           eventId,
           eventType,
           paymentEntity?.id || refundEntity?.payment_id || null,
-          paymentEntity?.order_id || null,
-          Number(paymentEntity?.amount || refundEntity?.amount || 0) || null,
-          paymentEntity?.status || refundEntity?.status || null,
+          paymentEntity?.order_id || orderEntity?.id || null,
+          Number(paymentEntity?.amount || orderEntity?.amount || refundEntity?.amount || 0) || null,
+          paymentEntity?.status || orderEntity?.status || refundEntity?.status || null,
         ]
       );
 
       if (insertRes.rowCount === 0) {
         return NextResponse.json({ success: true, duplicate: true });
       }
+    }
 
-      if (eventType === "refund.processed" && refundEntity?.payment_id) {
-        await pool.query(
-          `UPDATE refund_requests
-           SET status = 'completed',
-               payment_method = COALESCE(NULLIF(payment_method, ''), 'Razorpay Refund'),
-               reference_id = COALESCE(NULLIF(reference_id, ''), $2),
-               completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
-           WHERE original_payment_id = $1`,
-          [String(refundEntity.payment_id), String(refundEntity.id || "")]
-        );
+    // Browser-close safety: auto-finalize registration when payment succeeds!
+    if (eventType === "payment.captured" || eventType === "order.paid") {
+      const orderId = String(paymentEntity?.order_id || orderEntity?.id || "").trim();
+      const paymentId = String(paymentEntity?.id || "").trim();
+      const paidPaise = Number(paymentEntity?.amount || orderEntity?.amount_paid || 0);
+      const currency = String(paymentEntity?.currency || orderEntity?.currency || "INR").toUpperCase();
+
+      if (orderId && paymentId) {
+        const pending = await getPendingRegistration(orderId);
+        if (
+          pending &&
+          paidPaise === pending.amountPaise &&
+          currency === pending.currency.toUpperCase()
+        ) {
+          const editions = await getEventEditions();
+          const matchedEdition = editions.find((e) => e.slug === pending.draft.eventName) || null;
+          const finalized = await finalizeVerifiedRegistration({
+            draft: pending.draft,
+            paymentId,
+            orderId,
+            amountPaid: Math.round(pending.amountPaise / 100),
+            edition: matchedEdition,
+          });
+          return NextResponse.json({
+            success: true,
+            event: eventType,
+            registrationId: finalized.registration.id,
+            createdByWebhook: finalized.created,
+          });
+        }
       }
+    }
+
+    if (eventType === "refund.processed" && refundEntity?.payment_id && pool) {
+      await pool.query(
+        `UPDATE refund_requests
+         SET status = 'completed',
+             payment_method = COALESCE(NULLIF(payment_method, ''), 'Razorpay Refund'),
+             reference_id = COALESCE(NULLIF(reference_id, ''), $2),
+             completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
+         WHERE original_payment_id = $1`,
+        [String(refundEntity.payment_id), String(refundEntity.id || "")]
+      );
     }
 
     return NextResponse.json({ success: true, event: eventType });

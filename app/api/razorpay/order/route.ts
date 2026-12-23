@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEventEditions } from "@/lib/editions";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
+import { savePendingRegistration } from "@/lib/pendingRegistrations";
+import { isValidEmail, isValidPhone } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { eventName, teamSize } = body;
+    const { eventName, teamSize, registrationDraft } = body;
 
     const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "").trim();
     const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
           notes: {
             event: String(eventName || ""),
             teamSize: String(parsedSize),
+            leaderEmail: String(registrationDraft?.leaderEmail || "").slice(0, 120),
           },
         }),
       });
@@ -107,6 +110,42 @@ export async function POST(req: NextRequest) {
         { success: false, error: "Payment gateway did not return a valid order ID." },
         { status: 502 }
       );
+    }
+
+    // Persist pending registration draft so the webhook can ALWAYS finalize
+    // the registration even if the user closes their browser right after paying.
+    if (
+      registrationDraft &&
+      registrationDraft.teamName &&
+      registrationDraft.leaderName &&
+      isValidEmail(registrationDraft.leaderEmail) &&
+      isValidPhone(registrationDraft.mobile) &&
+      registrationDraft.collegeName
+    ) {
+      await savePendingRegistration({
+        orderId,
+        amountPaise,
+        currency: "INR",
+        draft: {
+          eventName: String(eventName),
+          track: registrationDraft.track ? String(registrationDraft.track) : undefined,
+          teamCategory: registrationDraft.teamCategory ? String(registrationDraft.teamCategory) : undefined,
+          domain: String(registrationDraft.domain || "General Track"),
+          teamName: String(registrationDraft.teamName).trim(),
+          leaderName: String(registrationDraft.leaderName).trim(),
+          leaderEmail: String(registrationDraft.leaderEmail).trim().toLowerCase(),
+          mobile: String(registrationDraft.mobile).trim(),
+          collegeName: String(registrationDraft.collegeName).trim(),
+          yearOfStudy: String(registrationDraft.yearOfStudy || "").trim(),
+          department: String(registrationDraft.department || "").trim(),
+          teamSize: parsedSize,
+          members: Array.isArray(registrationDraft.members) ? registrationDraft.members : [],
+          customFields:
+            registrationDraft.customFields && typeof registrationDraft.customFields === "object"
+              ? registrationDraft.customFields
+              : undefined,
+        },
+      });
     }
 
     return NextResponse.json({

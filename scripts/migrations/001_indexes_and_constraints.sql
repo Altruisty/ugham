@@ -123,3 +123,16 @@ CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
   status VARCHAR(40),
   received_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 11. pending_registrations — browser-close-safe payment-to-registration recovery
+CREATE TABLE IF NOT EXISTS pending_registrations (
+  order_id VARCHAR(120) PRIMARY KEY,
+  amount_paise INTEGER NOT NULL,
+  currency VARCHAR(12) NOT NULL DEFAULT 'INR',
+  payload JSONB NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'pending',
+  registration_id VARCHAR(64),
+  payment_id VARCHAR(120),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  completed_at TIMESTAMP WITH TIME ZONE
+);
