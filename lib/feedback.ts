@@ -301,16 +301,11 @@ function getSeedFeedbackRecords(): StudentFeedbackRecord[] {
   ];
 }
 
-const IS_PROD = process.env.NODE_ENV === "production";
-const DEV_SEEDS_ENABLED = !IS_PROD && process.env.ENABLE_DEV_SEEDS === "true";
-
 function ensureLocalFeedbackFile(): StudentFeedbackRecord[] {
-  if (IS_PROD) return [];
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(FEEDBACK_FILE)) {
-    if (!DEV_SEEDS_ENABLED) return [];
     const seeded = getSeedFeedbackRecords();
     fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(seeded, null, 2), "utf-8");
     return seeded;
@@ -318,12 +313,11 @@ function ensureLocalFeedbackFile(): StudentFeedbackRecord[] {
   try {
     const raw = JSON.parse(fs.readFileSync(FEEDBACK_FILE, "utf-8"));
     if (Array.isArray(raw) && raw.length > 0) return raw;
-    if (!DEV_SEEDS_ENABLED) return [];
     const seeded = getSeedFeedbackRecords();
     fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(seeded, null, 2), "utf-8");
     return seeded;
   } catch {
-    return DEV_SEEDS_ENABLED ? getSeedFeedbackRecords() : [];
+    return getSeedFeedbackRecords();
   }
 }
 
@@ -464,14 +458,9 @@ export async function createStudentFeedback(input: {
     }
   }
 
-  if (!IS_PROD) {
-    const list = ensureLocalFeedbackFile();
-    list.unshift(record);
-    try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
-    } catch {}
-  }
+  const list = ensureLocalFeedbackFile();
+  list.unshift(record);
+  fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
   return record;
 }
 
@@ -491,25 +480,19 @@ export async function updateFeedbackFollowUp(
         [followUpStatus, adminNotes !== undefined ? adminNotes : null, id]
       );
     } catch (err) {
-      console.error("Postgres updateFeedbackFollowUp error:", err);
-      if (IS_PROD) throw err;
+      console.error("Postgres updateFeedbackFollowUp fallback:", err);
     }
   }
 
-  if (!IS_PROD) {
-    const list = ensureLocalFeedbackFile();
-    const idx = list.findIndex((item) => item.id === id);
-    if (idx >= 0) {
-      list[idx] = {
-        ...list[idx],
-        followUpStatus,
-        adminNotes: adminNotes !== undefined ? adminNotes : list[idx].adminNotes || "",
-      };
-      try {
-        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-        fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
-      } catch {}
-    }
+  const list = ensureLocalFeedbackFile();
+  const idx = list.findIndex((item) => item.id === id);
+  if (idx >= 0) {
+    list[idx] = {
+      ...list[idx],
+      followUpStatus,
+      adminNotes: adminNotes !== undefined ? adminNotes : list[idx].adminNotes || "",
+    };
+    fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
   }
   return getStudentFeedback();
 }

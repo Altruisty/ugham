@@ -1,27 +1,14 @@
 import { NextResponse } from "next/server";
 import { getStudentProfile, saveStudentProfile, StudentProfileData } from "@/lib/studentProfile";
-import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const auth = requireSession(req);
-  if (auth.error) return auth.error;
   try {
     const url = new URL(req.url);
-    const email = (url.searchParams.get("email") || auth.session.sub || "").trim().toLowerCase();
+    const email = (url.searchParams.get("email") || "").trim().toLowerCase();
     if (!email) {
       return NextResponse.json({ success: false, error: "Email is required." }, { status: 400 });
-    }
-    if (
-      auth.session.role !== "admin" &&
-      auth.session.role !== "college" &&
-      auth.session.sub !== email
-    ) {
-      return NextResponse.json(
-        { success: false, error: "Forbidden: you can only view your own profile." },
-        { status: 403 }
-      );
     }
     const profile = await getStudentProfile(email);
     return NextResponse.json({ success: true, profile });
@@ -31,19 +18,11 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
-  const auth = requireSession(req);
-  if (auth.error) return auth.error;
   try {
     const body = await req.json();
-    const email = (body?.email || auth.session.sub || "").trim().toLowerCase();
+    const email = (body?.email || "").trim().toLowerCase();
     if (!email) {
       return NextResponse.json({ success: false, error: "Email is required." }, { status: 400 });
-    }
-    if (auth.session.role !== "admin" && auth.session.sub !== email) {
-      return NextResponse.json(
-        { success: false, error: "Forbidden: you can only edit your own profile." },
-        { status: 403 }
-      );
     }
 
     const existing = await getStudentProfile(email);

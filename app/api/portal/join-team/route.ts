@@ -1,16 +1,12 @@
 import { NextResponse } from "next/server";
 import { joinTeamByCode } from "@/lib/db";
-import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const auth = requireSession(req);
-  if (auth.error) return auth.error;
   try {
     const { teamCode, name, email, phone } = await req.json();
-    const resolvedEmail = auth.session.role === "admin" ? String(email || "") : auth.session.sub;
-    if (!teamCode || !name || !resolvedEmail) {
+    if (!teamCode || !name || !email) {
       return NextResponse.json(
         { success: false, error: "Team code, member name, and email are required." },
         { status: 400 }
@@ -19,7 +15,7 @@ export async function POST(req: Request) {
 
     const result = await joinTeamByCode(String(teamCode), {
       name: String(name),
-      email: resolvedEmail,
+      email: String(email),
       phone: phone ? String(phone) : undefined,
     });
 

@@ -245,11 +245,7 @@ function RegisterContent() {
 
   const isFormValid = validationErrors.length === 0;
 
-  const executeBackendRegistration = async (payment: {
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
-  }) => {
+  const executeBackendRegistration = async (paymentId: string) => {
     if (!isFormValid || isCurrentEditionClosed) return;
     setErrorMessage("");
 
@@ -294,10 +290,7 @@ function RegisterContent() {
           teamSize: currentTeamSize,
           members: membersList,
           customFields: customFieldValues,
-          paymentId: payment.razorpay_payment_id,
-          razorpay_order_id: payment.razorpay_order_id,
-          razorpay_payment_id: payment.razorpay_payment_id,
-          razorpay_signature: payment.razorpay_signature,
+          paymentId,
         }),
       });
       const data = await res.json();
@@ -314,6 +307,11 @@ function RegisterContent() {
       setIsProcessingPayment(false);
       setErrorMessage(err.message || "Failed to submit registration");
     }
+  };
+
+  const handleTestModeSimulate = async () => {
+    if (!isFormValid || !isRazorpayTestMode || isProcessingPayment || isCurrentEditionClosed) return;
+    await executeBackendRegistration(`RZP_TEST_SANDBOX_${Date.now()}`);
   };
 
   const handlePayAndRegister = async () => {
@@ -343,43 +341,12 @@ function RegisterContent() {
     };
 
     try {
-      const membersDraft: Array<{ name: string; email: string; role: string }> = [];
-      if (member2Name.trim() && member2Email.trim()) {
-        membersDraft.push({ name: member2Name.trim(), email: member2Email.trim(), role: "Member" });
-      }
-      if (currentTeamSize >= 3 && member3Name.trim() && member3Email.trim()) {
-        membersDraft.push({ name: member3Name.trim(), email: member3Email.trim(), role: "Member" });
-      }
-      if (currentTeamSize >= 4 && member4Name.trim() && member4Email.trim()) {
-        membersDraft.push({ name: member4Name.trim(), email: member4Email.trim(), role: "Member" });
-      }
-      const effectiveTrackDraft = isCustomEdition
-        ? customTrack || currentEdition?.tracks?.[0] || undefined
-        : isShepitch
-        ? shepitchTrack
-        : undefined;
-
       const orderRes = await fetch("/api/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           eventName: currentEdition.slug,
           teamSize: currentTeamSize,
-          registrationDraft: {
-            track: effectiveTrackDraft,
-            teamCategory: isShepitch ? undefined : hackpickTeamCategory,
-            domain: isDomainRequired ? currentDomain : "Open Track",
-            teamName: teamName.trim(),
-            leaderName: leaderName.trim(),
-            leaderEmail: leaderEmail.trim(),
-            mobile: mobileNumber.trim(),
-            collegeName: effectiveCollegeName,
-            yearOfStudy,
-            department: department.trim(),
-            teamSize: currentTeamSize,
-            members: membersDraft,
-            customFields: customFieldValues,
-          },
         }),
       });
       const orderData = await orderRes.json();
@@ -404,18 +371,10 @@ function RegisterContent() {
         image: "/assets/img/logo.png",
         ...(orderData.orderId ? { order_id: orderData.orderId } : {}),
         handler: function (response: any) {
-          if (
-            response?.razorpay_payment_id &&
-            response?.razorpay_order_id &&
-            response?.razorpay_signature
-          ) {
-            executeBackendRegistration({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
+          if (response?.razorpay_payment_id) {
+            executeBackendRegistration(response.razorpay_payment_id);
           } else {
-            setErrorMessage("Payment verification returned incomplete Razorpay credentials.");
+            setErrorMessage("Payment verification returned no payment reference.");
           }
         },
         prefill: {
@@ -1059,16 +1018,25 @@ function RegisterContent() {
                 </button>
 
                 {isRazorpayTestMode && !isCurrentEditionClosed && (
-                  <p
+                  <button
+                    type="button"
+                    disabled={!isFormValid || isProcessingPayment}
+                    onClick={handleTestModeSimulate}
                     style={{
-                      marginTop: "10px",
-                      fontSize: "12px",
-                      color: "rgba(240,249,255,0.85)",
-                      textAlign: "center",
+                      width: "100%",
+                      marginTop: "12px",
+                      padding: "12px 16px",
+                      borderRadius: "12px",
+                      border: "1px solid rgba(56,189,248,0.4)",
+                      background: "rgba(14,165,233,0.2)",
+                      color: "#f0f9ff",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                      cursor: isFormValid ? "pointer" : "not-allowed",
                     }}
                   >
-                    Razorpay Test Mode is active — use the Pay button above to complete a signed test payment.
-                  </p>
+                    Complete Test Payment Instantly (Sandbox) →
+                  </button>
                 )}
               </div>
             </form>

@@ -1,11 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
-import { hashPassword, verifyPassword, isScryptHash } from "./password";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const JURIES_FILE = path.join(DATA_DIR, "jury_credentials.json");
-const IS_PROD = process.env.NODE_ENV === "production";
 
 export interface JuryCredentialRecord {
   id: string;
@@ -19,23 +17,20 @@ export interface JuryCredentialRecord {
   createdAt: string;
 }
 
-function readLocalJuriesFile(): JuryCredentialRecord[] {
-  if (IS_PROD) return [];
+function ensureLocalJuriesFile(): JuryCredentialRecord[] {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(JURIES_FILE)) {
+    fs.writeFileSync(JURIES_FILE, JSON.stringify([], null, 2), "utf-8");
+    return [];
+  }
   try {
-    if (!fs.existsSync(JURIES_FILE)) return [];
     const raw = JSON.parse(fs.readFileSync(JURIES_FILE, "utf-8"));
     return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
   }
-}
-
-function writeLocalJuriesFile(list: JuryCredentialRecord[]): void {
-  if (IS_PROD) return;
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
-  } catch {}
 }
 
 async function initJuriesTable() {
@@ -50,13 +45,12 @@ async function initJuriesTable() {
           name VARCHAR(150) NOT NULL,
           email VARCHAR(180) NOT NULL DEFAULT '',
           username VARCHAR(120) NOT NULL UNIQUE,
-          password TEXT NOT NULL,
+          password VARCHAR(160) NOT NULL,
           specialization VARCHAR(180) NOT NULL DEFAULT 'Technical & Innovation Panel',
           status VARCHAR(30) NOT NULL DEFAULT 'active',
           created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
       `);
-      await client.query(`ALTER TABLE jury_credentials ALTER COLUMN password TYPE TEXT;`);
     } finally {
       client.release();
     }
@@ -80,11 +74,10 @@ export async function getJuryCredentials(): Promise<JuryCredentialRecord[]> {
         createdAt: new Date(r.created_at).toISOString(),
       }));
     } catch (err) {
-      console.warn("Postgres getJuryCredentials error:", (err as any)?.message || err);
-      if (IS_PROD) throw err;
+      console.warn("Postgres getJuryCredentials fallback:", err?.message || err);
     }
   }
-  return readLocalJuriesFile();
+  return ensureLocalJuriesFile();
 }
 
 export async function upsertJuryCredential(input: {
@@ -97,16 +90,13 @@ export async function upsertJuryCredential(input: {
   specialization?: string;
   status?: "active" | "disabled";
 }): Promise<JuryCredentialRecord[]> {
-  const rawPass = input.password.trim();
-  const storedPassword = isScryptHash(rawPass) ? rawPass : hashPassword(rawPass);
-
   const rec: JuryCredentialRecord = {
     id: input.id || `JRY-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
     eventSlug: input.eventSlug.trim(),
     name: input.name.trim(),
     email: (input.email || "").trim(),
     username: input.username.trim().toLowerCase(),
-    password: storedPassword,
+    password: input.password.trim(),
     specialization: (input.specialization || "Technical & Innovation Jury").trim(),
     status: input.status === "disabled" ? "disabled" : "active",
     createdAt: new Date().toISOString(),
@@ -139,49 +129,19 @@ export async function upsertJuryCredential(input: {
       );
       return await getJuryCredentials();
     } catch (err) {
-      console.error("Postgres upsertJuryCredential error:", err);
-      if (IS_PROD) throw err;
+      console.error("Postgres upsertJuryCredential fallback:", err);
     }
   }
 
-  const list = readLocalJuriesFile();
+  const list = ensureLocalJuriesFile();
   const idx = list.findIndex((item) => item.id === rec.id || item.username === rec.username);
   if (idx >= 0) {
     list[idx] = { ...list[idx], ...rec, id: list[idx].id };
   } else {
     list.unshift(rec);
   }
-  writeLocalJuriesFile(list);
+  fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
   return list;
-}
-
-export async function authenticateJury(username: string, password: string): Promise<{ jury: JuryCredentialRecord | null; disabled?: boolean }> {
-  const cleanUser = username.trim().toLowerCase();
-  const cleanPass = password.trim();
-  const list = await getJuryCredentials();
-  const matched = list.find((j) => j.username.toLowerCase() === cleanUser);
-  if (!matched) return { jury: null };
-
-  const check = verifyPassword(cleanPass, matched.password);
-  if (!check.valid) return { jury: null };
-
-  if (check.needsRehash) {
-    try {
-      await upsertJuryCredential({
-        id: matched.id,
-        eventSlug: matched.eventSlug,
-        name: matched.name,
-        email: matched.email,
-        username: matched.username,
-        password: cleanPass,
-        specialization: matched.specialization,
-        status: matched.status,
-      });
-    } catch {}
-  }
-
-  if (matched.status === "disabled") return { jury: matched, disabled: true };
-  return { jury: matched };
 }
 
 export async function updateJuryStatus(id: string, status: "active" | "disabled"): Promise<JuryCredentialRecord[]> {
@@ -191,16 +151,15 @@ export async function updateJuryStatus(id: string, status: "active" | "disabled"
       await pool.query(`UPDATE jury_credentials SET status = $1 WHERE id = $2`, [status, id]);
       return await getJuryCredentials();
     } catch (err) {
-      console.error("Postgres updateJuryStatus error:", err);
-      if (IS_PROD) throw err;
+      console.error("Postgres updateJuryStatus fallback:", err);
     }
   }
 
-  const list = readLocalJuriesFile();
+  const list = ensureLocalJuriesFile();
   const item = list.find((j) => j.id === id);
   if (item) {
     item.status = status;
-    writeLocalJuriesFile(list);
+    fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
   }
   return list;
 }
@@ -212,12 +171,11 @@ export async function deleteJuryCredential(id: string): Promise<JuryCredentialRe
       await pool.query(`DELETE FROM jury_credentials WHERE id = $1`, [id]);
       return await getJuryCredentials();
     } catch (err) {
-      console.error("Postgres deleteJuryCredential error:", err);
-      if (IS_PROD) throw err;
+      console.error("Postgres deleteJuryCredential fallback:", err);
     }
   }
 
-  const list = readLocalJuriesFile().filter((j) => j.id !== id);
-  writeLocalJuriesFile(list);
+  const list = ensureLocalJuriesFile().filter((j) => j.id !== id);
+  fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
   return list;
 }

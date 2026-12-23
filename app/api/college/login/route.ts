@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { authenticateCollege } from "@/lib/colleges";
-import { setSessionCookie } from "@/lib/session";
-import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
+import { getCollegeCredentials } from "@/lib/colleges";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
     const { username, password } = await req.json();
     if (!username || !password) {
       return NextResponse.json(
@@ -16,14 +13,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const rl = checkRateLimit({
-      key: `college-login:${ip}:${String(username).trim().toLowerCase()}`,
-      limit: 12,
-      windowMs: 15 * 60 * 1000,
-    });
-    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+    const cleanUser = username.trim().toLowerCase();
+    const cleanPass = password.trim();
 
-    const matched = await authenticateCollege(username, password);
+    const credentials = getCollegeCredentials();
+    const matched = credentials.find(
+      (c) =>
+        (c.username.toLowerCase() === cleanUser ||
+         (c.contactEmail && c.contactEmail.toLowerCase() === cleanUser) ||
+         c.collegeName.toLowerCase() === cleanUser) &&
+        c.password === cleanPass
+    );
+
     if (!matched) {
       return NextResponse.json(
         {
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const res = NextResponse.json({
+    return NextResponse.json({
       success: true,
       college: {
         collegeName: matched.collegeName,
@@ -42,17 +43,6 @@ export async function POST(req: Request) {
         contactEmail: matched.contactEmail,
       },
     });
-    setSessionCookie(
-      res,
-      {
-        role: "college",
-        sub: matched.username,
-        name: matched.collegeName,
-        collegeName: matched.collegeName,
-      },
-      60 * 60 * 24 * 7
-    );
-    return res;
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

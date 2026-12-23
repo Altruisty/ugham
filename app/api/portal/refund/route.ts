@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createRefundRequest, getRefundRequests, getRegistrations } from "@/lib/db";
-import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -11,18 +10,13 @@ function isBeforeRound1Start(eventName: string): boolean {
 }
 
 export async function GET(req: Request) {
-  const auth = requireSession(req);
-  if (auth.error) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
-    const requestedEmail = (searchParams.get("email") || "").trim().toLowerCase();
+    const email = (searchParams.get("email") || "").trim().toLowerCase();
     const all = await getRefundRequests();
-
-    if (auth.session.role === "admin" && !requestedEmail) {
+    if (!email) {
       return NextResponse.json({ success: true, refunds: all });
     }
-
-    const email = auth.session.role === "admin" ? requestedEmail : auth.session.sub;
     const allRegs = await getRegistrations();
     const studentRegIds = new Set(
       allRegs
@@ -43,8 +37,6 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requireSession(req);
-  if (auth.error) return auth.error;
   try {
     const { registrationId, reason, notes, upiId } = await req.json();
     if (!registrationId || !reason || !upiId) {
@@ -66,17 +58,6 @@ export async function POST(req: Request) {
     const reg = allRegs.find((r) => r.id === registrationId);
     if (!reg) {
       return NextResponse.json({ success: false, error: "Registration not found." }, { status: 404 });
-    }
-
-    const caller = auth.session.sub;
-    const isTeamMember =
-      (reg.leader_email || "").toLowerCase() === caller ||
-      (reg.members || []).some((m) => (m.email || "").toLowerCase() === caller);
-    if (auth.session.role !== "admin" && !isTeamMember) {
-      return NextResponse.json(
-        { success: false, error: "Forbidden: you can only raise a refund for your own squad." },
-        { status: 403 }
-      );
     }
 
     if (!isBeforeRound1Start(reg.event_name)) {

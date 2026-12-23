@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import fs from "fs";
+import path from "path";
 import { getRegistrations } from "@/lib/db";
 import {
   createPasswordOtp,
@@ -11,21 +13,25 @@ import {
   sendOtpEmailViaResend,
 } from "@/lib/resendOtp";
 import { getStudentProfile, saveStudentProfile } from "@/lib/studentProfile";
-import { setSessionCookie } from "@/lib/session";
-import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
-import { isValidEmail } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const PROFILES_FILE = path.join(process.cwd(), "data", "student_profiles.json");
+
 async function isEmailAlreadyRegistered(cleanEmail: string): Promise<boolean> {
+  // 1. Check password store (direct signup or previously changed password)
   const existingHash = await getStudentPasswordHash(cleanEmail);
   if (existingHash) return true;
 
+  // 2. Check local student profiles
   try {
-    const existingProfile = await getStudentProfile(cleanEmail);
-    if (existingProfile) return true;
+    if (fs.existsSync(PROFILES_FILE)) {
+      const map = JSON.parse(fs.readFileSync(PROFILES_FILE, "utf-8") || "{}") || {};
+      if (map[cleanEmail]) return true;
+    }
   } catch {}
 
+  // 3. Check registrations (leaders + squad members)
   try {
     const regs = await getRegistrations();
     const inRegs = regs.some(
@@ -42,13 +48,9 @@ async function isEmailAlreadyRegistered(cleanEmail: string): Promise<boolean> {
 
 export async function GET(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const rl = checkRateLimit({ key: `signup-check:${ip}`, limit: 30, windowMs: 60 * 1000 });
-    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
     const { searchParams } = new URL(req.url);
     const cleanEmail = (searchParams.get("email") || "").trim().toLowerCase();
-    if (!isValidEmail(cleanEmail)) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return NextResponse.json({ success: true, exists: false });
     }
     const exists = await isEmailAlreadyRegistered(cleanEmail);
@@ -60,24 +62,16 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
     const body = await req.json();
     const { action, name, email, password, otp } = body;
     const cleanEmail = String(email || "").trim().toLowerCase();
     const cleanName = String(name || "").trim();
 
-    if (!isValidEmail(cleanEmail)) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return NextResponse.json({ success: false, error: "Please enter a valid email address." }, { status: 400 });
     }
 
     if (action === "send-otp") {
-      const rl = checkRateLimit({
-        key: `signup-otp:${ip}:${cleanEmail}`,
-        limit: 5,
-        windowMs: 15 * 60 * 1000,
-      });
-      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
       if (!cleanName) {
         return NextResponse.json({ success: false, error: "Full name is required." }, { status: 400 });
       }
@@ -85,6 +79,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: "Password must be at least 6 characters." }, { status: 400 });
       }
 
+      // Block duplicate emails server-side before issuing OTP
       const alreadyExists = await isEmailAlreadyRegistered(cleanEmail);
       if (alreadyExists) {
         return NextResponse.json(
@@ -119,13 +114,6 @@ export async function POST(req: Request) {
     }
 
     if (action === "verify-and-create") {
-      const rl = checkRateLimit({
-        key: `signup-verify:${ip}:${cleanEmail}`,
-        limit: 10,
-        windowMs: 15 * 60 * 1000,
-      });
-      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
       if (!cleanName || !password || String(password).trim().length < 6 || !otp) {
         return NextResponse.json(
           { success: false, error: "Name, password (min 6 chars), and 6-digit OTP are required." },
@@ -171,13 +159,14 @@ export async function POST(req: Request) {
         // best-effort profile creation
       }
 
+      // Send Account Credentials email using the exact clean OTP template style via Resend API
       await sendCredentialsEmailViaResend({
         toEmail: cleanEmail,
         name: cleanName,
         password: cleanPass,
       });
 
-      const res = NextResponse.json({
+      return NextResponse.json({
         success: true,
         user: {
           name: cleanName,
@@ -186,8 +175,6 @@ export async function POST(req: Request) {
         },
         message: "Account verified! Redirecting to your dashboard...",
       });
-      setSessionCookie(res, { role: "participant", sub: cleanEmail, name: cleanName });
-      return res;
     }
 
     return NextResponse.json({ success: false, error: "Invalid signup action." }, { status: 400 });

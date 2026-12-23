@@ -8,13 +8,10 @@ import {
   getBrevoDispatchesAsync,
 } from "@/lib/email";
 import { RegistrationRecord } from "@/lib/db";
-import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
-  const auth = requireRole(req, ["admin"]);
-  if (auth.error) return auth.error;
+export async function GET() {
   try {
     const result = await verifySmtpConnection();
 
@@ -86,8 +83,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requireRole(req, ["admin"]);
-  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const recipient = (body.recipientEmail || body.to || body.email || "").trim();

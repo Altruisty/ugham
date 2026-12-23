@@ -1239,7 +1239,6 @@ export default function MyAdminPage() {
   };
 
   const handleLogout = () => {
-    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     sessionStorage.removeItem("ugham_admin_auth");
     setIsAuthenticated(false);
     setPasswordInput("");

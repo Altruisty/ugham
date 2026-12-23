@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
 import { getEventDisplayName, getRegistrations, updateTeamStatus } from "@/lib/db";
 import { sendMail, logBrevoDispatch } from "@/lib/email";
-import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const auth = requireRole(req, ["admin"]);
-  if (auth.error) return auth.error;
   try {
     const { teamId } = await req.json();
     if (!teamId) {

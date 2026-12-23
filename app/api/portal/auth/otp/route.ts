@@ -8,31 +8,20 @@ import {
 } from "@/lib/authStore";
 import { getStudentProfile } from "@/lib/studentProfile";
 import { sendOtpEmailViaResend } from "@/lib/resendOtp";
-import { requireSession } from "@/lib/session";
-import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
-import { isValidEmail } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
     const body = await req.json();
     const { action, email, otp, newPassword } = body;
     const cleanEmail = String(email || "").trim().toLowerCase();
 
-    if (!isValidEmail(cleanEmail)) {
+    if (!cleanEmail || !cleanEmail.includes("@")) {
       return NextResponse.json({ success: false, error: "Valid registered email address is required." }, { status: 400 });
     }
 
     if (action === "send") {
-      const rl = checkRateLimit({
-        key: `otp-send:${ip}:${cleanEmail}`,
-        limit: 5,
-        windowMs: 15 * 60 * 1000,
-      });
-      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
       const [existingHash, existingProfile, allRegs] = await Promise.all([
         getStudentPasswordHash(cleanEmail),
         getStudentProfile(cleanEmail),
@@ -72,13 +61,6 @@ export async function POST(req: Request) {
     }
 
     if (action === "verify") {
-      const rl = checkRateLimit({
-        key: `otp-verify:${ip}:${cleanEmail}`,
-        limit: 10,
-        windowMs: 15 * 60 * 1000,
-      });
-      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
       if (!otp) {
         return NextResponse.json({ success: false, error: "Please enter the 6-digit OTP." }, { status: 400 });
       }
@@ -90,13 +72,6 @@ export async function POST(req: Request) {
     }
 
     if (action === "reset") {
-      const rl = checkRateLimit({
-        key: `otp-reset:${ip}:${cleanEmail}`,
-        limit: 10,
-        windowMs: 15 * 60 * 1000,
-      });
-      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
-
       if (!otp || !newPassword || String(newPassword).trim().length < 6) {
         return NextResponse.json(
           { success: false, error: "Valid OTP and new password (at least 6 characters) are required." },
@@ -115,15 +90,6 @@ export async function POST(req: Request) {
     }
 
     if (action === "change-direct") {
-      // Strictly require authenticated session matching the target account (or admin)
-      const auth = requireSession(req);
-      if (auth.error) return auth.error;
-      if (auth.session.role !== "admin" && auth.session.sub !== cleanEmail) {
-        return NextResponse.json(
-          { success: false, error: "Forbidden: you can only change your own password." },
-          { status: 403 }
-        );
-      }
       if (!newPassword || String(newPassword).trim().length < 6) {
         return NextResponse.json(
           { success: false, error: "New password must be at least 6 characters." },

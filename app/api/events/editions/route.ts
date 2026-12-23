@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getEventEditions, upsertEventEdition, updateEditionStatus, EventEditionRecord } from "@/lib/editions";
-import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +13,6 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = requireRole(req, ["admin"]);
-  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const {
@@ -79,8 +76,6 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireRole(req, ["admin"]);
-  if (auth.error) return auth.error;
   try {
     const { slug, status, registrationClosed } = await req.json();
     if (!slug || (status === undefined && typeof registrationClosed !== "boolean")) {

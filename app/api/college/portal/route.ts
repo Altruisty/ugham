@@ -1,36 +1,18 @@
 import { NextResponse } from "next/server";
 import { getRegistrations } from "@/lib/db";
 import { getStudentProfilesByEmails } from "@/lib/studentProfile";
-import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const auth = requireRole(req, ["college", "admin"]);
-  if (auth.error) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
-    const requestedCollege = searchParams.get("collegeName") || "";
-    const collegeName =
-      auth.session.role === "college"
-        ? auth.session.collegeName || ""
-        : requestedCollege;
+    const collegeName = searchParams.get("collegeName") || "";
 
     if (!collegeName.trim()) {
       return NextResponse.json(
         { success: false, error: "collegeName query parameter is required" },
         { status: 400 }
-      );
-    }
-
-    if (
-      auth.session.role === "college" &&
-      requestedCollege.trim() &&
-      requestedCollege.trim().toLowerCase() !== collegeName.trim().toLowerCase()
-    ) {
-      return NextResponse.json(
-        { success: false, error: "Forbidden: you can only view your own college portal." },
-        { status: 403 }
       );
     }
 
