@@ -1,17 +1,16 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { safeCompare } from "@/lib/password";
+import { setSessionCookie } from "@/lib/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
-function safeCompare(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `admin-login:${ip}`, limit: 10, windowMs: 15 * 60 * 1000 });
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
     const body = await req.json().catch(() => ({}));
     const submitted = typeof body.password === "string" ? body.password.trim() : "";
 
@@ -44,7 +43,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: true });
+    const res = NextResponse.json({ success: true });
+    setSessionCookie(res, { role: "admin", sub: "admin", name: "UGHAM Admin" }, 60 * 60 * 12);
+    return res;
   } catch {
     return NextResponse.json(
       { success: false, error: "Authentication check failed." },

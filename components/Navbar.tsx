@@ -174,6 +174,7 @@ export default function Navbar() {
   };
 
   const handleLogout = () => {
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     sessionStorage.removeItem("ugham_portal_user");
     sessionStorage.removeItem("ugham_admin_auth");
     setPortalUser(null);

@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRegistrations } from "@/lib/db";
 import { getStudentPasswordHash, verifyStudentPassword } from "@/lib/authStore";
 import { getStudentProfile } from "@/lib/studentProfile";
+import { safeCompare } from "@/lib/password";
+import { setSessionCookie } from "@/lib/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
     const body = await req.json();
     const username = (body.username || "").trim();
     const password = (body.password || "").trim();
@@ -17,6 +21,13 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const rl = checkRateLimit({
+      key: `portal-login:${ip}:${username.toLowerCase()}`,
+      limit: 12,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
 
     // 1. Check Administrator Access via server-configured environment credentials
     const configuredAdminKeys = [
@@ -32,16 +43,20 @@ export async function POST(req: NextRequest) {
       (process.env.EMAIL_REPLY_TO || "").trim().toLowerCase(),
     ].filter(Boolean);
 
-    if (
-      configuredAdminKeys.includes(password) &&
-      (adminUsernames.includes(username.toLowerCase()) || configuredAdminKeys.includes(username))
-    ) {
-      return NextResponse.json({
+    const passwordMatchesAdmin = configuredAdminKeys.some((k) => safeCompare(password, k));
+    const userMatchesAdmin =
+      adminUsernames.includes(username.toLowerCase()) ||
+      configuredAdminKeys.some((k) => safeCompare(username, k));
+
+    if (passwordMatchesAdmin && userMatchesAdmin) {
+      const res = NextResponse.json({
         success: true,
         role: "admin",
         redirectUrl: "/myadmin",
         message: "Executive Desk Authentication Successful",
       });
+      setSessionCookie(res, { role: "admin", sub: "admin", name: "UGHAM Admin" }, 60 * 60 * 12);
+      return res;
     }
 
     // 2. Check Participant Access
@@ -53,13 +68,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if student has set a custom password (signed up directly or reset password)
     const [existingHash, existingProfile] = await Promise.all([
       getStudentPasswordHash(email),
       getStudentProfile(email),
     ]);
 
-    // Validate custom password (once set, default UGHAM2026 is permanently rejected!)
     const passCheck = await verifyStudentPassword(email, password);
     if (!passCheck.valid) {
       return NextResponse.json(
@@ -73,50 +86,48 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Query registrations from PostgreSQL / fallback memory store
     const allRegistrations = await getRegistrations();
-
-    // Find all registrations associated with this email (leader or member)
     const userRegistrations = allRegistrations.filter((reg: any) => {
       const isLeader = reg.leader_email?.toLowerCase() === email;
-      const isMember = Array.isArray(reg.members) && reg.members.some(
-        (m: any) => m.email?.toLowerCase() === email
-      );
+      const isMember =
+        Array.isArray(reg.members) &&
+        reg.members.some((m: any) => m.email?.toLowerCase() === email);
       return isLeader || isMember;
     });
 
-    // Allow standalone signed-up users (with password or profile record) into the portal directly
     if (userRegistrations.length === 0) {
       if (existingHash || existingProfile) {
-        return NextResponse.json({
+        const displayName = existingProfile?.name || email.split("@")[0];
+        const res = NextResponse.json({
           success: true,
           role: "participant",
           needsPasswordChange: false,
           redirectUrl: "/portal",
           user: {
             email,
-            name: existingProfile?.name || email.split("@")[0],
+            name: displayName,
             college: existingProfile?.college || "",
             department: existingProfile?.department || "",
             yearOfStudy: existingProfile?.yearOfStudy || "",
             registrations: [],
           },
         });
+        setSessionCookie(res, { role: "participant", sub: email, name: displayName });
+        return res;
       }
 
-      // Brand-new unregistered user with neither signup account nor event registration
       return NextResponse.json(
         {
           success: false,
           notRegistered: true,
           error: "Kindly register or sign up to access the portal.",
-          message: "No account or squad registration was found for this email. Click Create Student Account (Sign Up) to enter right away, or register a squad.",
+          message:
+            "No account or squad registration was found for this email. Click Create Student Account (Sign Up) to enter right away, or register a squad.",
         },
         { status: 404 }
       );
     }
 
-    // Extract student name & details (prefer updated profile values when present)
     const firstReg = userRegistrations[0];
     const memberObj = (firstReg.members || []).find((m: any) => m.email?.toLowerCase() === email);
     const studentName = existingProfile?.name || memberObj?.name || firstReg.leader_name || email.split("@")[0];
@@ -124,7 +135,7 @@ export async function POST(req: NextRequest) {
     const department = existingProfile?.department || firstReg.department || "";
     const yearOfStudy = existingProfile?.yearOfStudy || firstReg.year_of_study || "";
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       role: "participant",
       needsPasswordChange: existingHash ? false : passCheck.isDefault,
@@ -138,6 +149,8 @@ export async function POST(req: NextRequest) {
         registrations: userRegistrations,
       },
     });
+    setSessionCookie(res, { role: "participant", sub: email, name: studentName, collegeName });
+    return res;
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || "Failed to process login" },

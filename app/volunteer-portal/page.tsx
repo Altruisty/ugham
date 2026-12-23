@@ -228,6 +228,7 @@ export default function VolunteerPortalPage() {
   };
 
   const handleLogout = () => {
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     stopCamera();
     sessionStorage.removeItem("ugham_volunteer_session");
     router.replace("/volunteer-login");

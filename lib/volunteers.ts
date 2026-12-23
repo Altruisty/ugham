@@ -1,9 +1,11 @@
 import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { hashPassword, verifyPassword, isScryptHash } from "./password";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const VOLUNTEERS_FILE = path.join(DATA_DIR, "volunteer_credentials.json");
+const IS_PROD = process.env.NODE_ENV === "production";
 
 export interface VolunteerCredentialRecord {
   id: string;
@@ -17,20 +19,23 @@ export interface VolunteerCredentialRecord {
   createdAt: string;
 }
 
-function ensureLocalVolunteersFile(): VolunteerCredentialRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(VOLUNTEERS_FILE)) {
-    fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify([], null, 2), "utf-8");
-    return [];
-  }
+function readLocalVolunteersFile(): VolunteerCredentialRecord[] {
+  if (IS_PROD) return [];
   try {
+    if (!fs.existsSync(VOLUNTEERS_FILE)) return [];
     const raw = JSON.parse(fs.readFileSync(VOLUNTEERS_FILE, "utf-8"));
     return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
   }
+}
+
+function writeLocalVolunteersFile(list: VolunteerCredentialRecord[]): void {
+  if (IS_PROD) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  } catch {}
 }
 
 async function initVolunteersTable() {
@@ -45,12 +50,13 @@ async function initVolunteersTable() {
           name VARCHAR(150) NOT NULL,
           email VARCHAR(180) NOT NULL DEFAULT '',
           username VARCHAR(120) NOT NULL UNIQUE,
-          password VARCHAR(160) NOT NULL,
+          password TEXT NOT NULL,
           role_label VARCHAR(120) NOT NULL DEFAULT 'Registration & Check-In Desk',
           status VARCHAR(30) NOT NULL DEFAULT 'active',
           created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
       `);
+      await client.query(`ALTER TABLE volunteer_credentials ALTER COLUMN password TYPE TEXT;`);
     } finally {
       client.release();
     }
@@ -74,10 +80,11 @@ export async function getVolunteerCredentials(): Promise<VolunteerCredentialReco
         createdAt: new Date(r.created_at).toISOString(),
       }));
     } catch (err) {
-      console.error("Postgres getVolunteerCredentials fallback:", err);
+      console.error("Postgres getVolunteerCredentials error:", err);
+      if (IS_PROD) throw err;
     }
   }
-  return ensureLocalVolunteersFile();
+  return readLocalVolunteersFile();
 }
 
 export async function upsertVolunteerCredential(input: {
@@ -90,13 +97,16 @@ export async function upsertVolunteerCredential(input: {
   roleLabel?: string;
   status?: "active" | "disabled";
 }): Promise<VolunteerCredentialRecord[]> {
+  const rawPass = input.password.trim();
+  const storedPassword = isScryptHash(rawPass) ? rawPass : hashPassword(rawPass);
+
   const rec: VolunteerCredentialRecord = {
     id: input.id || `VOL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
     eventSlug: input.eventSlug.trim(),
     name: input.name.trim(),
     email: (input.email || "").trim(),
     username: input.username.trim().toLowerCase(),
-    password: input.password.trim(),
+    password: storedPassword,
     roleLabel: (input.roleLabel || "Registration & Check-In Desk").trim(),
     status: input.status === "disabled" ? "disabled" : "active",
     createdAt: new Date().toISOString(),
@@ -119,15 +129,16 @@ export async function upsertVolunteerCredential(input: {
       );
       return await getVolunteerCredentials();
     } catch (err) {
-      console.error("Postgres upsertVolunteerCredential fallback:", err);
+      console.error("Postgres upsertVolunteerCredential error:", err);
+      if (IS_PROD) throw err;
     }
   }
 
-  const list = ensureLocalVolunteersFile();
+  const list = readLocalVolunteersFile();
   const idx = list.findIndex((v) => v.id === rec.id || v.username === rec.username);
   if (idx >= 0) list[idx] = { ...list[idx], ...rec, id: list[idx].id };
   else list.unshift(rec);
-  fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  writeLocalVolunteersFile(list);
   return list;
 }
 
@@ -138,14 +149,15 @@ export async function toggleVolunteerStatus(id: string, status: "active" | "disa
       await pool.query(`UPDATE volunteer_credentials SET status=$1 WHERE id=$2`, [status, id]);
       return await getVolunteerCredentials();
     } catch (err) {
-      console.error("Postgres toggleVolunteerStatus fallback:", err);
+      console.error("Postgres toggleVolunteerStatus error:", err);
+      if (IS_PROD) throw err;
     }
   }
-  const list = ensureLocalVolunteersFile();
+  const list = readLocalVolunteersFile();
   const idx = list.findIndex((v) => v.id === id);
   if (idx >= 0) {
     list[idx].status = status;
-    fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+    writeLocalVolunteersFile(list);
   }
   return list;
 }
@@ -157,18 +169,39 @@ export async function deleteVolunteerCredential(id: string): Promise<VolunteerCr
       await pool.query(`DELETE FROM volunteer_credentials WHERE id=$1`, [id]);
       return await getVolunteerCredentials();
     } catch (err) {
-      console.error("Postgres deleteVolunteerCredential fallback:", err);
+      console.error("Postgres deleteVolunteerCredential error:", err);
+      if (IS_PROD) throw err;
     }
   }
-  const list = ensureLocalVolunteersFile().filter((v) => v.id !== id);
-  fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  const list = readLocalVolunteersFile().filter((v) => v.id !== id);
+  writeLocalVolunteersFile(list);
   return list;
 }
 
 export async function authenticateVolunteer(username: string, password: string): Promise<VolunteerCredentialRecord | null> {
   const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
   const list = await getVolunteerCredentials();
-  const matched = list.find((v) => v.username.toLowerCase() === cleanUser && v.password === password.trim());
+  const matched = list.find((v) => v.username.toLowerCase() === cleanUser);
   if (!matched || matched.status !== "active") return null;
+
+  const check = verifyPassword(cleanPass, matched.password);
+  if (!check.valid) return null;
+
+  if (check.needsRehash) {
+    try {
+      await upsertVolunteerCredential({
+        id: matched.id,
+        eventSlug: matched.eventSlug,
+        name: matched.name,
+        email: matched.email,
+        username: matched.username,
+        password: cleanPass,
+        roleLabel: matched.roleLabel,
+        status: matched.status,
+      });
+    } catch {}
+  }
+
   return matched;
 }

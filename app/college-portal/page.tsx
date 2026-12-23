@@ -81,6 +81,7 @@ export default function CollegePortalPage() {
   }, [router]);
 
   const handleLogout = () => {
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     sessionStorage.removeItem("ugham_college_user");
     router.push("/college-login");
   };

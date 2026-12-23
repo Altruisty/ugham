@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getJuryCredentials } from "@/lib/juries";
+import { authenticateJury } from "@/lib/juries";
 import { getRegistrations } from "@/lib/db";
+import { setSessionCookie } from "@/lib/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
     const body = await req.json();
     const username = String(body?.username || "").trim().toLowerCase();
     const password = String(body?.password || "").trim();
@@ -17,10 +20,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const juries = await getJuryCredentials();
-    const match = juries.find(
-      (j) => j.username.toLowerCase() === username && j.password === password
-    );
+    const rl = checkRateLimit({
+      key: `jury-login:${ip}:${username}`,
+      limit: 12,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
+    const { jury: match, disabled } = await authenticateJury(username, password);
 
     if (!match) {
       return NextResponse.json(
@@ -29,7 +36,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (match.status === "disabled") {
+    if (disabled) {
       return NextResponse.json(
         { success: false, error: "This jury credential is currently disabled by Ugham Admin." },
         { status: 403 }
@@ -53,7 +60,7 @@ export async function POST(req: NextRequest) {
       return ev === evTarget;
     });
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       jury: {
         id: match.id,
@@ -65,6 +72,12 @@ export async function POST(req: NextRequest) {
       },
       teams,
     });
+    setSessionCookie(
+      res,
+      { role: "jury", sub: match.username, name: match.name, eventSlug: match.eventSlug },
+      60 * 60 * 24
+    );
+    return res;
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
