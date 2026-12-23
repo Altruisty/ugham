@@ -6504,6 +6504,15 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   grid-template-columns: 350px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.unstop-layout-grid > div {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .unstop-card {
@@ -6512,6 +6521,11 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   border: 1px solid #e2e8f0;
   padding: 24px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
 }
 
 .unstop-card-title {
@@ -6649,11 +6663,17 @@ div:not(#registration-form):has(+ .cta-contact-strip),
   }
 
   .unstop-layout-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .unstop-card {
+    padding: 16px;
+    overflow: hidden;
   }
 
   .unstop-mini-rounds {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

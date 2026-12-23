@@ -2662,14 +2662,18 @@ export default function MyAdminPage() {
                     background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
                     border: "1.5px solid #cbd5e1",
                     borderRadius: "24px",
-                    padding: "28px 30px",
+                    padding: "clamp(16px, 4vw, 28px)",
                     marginBottom: "30px",
                     boxShadow: "0 10px 30px rgba(15, 23, 42, 0.04)",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
+                    overflow: "hidden",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "18px" }}>
-                    <div>
-                      <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "21px", fontWeight: 900, color: "#0f172a" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "18px", minWidth: 0 }}>
+                    <div style={{ minWidth: 0, maxWidth: "100%" }}>
+                      <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "clamp(18px, 4vw, 21px)", fontWeight: 900, color: "#0f172a", overflowWrap: "anywhere" }}>
                         Current Events WhatsApp Community Links
                       </div>
                       <div style={{ fontSize: "13.5px", color: "#64748b", marginTop: "3px" }}>
@@ -2683,7 +2687,7 @@ export default function MyAdminPage() {
                     )}
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "16px", minWidth: 0 }}>
                     {editions
                       .filter((ed) => ed.status === "active")
                       .map((ed) => {
@@ -2693,13 +2697,16 @@ export default function MyAdminPage() {
                           <div
                             key={ed.slug}
                             style={{
-                              padding: "20px",
+                              padding: "clamp(14px, 3.5vw, 20px)",
                               borderRadius: "16px",
                               background: "#ffffff",
                               border: isHpEd ? "1.5px solid #bfdbfe" : "1.5px solid #e9d5ff",
                               display: "flex",
                               flexDirection: "column",
                               gap: "12px",
+                              minWidth: 0,
+                              maxWidth: "100%",
+                              boxSizing: "border-box",
                             }}
                           >
                             <div>
@@ -2710,7 +2717,7 @@ export default function MyAdminPage() {
                                 {ed.title.replace(/^(HackPick|ShePitch)\s*/i, "").trim() || ed.title}
                               </div>
                             </div>
-                            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", minWidth: 0 }}>
                               <input
                                 type="url"
                                 placeholder="https://chat.whatsapp.com/..."
@@ -2722,8 +2729,10 @@ export default function MyAdminPage() {
                                   }))
                                 }
                                 style={{
-                                  flex: 1,
-                                  minWidth: "200px",
+                                  flex: "1 1 180px",
+                                  minWidth: 0,
+                                  width: "100%",
+                                  boxSizing: "border-box",
                                   height: "46px",
                                   padding: "0 14px",
                                   borderRadius: "10px",

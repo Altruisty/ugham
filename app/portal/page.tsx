@@ -643,24 +643,6 @@ export default function ParticipantPortalPage() {
                 {/* Left: Student Identity, CTA & Metrics */}
                 <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "22px" }}>
                   <div>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "5px 13px",
-                        borderRadius: "999px",
-                        background: "rgba(192, 38, 211, 0.2)",
-                        border: "1px solid rgba(217, 70, 239, 0.4)",
-                        color: "#f0abfc",
-                        fontSize: "11px",
-                        fontWeight: 800,
-                        letterSpacing: "0.7px",
-                        marginBottom: "14px",
-                      }}
-                    >
-                      VERIFIED STUDENT PORTAL
-                    </span>
                     <h1 style={{ fontSize: "clamp(26px, 4vw, 38px)", fontWeight: 900, margin: "0 0 10px 0", lineHeight: 1.15 }}>
                       Welcome, {user.name}
                     </h1>
@@ -771,65 +753,148 @@ export default function ParticipantPortalPage() {
                     if (spotlightReg) {
                       const evTitle = getEventDisplayTitle(spotlightReg.event_name, editions);
                       const isHpEv = evTitle.toLowerCase().includes("hackpick");
+                      const publishedStatus = (spotlightReg as any).round_published
+                        ? (spotlightReg as any).published_round_status || spotlightReg.round_status
+                        : "";
+                      const statusDisplay = publishedStatus || spotlightReg.round_status || "Round 1 — Evaluation Pending";
+                      const statusLower = String(statusDisplay).toLowerCase();
+                      const isNotSelected = statusLower.includes("not selected") || statusLower.includes("reject");
+                      const isSelected =
+                        !isNotSelected &&
+                        (statusLower.includes("selected") ||
+                          statusLower.includes("round 2") ||
+                          statusLower.includes("round 3") ||
+                          statusLower.includes("finale") ||
+                          statusLower.includes("winner"));
+                      const statusBadgeColor = isNotSelected
+                        ? "#fca5a5"
+                        : isSelected
+                        ? "#86efac"
+                        : "#fde68a";
+                      const statusBadgeBg = isNotSelected
+                        ? "rgba(239, 68, 68, 0.18)"
+                        : isSelected
+                        ? "rgba(34, 197, 94, 0.18)"
+                        : "rgba(245, 158, 11, 0.18)";
+                      const statusLabel = isNotSelected
+                        ? "Not Selected"
+                        : isSelected
+                        ? "Selected / Shortlisted"
+                        : "Under Review";
                       return (
-                        <div
-                          style={{
-                            padding: "16px 18px",
-                            borderRadius: "16px",
-                            background: "rgba(255, 255, 255, 0.08)",
-                            border: isHpEv
-                              ? "1.5px solid rgba(96, 165, 250, 0.4)"
-                              : "1.5px solid rgba(244, 114, 182, 0.4)",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "12px",
-                          }}
-                        >
-                          <div>
-                            <span
-                              style={{
-                                fontSize: "10px",
-                                fontWeight: 800,
-                                letterSpacing: "0.08em",
-                                textTransform: "uppercase",
-                                color: isHpEv ? "#93c5fd" : "#f9a8d4",
-                                display: "block",
-                                marginBottom: "4px",
-                              }}
-                            >
-                              Current Enrolled Event • {spotlightReg.round_status || "Round 1 Active"}
-                            </span>
-                            <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>
-                              {evTitle}
-                            </strong>
-                            <span style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
-                              Squad: <strong style={{ color: "#ffffff" }}>{spotlightReg.team_name}</strong> • {spotlightReg.domain}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedEventId(spotlightReg.id);
-                              setEventSubTab("rounds");
-                              setShowRoundsPanel(true);
-                              switchPortalTab("my-events");
-                            }}
+                        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                          <div
                             style={{
-                              padding: "10px 16px",
-                              borderRadius: "10px",
-                              background: isHpEv ? "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)" : LOGO_GRADIENT,
-                              border: "none",
-                              color: "#ffffff",
-                              fontSize: "12.5px",
-                              fontWeight: 800,
-                              cursor: "pointer",
-                              whiteSpace: "nowrap",
+                              padding: "16px 18px",
+                              borderRadius: "16px",
+                              background: "rgba(255, 255, 255, 0.08)",
+                              border: isHpEv
+                                ? "1.5px solid rgba(96, 165, 250, 0.4)"
+                                : "1.5px solid rgba(244, 114, 182, 0.4)",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: "12px",
                             }}
                           >
-                            Open Rounds Page →
-                          </button>
+                            <div>
+                              <span
+                                style={{
+                                  fontSize: "10px",
+                                  fontWeight: 800,
+                                  letterSpacing: "0.08em",
+                                  textTransform: "uppercase",
+                                  color: isHpEv ? "#93c5fd" : "#f9a8d4",
+                                  display: "block",
+                                  marginBottom: "4px",
+                                }}
+                              >
+                                Current Enrolled Event • {spotlightReg.round_status || "Round 1 Active"}
+                              </span>
+                              <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>
+                                {evTitle}
+                              </strong>
+                              <span style={{ fontSize: "12.5px", color: "#cbd5e1" }}>
+                                Squad: <strong style={{ color: "#ffffff" }}>{spotlightReg.team_name}</strong> • {spotlightReg.domain}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEventId(spotlightReg.id);
+                                setEventSubTab("rounds");
+                                setShowRoundsPanel(true);
+                                switchPortalTab("my-events");
+                              }}
+                              style={{
+                                padding: "10px 16px",
+                                borderRadius: "10px",
+                                background: isHpEv ? "linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)" : LOGO_GRADIENT,
+                                border: "none",
+                                color: "#ffffff",
+                                fontSize: "12.5px",
+                                fontWeight: 800,
+                                cursor: "pointer",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              Open Rounds Page →
+                            </button>
+                          </div>
+
+                          {/* Current Round Update Status Box */}
+                          <div
+                            style={{
+                              padding: "14px 18px",
+                              borderRadius: "14px",
+                              background: "rgba(15, 23, 42, 0.42)",
+                              border: `1.5px solid ${statusBadgeBg.replace("0.18", "0.55")}`,
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: "10px",
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <span
+                                style={{
+                                  fontSize: "10px",
+                                  fontWeight: 800,
+                                  letterSpacing: "0.08em",
+                                  textTransform: "uppercase",
+                                  color: "#cbd5e1",
+                                  display: "block",
+                                  marginBottom: "3px",
+                                }}
+                              >
+                                Current Round Update
+                              </span>
+                              <strong style={{ fontSize: "14.5px", color: "#ffffff", display: "block" }}>
+                                {statusDisplay}
+                              </strong>
+                              {spotlightReg.jury_feedback && (
+                                <span style={{ fontSize: "12px", color: "#cbd5e1", display: "block", marginTop: "3px" }}>
+                                  Feedback: {spotlightReg.jury_feedback}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              style={{
+                                padding: "6px 12px",
+                                borderRadius: "999px",
+                                background: statusBadgeBg,
+                                color: statusBadgeColor,
+                                border: `1px solid ${statusBadgeColor}55`,
+                                fontSize: "11.5px",
+                                fontWeight: 800,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
                         </div>
                       );
                     }
@@ -1696,7 +1761,7 @@ export default function ParticipantPortalPage() {
                                 color: showJoinTeamForm ? "#ffffff" : "#0f172a",
                               }}
                             >
-                              Member Status
+                              Invite Member
                             </button>
                             <button
                               type="button"
@@ -4050,7 +4115,7 @@ export default function ParticipantPortalPage() {
               Join a Team via Team Code
             </h3>
             <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 18px", lineHeight: 1.5 }}>
-              Enter the Team Code shared by your squad leader. Your request will appear inside their <strong>Member Status → Invitations to Accept</strong> tab.
+              Enter the Team Code shared by your squad leader. Your request will appear inside their <strong>Invite Member → Invitations to Accept</strong> tab.
             </p>
 
             {standaloneFeedback && (
