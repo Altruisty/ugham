@@ -69,6 +69,7 @@ export interface StudentProfileData {
 }
 
 function ensureLocalProfilesFile(): Record<string, StudentProfileData> {
+  if (process.env.NODE_ENV === "production") return {};
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -178,8 +179,12 @@ export async function saveStudentProfile(data: StudentProfileData): Promise<Stud
     }
   }
 
-  const map = ensureLocalProfilesFile();
-  map[key] = normalized;
-  fs.writeFileSync(PROFILES_FILE, JSON.stringify(map, null, 2), "utf-8");
+  if (process.env.NODE_ENV !== "production") {
+    const map = ensureLocalProfilesFile();
+    map[key] = normalized;
+    try {
+      fs.writeFileSync(PROFILES_FILE, JSON.stringify(map, null, 2), "utf-8");
+    } catch {}
+  }
   return normalized;
 }

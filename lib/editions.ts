@@ -440,6 +440,7 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
 ];
 
 function ensureLocalEditionsFile(): EventEditionRecord[] {
+  if (process.env.NODE_ENV === "production") return DEFAULT_EDITIONS;
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -686,14 +687,18 @@ export async function upsertEventEdition(ed: EventEditionRecord): Promise<EventE
     }
   }
 
-  const list = ensureLocalEditionsFile();
-  const idx = list.findIndex((item) => item.slug === ed.slug);
-  if (idx >= 0) {
-    list[idx] = ed;
-  } else {
-    list.unshift(ed);
+  if (process.env.NODE_ENV !== "production") {
+    const list = ensureLocalEditionsFile();
+    const idx = list.findIndex((item) => item.slug === ed.slug);
+    if (idx >= 0) {
+      list[idx] = ed;
+    } else {
+      list.unshift(ed);
+    }
+    try {
+      fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
+    } catch {}
   }
-  fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
   return getEventEditions();
 }
 
@@ -713,15 +718,20 @@ export async function updateEditionStatus(
       }
     } catch (err) {
       console.error("Postgres updateEditionStatus error:", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
   }
 
-  const list = ensureLocalEditionsFile();
-  const item = list.find((ed) => ed.slug === slug);
-  if (item) {
-    if (status !== undefined) item.status = status;
-    if (typeof registrationClosed === "boolean") item.registrationClosed = registrationClosed;
-    fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  if (process.env.NODE_ENV !== "production") {
+    const list = ensureLocalEditionsFile();
+    const item = list.find((ed) => ed.slug === slug);
+    if (item) {
+      if (status !== undefined) item.status = status;
+      if (typeof registrationClosed === "boolean") item.registrationClosed = registrationClosed;
+      try {
+        fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
+      } catch {}
+    }
   }
   return getEventEditions();
 }

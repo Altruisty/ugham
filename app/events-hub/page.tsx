@@ -95,10 +95,21 @@ export default function EventsHubPage() {
       .finally(() => setLoadedEditions(true));
 
     fetchCounts();
-    const poll = setInterval(fetchCounts, 15000);
+    const poll = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchCounts();
+    }, 20000);
+
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchCounts();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("ugham_auth_change", syncAuth);
     };
   }, []);

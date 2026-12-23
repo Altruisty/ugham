@@ -25,12 +25,14 @@ const PG_COOLDOWN_MS = 30_000;
 
 function createSharedPool(): Pool | null {
   if (!connectionString) return null;
+  const maxPool = Math.min(10, Math.max(1, Number(process.env.PG_POOL_MAX) || 3));
+  const rejectUnauthorized = process.env.PG_SSL_REJECT_UNAUTHORIZED === "true";
   const created = new Pool({
     connectionString,
     ssl: {
-      rejectUnauthorized: false,
+      rejectUnauthorized,
     },
-    max: 10,
+    max: maxPool,
     min: 0,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 4_000,

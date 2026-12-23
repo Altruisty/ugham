@@ -2,16 +2,28 @@ import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
 
+const IS_PROD = process.env.NODE_ENV === "production";
+
+function safeWriteLocalFile(filePath: string, data: string): void {
+  if (IS_PROD) return;
+  try {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(filePath, data, "utf-8");
+  } catch {}
+}
+
 // Local fallback file path when DATABASE_URL is not yet configured
 const DATA_DIR = path.join(process.cwd(), "data");
 const FALLBACK_FILE = path.join(DATA_DIR, "registrations.json");
 
 function ensureLocalFallback() {
+  if (IS_PROD) return;
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(FALLBACK_FILE)) {
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify([]), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify([]));
   }
 }
 
@@ -599,7 +611,7 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
   } else {
     list.unshift(normalized);
   }
-  fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(list, null, 2));
 }
 
 export async function getRegistrations(): Promise<RegistrationRecord[]> {
@@ -707,7 +719,7 @@ export async function updateEmailStatus(
   const item = list.find((r) => r.id === id);
   if (item) {
     item.email_status = status;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 }
 
@@ -796,7 +808,7 @@ export async function updateTeamStatus(
     if (updates.round_published !== undefined) item.round_published = updates.round_published;
     if (updates.published_round_status !== undefined) item.published_round_status = updates.published_round_status;
     if (updates.presentation_schedule !== undefined) item.presentation_schedule = updates.presentation_schedule;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 }
 
@@ -871,7 +883,7 @@ export async function saveRoundSubmission(
     list[idx].round_submissions = updatedSubmissions;
     list[idx].domain = nextDomain;
     if (nextProblem) list[idx].problem_statement = nextProblem;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 
   return normalizeRegistrationRecord({
@@ -934,7 +946,7 @@ export async function joinTeamByCode(
   if (idx >= 0) {
     list[idx].members = nextMembers;
     list[idx].team_size = nextSize;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 
   return {
@@ -968,7 +980,7 @@ export async function deleteRegistrationsByIds(ids: string[]): Promise<number> {
   const idSet = new Set(ids);
   const filtered = list.filter((r) => !idSet.has(r.id));
   const deletedCount = list.length - filtered.length;
-  fs.writeFileSync(FALLBACK_FILE, JSON.stringify(filtered, null, 2), "utf-8");
+  safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(filtered, null, 2));
   return deletedCount || ids.length;
 }
 
@@ -1061,7 +1073,7 @@ const INVITES_FALLBACK_FILE = path.join(DATA_DIR, "team_invites.json");
 function ensureInvitesFile() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(INVITES_FALLBACK_FILE)) {
-    fs.writeFileSync(INVITES_FALLBACK_FILE, "[]", "utf-8");
+    safeWriteLocalFile(INVITES_FALLBACK_FILE, "[]");
   }
 }
 
@@ -1190,7 +1202,7 @@ export async function createTeamInvite(payload: {
   ensureInvitesFile();
   const list: TeamInviteRecord[] = JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
   list.unshift(record);
-  fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteLocalFile(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2));
   return { ok: true, invite: record };
 }
 
@@ -1227,7 +1239,7 @@ export async function respondTeamInvite(
   const idx = list.findIndex((x) => x.id === inviteId);
   if (idx >= 0) {
     list[idx].status = nextStatus;
-    fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 
   return { ok: true, registration: updatedReg };
@@ -1262,7 +1274,7 @@ const REFUNDS_FALLBACK_FILE = path.join(DATA_DIR, "refund_requests.json");
 function ensureRefundsFile() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(REFUNDS_FALLBACK_FILE)) {
-    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify([]), "utf-8");
+    safeWriteLocalFile(REFUNDS_FALLBACK_FILE, JSON.stringify([]));
   }
 }
 
@@ -1422,7 +1434,7 @@ export async function createRefundRequest(payload: {
   ensureRefundsFile();
   const list: RefundRequestRecord[] = JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
   list.unshift(record);
-  fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteLocalFile(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2));
 
   ensureLocalFallback();
   const regList: RegistrationRecord[] = JSON.parse(fs.readFileSync(FALLBACK_FILE, "utf-8") || "[]");
@@ -1433,7 +1445,7 @@ export async function createRefundRequest(payload: {
     regList[rIdx].refund_reason = record.reason;
     regList[rIdx].refund_notes = record.notes;
     regList[rIdx].refund_requested_at = record.requestedAt;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(regList, null, 2));
   }
 
   return { ok: true, refund: record };
@@ -1485,7 +1497,7 @@ export async function completeRefundRequest(payload: {
   };
   if (idx >= 0) {
     list[idx] = updatedRefund;
-    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteLocalFile(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2));
   }
 
   ensureLocalFallback();
@@ -1499,7 +1511,7 @@ export async function completeRefundRequest(payload: {
     regList[rIdx].refund_amount = finalAmount;
     regList[rIdx].refunded_at = processedAt;
     updatedReg = normalizeRegistrationRecord(regList[rIdx]);
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+    safeWriteLocalFile(FALLBACK_FILE, JSON.stringify(regList, null, 2));
   } else {
     const allRegs = await getRegistrations();
     updatedReg = allRegs.find((r) => r.id === target.registrationId);

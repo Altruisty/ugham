@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getResendDispatches } from "@/lib/resendOtp";
+import { getResendDispatchesAsync } from "@/lib/resendOtp";
 import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const auth = requireRole(req, ["admin"]);
   if (auth.error) return auth.error;
   try {
-    const dispatches = getResendDispatches();
+    const dispatches = await getResendDispatchesAsync();
     const totalSent = dispatches.filter((d) => d.status === "sent").length;
     const totalFailed = dispatches.filter((d) => d.status === "failed").length;
     const configured = Boolean((process.env.RESEND_API_KEY || "").trim());

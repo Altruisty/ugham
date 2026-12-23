@@ -1,10 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { buildUghamOtpEmailHtml, buildUghamCredentialsEmailHtml } from "./otpEmailTemplate";
+import { insertEmailDispatchPg, listEmailDispatchesPg } from "./emailLogStore";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const RESEND_LOG_FILE = path.join(DATA_DIR, "resend_dispatches.json");
 const ASSETS_DIR = path.join(process.cwd(), "public", "assets", "img");
+const IS_PROD = process.env.NODE_ENV === "production";
 
 export interface ResendDispatchRecord {
   id: string;
@@ -56,6 +58,15 @@ function getOtpInlineAttachments(): ResendInlineAttachment[] {
 }
 
 export function logResendDispatch(entry: Omit<ResendDispatchRecord, "id" | "timestamp">) {
+  const full: ResendDispatchRecord = {
+    id: `resend_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    ...entry,
+    timestamp: new Date().toISOString(),
+  };
+
+  insertEmailDispatchPg({ ...full, provider: "resend" }).catch(() => {});
+
+  if (IS_PROD) return;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -68,11 +79,7 @@ export function logResendDispatch(entry: Omit<ResendDispatchRecord, "id" | "time
         list = [];
       }
     }
-    list.unshift({
-      id: `resend_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      ...entry,
-      timestamp: new Date().toISOString(),
-    });
+    list.unshift(full);
     fs.writeFileSync(RESEND_LOG_FILE, JSON.stringify(list, null, 2), "utf-8");
   } catch (err) {
     console.error("Failed logging Resend dispatch:", err);
@@ -80,6 +87,7 @@ export function logResendDispatch(entry: Omit<ResendDispatchRecord, "id" | "time
 }
 
 export function getResendDispatches(): ResendDispatchRecord[] {
+  if (IS_PROD) return [];
   try {
     if (fs.existsSync(RESEND_LOG_FILE)) {
       const raw = JSON.parse(fs.readFileSync(RESEND_LOG_FILE, "utf-8") || "[]");
@@ -89,6 +97,12 @@ export function getResendDispatches(): ResendDispatchRecord[] {
     console.error("Failed reading Resend dispatches:", err);
   }
   return [];
+}
+
+export async function getResendDispatchesAsync(): Promise<ResendDispatchRecord[]> {
+  const pgRows = await listEmailDispatchesPg("resend", 250);
+  if (pgRows.length > 0 || IS_PROD) return pgRows as ResendDispatchRecord[];
+  return getResendDispatches();
 }
 
 /**

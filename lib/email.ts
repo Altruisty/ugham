@@ -2,8 +2,15 @@ import nodemailer, { Transporter } from "nodemailer";
 import { RegistrationRecord, TeamMember } from "./db";
 import fs from "fs";
 import path from "path";
+import {
+  insertEmailDispatchPg,
+  listEmailDispatchesPg,
+  deleteEmailDispatchesPg,
+} from "./emailLogStore";
 
-// Persistent Brevo Dispatch Logger
+const IS_PROD = process.env.NODE_ENV === "production";
+
+// Persistent Brevo Dispatch Logger (PostgreSQL in production; local JSON only in dev)
 export function logBrevoDispatch(dispatch: {
   recipientEmail: string;
   recipientName?: string;
@@ -14,6 +21,23 @@ export function logBrevoDispatch(dispatch: {
   status: "sent" | "failed";
   messageId?: string;
 }) {
+  const entry = {
+    id: `disp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    recipientEmail: dispatch.recipientEmail,
+    recipientName: dispatch.recipientName || dispatch.recipientEmail.split("@")[0],
+    subject: dispatch.subject,
+    type: dispatch.type || "Transactional Notice",
+    eventName: dispatch.eventName || "UGHAM Events",
+    teamName: dispatch.teamName || "Squad Participant",
+    status: dispatch.status,
+    messageId: dispatch.messageId,
+    timestamp: new Date().toISOString(),
+  };
+
+  // Async persist to PostgreSQL (never blocks caller, never writes disk in production)
+  insertEmailDispatchPg({ ...entry, provider: "brevo" }).catch(() => {});
+
+  if (IS_PROD) return;
   try {
     const dataDir = path.join(process.cwd(), "data");
     const logFile = path.join(dataDir, "brevo_dispatches.json");
@@ -24,22 +48,11 @@ export function logBrevoDispatch(dispatch: {
     if (fs.existsSync(logFile)) {
       try {
         list = JSON.parse(fs.readFileSync(logFile, "utf-8") || "[]");
-      } catch (e) {
+      } catch {
         list = [];
       }
     }
-    list.unshift({
-      id: `disp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      recipientEmail: dispatch.recipientEmail,
-      recipientName: dispatch.recipientName || dispatch.recipientEmail.split("@")[0],
-      subject: dispatch.subject,
-      type: dispatch.type || "Transactional Notice",
-      eventName: dispatch.eventName || "UGHAM Events",
-      teamName: dispatch.teamName || "Squad Participant",
-      status: dispatch.status,
-      messageId: dispatch.messageId,
-      timestamp: new Date().toISOString(),
-    });
+    list.unshift(entry);
     fs.writeFileSync(logFile, JSON.stringify(list, null, 2), "utf-8");
   } catch (err) {
     console.error("Error logging dispatch:", err);
@@ -47,6 +60,7 @@ export function logBrevoDispatch(dispatch: {
 }
 
 export function getBrevoDispatches(): any[] {
+  if (IS_PROD) return [];
   try {
     const logFile = path.join(process.cwd(), "data", "brevo_dispatches.json");
     if (fs.existsSync(logFile)) {
@@ -58,7 +72,15 @@ export function getBrevoDispatches(): any[] {
   return [];
 }
 
+export async function getBrevoDispatchesAsync(): Promise<any[]> {
+  const pgRows = await listEmailDispatchesPg("brevo", 250);
+  if (pgRows.length > 0 || IS_PROD) return pgRows;
+  return getBrevoDispatches();
+}
+
 export function deleteBrevoDispatchesByIds(ids: string[]): any[] {
+  deleteEmailDispatchesPg(ids).catch(() => {});
+  if (IS_PROD) return [];
   try {
     const logFile = path.join(process.cwd(), "data", "brevo_dispatches.json");
     if (!fs.existsSync(logFile)) return [];
