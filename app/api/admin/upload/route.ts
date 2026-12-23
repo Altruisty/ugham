@@ -1,11 +1,36 @@
 import { NextResponse } from "next/server";
 import path from "path";
 import { uploadToR2, getR2Config } from "@/lib/r2";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const ALLOWED_EXTS = new Set([
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".ppt",
+  ".pptx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".svg",
+]);
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `admin_upload:${ip}`, limit: 30, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many uploads. Retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const category = String(formData.get("category") || "documents").replace(/[^a-zA-Z0-9_-]/g, "");
@@ -15,13 +40,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "No file provided." }, { status: 400 });
     }
 
+    const safeExt = path.extname(file.name || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    if (!ALLOWED_EXTS.has(safeExt)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Unsupported file type "${safeExt || "unknown"}". Allowed: PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, JPEG, WEBP.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const r2Cfg = getR2Config();
     if (!r2Cfg.configured) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Cloudflare R2 credentials are missing. Please fill R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_URL in .env.local.",
+            "Cloudflare R2 credentials are missing. Please configure R2 keys in environment variables.",
         },
         { status: 500 }
       );
@@ -30,11 +66,13 @@ export async function POST(req: Request) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    if (buffer.length === 0) {
+      return NextResponse.json({ success: false, error: "Uploaded file is empty." }, { status: 400 });
+    }
     if (buffer.length > 25 * 1024 * 1024) {
       return NextResponse.json({ success: false, error: "File exceeds 25MB limit." }, { status: 400 });
     }
 
-    const safeExt = path.extname(file.name || "").replace(/[^a-zA-Z0-9.]/g, "") || ".bin";
     const safeBase = path
       .basename(file.name || "asset", path.extname(file.name || ""))
       .replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -59,7 +97,7 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || "Cloudflare R2 upload failed." },
+      { success: false, error: err?.message || "Cloudflare R2 upload failed." },
       { status: 500 }
     );
   }

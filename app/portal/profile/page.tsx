@@ -56,11 +56,11 @@ export default function StudentProfilePage() {
     const isHp = rawName.toLowerCase().includes("hackpick");
     return isHp
       ? {
-          accent: "#2563EB",
-          secondary: "#4F46E5",
-          grad: "linear-gradient(135deg, #2563EB 0%, #4F46E5 100%)",
-          softBg: "rgba(37, 99, 235, 0.07)",
-          border: "rgba(37, 99, 235, 0.28)",
+          accent: "#7C3AED",
+          secondary: "#C026D3",
+          grad: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)",
+          softBg: "rgba(124, 58, 237, 0.07)",
+          border: "rgba(124, 58, 237, 0.28)",
           label: "HackPick Arena",
         }
       : {
@@ -242,39 +242,55 @@ export default function StudentProfilePage() {
     }
   };
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1_800_000) {
-      alert("Please select a profile image under 1.8 MB.");
+    if (file.size > 2_000_000) {
+      alert("Please select a profile image under 2 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        void persistProfile({ ...profile, avatarUrl: reader.result }, "Profile photo updated");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "avatar");
+      fd.append("email", profile.email);
+      const res = await fetch("/api/portal/profile/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok && data.success && data.url) {
+        await persistProfile({ ...profile, avatarUrl: data.url }, "Profile photo uploaded to R2");
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      // fall through to safe local preview notice below
+    }
+    alert("Could not upload profile photo to Cloudflare R2 right now. Please try again.");
   };
 
-  const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2_500_000) {
-      alert("Please upload a resume file under 2.5 MB.");
+    if (file.size > 5_000_000) {
+      alert("Please upload a resume file under 5 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        void persistProfile(
-          { ...profile, resumeName: file.name, resumeDataUrl: reader.result },
-          `Resume "${file.name}" uploaded`
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "resume");
+      fd.append("email", profile.email);
+      const res = await fetch("/api/portal/profile/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok && data.success && data.url) {
+        await persistProfile(
+          { ...profile, resumeName: file.name, resumeDataUrl: data.url },
+          `Resume "${file.name}" uploaded to R2`
         );
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      // fall through
+    }
+    alert("Could not upload resume to Cloudflare R2 right now. Please try again.");
   };
 
   const handleAddSkill = () => {
@@ -1798,7 +1814,7 @@ export default function StudentProfilePage() {
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
                               <span style={{ fontSize: "10px", fontWeight: 800, color: "#7C3AED", textTransform: "uppercase" }}>{it.type}</span>
                               {!it.isSystem && (
-                                <button type="button" onClick={() => handleDeleteCalendarItem(it.id)} style={{ background: "none", border: "none", color: "#dc2626", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
+                                <button type="button" onClick={() => handleDeleteCalendarItem(it.id)} style={{ background: "none", border: "none", color: "#7C3AED", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
                                   Remove
                                 </button>
                               )}

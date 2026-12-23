@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStudentReviews, createStudentReview, computeReviewsSummary } from "@/lib/reviews";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,6 +19,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `reviews:${ip}`, limit: 10, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many review submissions. Please retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { userName, userEmail, phone, collegeName, eventSlug, eventName, rating, headline, comment } = body;
 

@@ -245,7 +245,10 @@ function RegisterContent() {
 
   const isFormValid = validationErrors.length === 0;
 
-  const executeBackendRegistration = async (paymentId: string) => {
+  const executeBackendRegistration = async (
+    paymentId: string,
+    razorpayMeta?: { orderId?: string; signature?: string }
+  ) => {
     if (!isFormValid || isCurrentEditionClosed) return;
     setErrorMessage("");
 
@@ -291,6 +294,8 @@ function RegisterContent() {
           members: membersList,
           customFields: customFieldValues,
           paymentId,
+          ...(razorpayMeta?.orderId ? { razorpay_order_id: razorpayMeta.orderId } : {}),
+          ...(razorpayMeta?.signature ? { razorpay_signature: razorpayMeta.signature } : {}),
         }),
       });
       const data = await res.json();
@@ -372,7 +377,10 @@ function RegisterContent() {
         ...(orderData.orderId ? { order_id: orderData.orderId } : {}),
         handler: function (response: any) {
           if (response?.razorpay_payment_id) {
-            executeBackendRegistration(response.razorpay_payment_id);
+            executeBackendRegistration(response.razorpay_payment_id, {
+              orderId: response.razorpay_order_id || orderData.orderId,
+              signature: response.razorpay_signature,
+            });
           } else {
             setErrorMessage("Payment verification returned no payment reference.");
           }

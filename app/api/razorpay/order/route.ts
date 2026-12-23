@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEventEditions } from "@/lib/editions";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { pgPool, isPgAvailable, markPgHealthy, markPgUnavailable } from "@/lib/pgPool";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 export async function GET() {
   const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
@@ -14,6 +17,15 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `rzp_order:${ip}`, limit: 20, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many payment requests. Please retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { eventName, teamSize } = body;
 
@@ -70,6 +82,24 @@ export async function POST(req: NextRequest) {
       if (rzpRes.ok) {
         const orderData = await rzpRes.json();
         orderId = orderData.id;
+        // Persist pending order server-side for webhook verification & amount reconciliation
+        if (orderId && pgPool && isPgAvailable()) {
+          try {
+            await pgPool.query(
+              `INSERT INTO pending_registrations (order_id, amount_paise, currency, payload, status)
+               VALUES ($1, $2, 'INR', $3::jsonb, 'pending')
+               ON CONFLICT (order_id) DO NOTHING`,
+              [
+                orderId,
+                amountPaise,
+                JSON.stringify({ eventName: String(eventName || ""), teamSize: parsedSize, receipt }),
+              ]
+            );
+            markPgHealthy();
+          } catch (dbErr: any) {
+            markPgUnavailable(dbErr);
+          }
+        }
       } else {
         const errData = await rzpRes.json().catch(() => ({}));
         console.error("Razorpay order creation failed:", errData);

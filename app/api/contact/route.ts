@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendMail } from "@/lib/email";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -14,6 +16,15 @@ function escapeHtml(raw: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `contact:${ip}`, limit: 10, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many inquiries. Please retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim();

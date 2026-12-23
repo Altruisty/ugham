@@ -3,7 +3,9 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export interface R2UploadResult {
   key: string;
@@ -108,4 +110,75 @@ export async function deleteFromR2(key: string): Promise<void> {
       Key: key.replace(/^\/+/, ""),
     })
   );
+}
+
+export function buildR2DisplayUrl(cleanKey: string): string {
+  const cfg = getR2Config();
+  const hasPublicCustomUrl =
+    Boolean(cfg.publicUrl) && !cfg.publicUrl.includes("r2.cloudflarestorage.com");
+  return hasPublicCustomUrl
+    ? `${cfg.publicUrl}/${cleanKey}`
+    : `/api/r2/file?key=${encodeURIComponent(cleanKey)}`;
+}
+
+/**
+ * Generates a short-lived SigV4 presigned PUT URL for direct browser-to-R2 uploads.
+ * Keeps large uploads off Vercel serverless request body limits (4.5 MB).
+ */
+export async function createPresignedPutUrl(params: {
+  key: string;
+  contentType: string;
+  expiresInSec?: number;
+}): Promise<{ uploadUrl: string; key: string; publicUrl: string; expiresInSec: number }> {
+  const cfg = getR2Config();
+  const client = createR2Client();
+  const cleanKey = params.key.replace(/^\/+/, "");
+  const expiresInSec = Math.min(Math.max(60, params.expiresInSec || 300), 900);
+
+  const uploadUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: cfg.bucketName,
+      Key: cleanKey,
+      ContentType: params.contentType || "application/octet-stream",
+    }),
+    { expiresIn: expiresInSec }
+  );
+
+  return {
+    uploadUrl,
+    key: cleanKey,
+    publicUrl: buildR2DisplayUrl(cleanKey),
+    expiresInSec,
+  };
+}
+
+/**
+ * Generates a short-lived SigV4 presigned GET URL for private object downloads.
+ */
+export async function createPresignedGetUrl(
+  key: string,
+  expiresInSec = 300
+): Promise<string> {
+  const cfg = getR2Config();
+  const client = createR2Client();
+  const cleanKey = key.replace(/^\/+/, "");
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({ Bucket: cfg.bucketName, Key: cleanKey }),
+    { expiresIn: Math.min(Math.max(60, expiresInSec), 3600) }
+  );
+}
+
+export async function verifyR2ObjectExists(key: string): Promise<number | null> {
+  const cfg = getR2Config();
+  const client = createR2Client();
+  try {
+    const head = await client.send(
+      new HeadObjectCommand({ Bucket: cfg.bucketName, Key: key.replace(/^\/+/, "") })
+    );
+    return Number(head.ContentLength || 0);
+  } catch {
+    return null;
+  }
 }

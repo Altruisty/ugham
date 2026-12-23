@@ -4,7 +4,6 @@ import { pgPool as pool, runOnceInitialized } from "./pgPool";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const SUPPORT_FILE = path.join(DATA_DIR, "support_queries.json");
-const IS_PROD = process.env.NODE_ENV === "production";
 
 export interface SupportQueryRecord {
   id: string;
@@ -22,7 +21,6 @@ export interface SupportQueryRecord {
 }
 
 function ensureLocalSupportFile(): SupportQueryRecord[] {
-  if (IS_PROD) return [];
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -147,11 +145,9 @@ export async function createSupportQuery(input: {
     }
   }
 
-  if (!IS_PROD) {
-    const list = ensureLocalSupportFile();
-    list.unshift(record);
-    fs.writeFileSync(SUPPORT_FILE, JSON.stringify(list, null, 2), "utf-8");
-  }
+  const list = ensureLocalSupportFile();
+  list.unshift(record);
+  fs.writeFileSync(SUPPORT_FILE, JSON.stringify(list, null, 2), "utf-8");
   return record;
 }
 
@@ -171,11 +167,9 @@ export async function updateSupportQueryStatus(
       return await getSupportQueries();
     } catch (err) {
       console.error("Postgres updateSupportQueryStatus error:", err);
-      if (IS_PROD) throw err;
     }
   }
 
-  if (IS_PROD) return [];
   const list = ensureLocalSupportFile();
   const target = list.find((q) => q.id === id);
   if (target) {

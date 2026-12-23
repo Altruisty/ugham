@@ -2,15 +2,30 @@ import { Pool } from "pg";
 
 /**
  * Global singleton PostgreSQL connection pool with:
- * - Raised pool limit (max: 10) for parallel Admin Dashboard requests
+ * - Aiven PgBouncer transaction-mode compatibility (prefers DATABASE_POOL_URL over DATABASE_URL)
+ * - Serverless-safe pool sizing (PG_POOL_MAX override, else 3 on Vercel / 6 local)
+ * - Client-side query_timeout (safe under PgBouncer, unlike startup options)
  * - TCP keepAlive to prevent Aiven silent idle disconnects
  * - Lightweight circuit breaker (30s cooldown) so unreachable DB falls back in 0ms
  *   instead of hanging every API request for 8-9 seconds.
  * - One-time schema initialization cache per key on globalThis.
  */
 
-const rawConnectionString = (process.env.DATABASE_URL || "").trim().replace(/^["']|["']$/g, "");
+const rawPoolUrl = (process.env.DATABASE_POOL_URL || "").trim().replace(/^["']|["']$/g, "");
+const rawDirectUrl = (process.env.DATABASE_URL || "").trim().replace(/^["']|["']$/g, "");
+const rawConnectionString = rawPoolUrl || rawDirectUrl;
 const connectionString = rawConnectionString.split("?")[0].trim();
+
+export const isPgBouncerConfigured = Boolean(
+  rawPoolUrl ||
+    rawConnectionString.toLowerCase().includes("pgbouncer=true")
+);
+
+export const isSslRequired =
+  !rawConnectionString ||
+  rawConnectionString.includes("sslmode=require") ||
+  rawConnectionString.includes("aivencloud.com") ||
+  !rawConnectionString.includes("localhost");
 
 type GlobalWithPg = typeof globalThis & {
   __ughamPgPool?: Pool | null;
@@ -25,17 +40,20 @@ const PG_COOLDOWN_MS = 30_000;
 
 function createSharedPool(): Pool | null {
   if (!connectionString) return null;
-  const maxPool = Math.min(10, Math.max(1, Number(process.env.PG_POOL_MAX) || 3));
-  const rejectUnauthorized = process.env.PG_SSL_REJECT_UNAUTHORIZED === "true";
+  // Tune pool size safely for Vercel serverless + Aiven max_connections = 15 (or PgBouncer)
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const envMax = Number(process.env.PG_POOL_MAX || 0);
+  const poolMax = envMax > 0 ? envMax : isServerless ? (isPgBouncerConfigured ? 5 : 3) : 6;
+
   const created = new Pool({
     connectionString,
-    ssl: {
-      rejectUnauthorized,
-    },
-    max: maxPool,
+    ...(isSslRequired ? { ssl: { rejectUnauthorized: false } } : {}),
+    max: poolMax,
     min: 0,
-    idleTimeoutMillis: 20_000,
+    idleTimeoutMillis: isServerless ? 10_000 : 20_000,
     connectionTimeoutMillis: 4_000,
+    // Client-side timeout avoids unsupported startup options on PgBouncer transaction poolers
+    query_timeout: 8_000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
     allowExitOnIdle: true,

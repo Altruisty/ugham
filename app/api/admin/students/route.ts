@@ -8,7 +8,6 @@ import {
   setStudentPassword,
 } from "@/lib/authStore";
 import { getStudentProfile, saveStudentProfile } from "@/lib/studentProfile";
-import { pgPool as pool } from "@/lib/pgPool";
 
 export const dynamic = "force-dynamic";
 
@@ -172,15 +171,6 @@ export async function DELETE(req: Request) {
     }
 
     await deleteStudentPassword(email);
-
-    // Also delete from PostgreSQL student_profiles so deleted users can sign up again cleanly
-    if (pool) {
-      try {
-        await pool.query(`DELETE FROM student_profiles WHERE LOWER(email) = $1`, [email]);
-      } catch (err) {
-        console.warn("Postgres student_profiles delete warning:", (err as any)?.message || err);
-      }
-    }
 
     try {
       const profiles = readLocalProfiles();

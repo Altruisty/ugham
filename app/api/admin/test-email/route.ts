@@ -5,7 +5,7 @@ import {
   sendOtpEmail,
   sendMemberWelcomeEmail,
   getSmtpConfig,
-  getBrevoDispatchesAsync,
+  getBrevoDispatches,
 } from "@/lib/email";
 import { RegistrationRecord } from "@/lib/db";
 
@@ -47,7 +47,7 @@ export async function GET() {
       }
     }
 
-    const dispatches = await getBrevoDispatchesAsync();
+    const dispatches = await getBrevoDispatches();
     const todayDispatches = dispatches.filter((d: any) => {
       if (!d.timestamp) return false;
       try {

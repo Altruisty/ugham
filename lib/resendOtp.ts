@@ -1,12 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { buildUghamOtpEmailHtml, buildUghamCredentialsEmailHtml } from "./otpEmailTemplate";
-import { insertEmailDispatchPg, listEmailDispatchesPg } from "./emailLogStore";
+import { logEmailDispatch, getEmailDispatches } from "./emailLog";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const RESEND_LOG_FILE = path.join(DATA_DIR, "resend_dispatches.json");
 const ASSETS_DIR = path.join(process.cwd(), "public", "assets", "img");
-const IS_PROD = process.env.NODE_ENV === "production";
 
 export interface ResendDispatchRecord {
   id: string;
@@ -57,52 +54,15 @@ function getOtpInlineAttachments(): ResendInlineAttachment[] {
   return out;
 }
 
-export function logResendDispatch(entry: Omit<ResendDispatchRecord, "id" | "timestamp">) {
-  const full: ResendDispatchRecord = {
-    id: `resend_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+export async function logResendDispatch(entry: Omit<ResendDispatchRecord, "id" | "timestamp">) {
+  return logEmailDispatch({
+    provider: "resend",
     ...entry,
-    timestamp: new Date().toISOString(),
-  };
-
-  insertEmailDispatchPg({ ...full, provider: "resend" }).catch(() => {});
-
-  if (IS_PROD) return;
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    let list: ResendDispatchRecord[] = [];
-    if (fs.existsSync(RESEND_LOG_FILE)) {
-      try {
-        list = JSON.parse(fs.readFileSync(RESEND_LOG_FILE, "utf-8") || "[]");
-      } catch {
-        list = [];
-      }
-    }
-    list.unshift(full);
-    fs.writeFileSync(RESEND_LOG_FILE, JSON.stringify(list, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Failed logging Resend dispatch:", err);
-  }
+  });
 }
 
-export function getResendDispatches(): ResendDispatchRecord[] {
-  if (IS_PROD) return [];
-  try {
-    if (fs.existsSync(RESEND_LOG_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(RESEND_LOG_FILE, "utf-8") || "[]");
-      return Array.isArray(raw) ? raw : [];
-    }
-  } catch (err) {
-    console.error("Failed reading Resend dispatches:", err);
-  }
-  return [];
-}
-
-export async function getResendDispatchesAsync(): Promise<ResendDispatchRecord[]> {
-  const pgRows = await listEmailDispatchesPg("resend", 250);
-  if (pgRows.length > 0 || IS_PROD) return pgRows as ResendDispatchRecord[];
-  return getResendDispatches();
+export async function getResendDispatches(): Promise<ResendDispatchRecord[]> {
+  return getEmailDispatches("resend");
 }
 
 /**
@@ -126,7 +86,7 @@ export async function sendViaResendEmail(params: {
 
   if (!resendKey) {
     const errMsg = "RESEND_API_KEY is not configured in .env.local. Resend API is required for OTP and login emails.";
-    logResendDispatch({
+    await logResendDispatch({
       recipientEmail: params.toEmail,
       recipientName: params.recipientName,
       subject: params.subject,
@@ -139,67 +99,71 @@ export async function sendViaResendEmail(params: {
     return { success: false, provider: "resend", error: errMsg };
   }
 
-  try {
-    const payload: Record<string, any> = {
-      from: `UGHAM <${fromAddress}>`,
-      to: [params.toEmail],
-      subject: params.subject,
-      html: params.html,
-    };
-    if (params.attachments && params.attachments.length > 0) {
-      payload.attachments = params.attachments;
-    }
-
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
-      const data = await res.json().catch(() => ({}));
-      logResendDispatch({
-        recipientEmail: params.toEmail,
-        recipientName: params.recipientName,
-        subject: params.subject,
-        type: params.type,
-        eventName: params.eventName || "UGHAM Auth",
-        teamName: params.teamName,
-        status: "sent",
-        messageId: data?.id,
-      });
-      return { success: true, provider: "resend", messageId: data?.id };
-    }
-
-    const errText = await res.text().catch(() => "Resend API request failed");
-    logResendDispatch({
-      recipientEmail: params.toEmail,
-      recipientName: params.recipientName,
-      subject: params.subject,
-      type: params.type,
-      eventName: params.eventName || "UGHAM Auth",
-      teamName: params.teamName,
-      status: "failed",
-      error: errText,
-    });
-    return { success: false, provider: "resend", error: errText };
-  } catch (err: any) {
-    const errMsg = err?.message || "Resend API network error";
-    logResendDispatch({
-      recipientEmail: params.toEmail,
-      recipientName: params.recipientName,
-      subject: params.subject,
-      type: params.type,
-      eventName: params.eventName || "UGHAM Auth",
-      teamName: params.teamName,
-      status: "failed",
-      error: errMsg,
-    });
-    return { success: false, provider: "resend", error: errMsg };
+  const maxRetries = 2;
+  let lastError = "Resend API request failed";
+  const payload: Record<string, any> = {
+    from: `UGHAM <${fromAddress}>`,
+    to: [params.toEmail],
+    subject: params.subject,
+    html: params.html,
+  };
+  if (params.attachments && params.attachments.length > 0) {
+    payload.attachments = params.attachments;
   }
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        await logResendDispatch({
+          recipientEmail: params.toEmail,
+          recipientName: params.recipientName,
+          subject: params.subject,
+          type: params.type,
+          eventName: params.eventName || "UGHAM Auth",
+          teamName: params.teamName,
+          status: "sent",
+          messageId: data?.id,
+        });
+        return { success: true, provider: "resend", messageId: data?.id };
+      }
+
+      lastError = await res.text().catch(() => "Resend API request failed");
+      // Only retry transient 429 or 5xx responses
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (err: any) {
+      lastError = err?.message || "Resend API network error";
+    }
+
+    if (attempt < maxRetries) {
+      const backoff = Math.pow(2, attempt + 1) * 350 + Math.floor(Math.random() * 150);
+      await new Promise((r) => setTimeout(r, backoff));
+    }
+  }
+
+  await logResendDispatch({
+    recipientEmail: params.toEmail,
+    recipientName: params.recipientName,
+    subject: params.subject,
+    type: params.type,
+    eventName: params.eventName || "UGHAM Auth",
+    teamName: params.teamName,
+    status: "failed",
+    error: lastError,
+  });
+  return { success: false, provider: "resend", error: lastError };
 }
 
 export async function sendOtpEmailViaResend(params: {

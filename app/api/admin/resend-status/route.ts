@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getResendDispatchesAsync } from "@/lib/resendOtp";
+import { getResendDispatches } from "@/lib/resendOtp";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const dispatches = await getResendDispatchesAsync();
+    const dispatches = await getResendDispatches();
     const totalSent = dispatches.filter((d) => d.status === "sent").length;
     const totalFailed = dispatches.filter((d) => d.status === "failed").length;
     const configured = Boolean((process.env.RESEND_API_KEY || "").trim());

@@ -1,16 +1,13 @@
 import nodemailer, { Transporter } from "nodemailer";
 import { RegistrationRecord, TeamMember } from "./db";
-import fs from "fs";
-import path from "path";
 import {
-  insertEmailDispatchPg,
-  listEmailDispatchesPg,
-  deleteEmailDispatchesPg,
-} from "./emailLogStore";
+  logEmailDispatch,
+  getEmailDispatches,
+  deleteEmailDispatchesByIds,
+  type EmailDispatchRecord,
+} from "./emailLog";
 
-const IS_PROD = process.env.NODE_ENV === "production";
-
-// Persistent Brevo Dispatch Logger (PostgreSQL in production; local JSON only in dev)
+// Persistent Brevo Dispatch Logger (PostgreSQL-backed via email_dispatches; no ephemeral Vercel JSON writes)
 export function logBrevoDispatch(dispatch: {
   recipientEmail: string;
   recipientName?: string;
@@ -20,79 +17,28 @@ export function logBrevoDispatch(dispatch: {
   teamName?: string;
   status: "sent" | "failed";
   messageId?: string;
-}) {
-  const entry = {
-    id: `disp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+  error?: string;
+}): Promise<EmailDispatchRecord> {
+  return logEmailDispatch({
+    provider: "brevo",
     recipientEmail: dispatch.recipientEmail,
-    recipientName: dispatch.recipientName || dispatch.recipientEmail.split("@")[0],
+    recipientName: dispatch.recipientName,
     subject: dispatch.subject,
     type: dispatch.type || "Transactional Notice",
     eventName: dispatch.eventName || "UGHAM Events",
     teamName: dispatch.teamName || "Squad Participant",
     status: dispatch.status,
     messageId: dispatch.messageId,
-    timestamp: new Date().toISOString(),
-  };
-
-  // Async persist to PostgreSQL (never blocks caller, never writes disk in production)
-  insertEmailDispatchPg({ ...entry, provider: "brevo" }).catch(() => {});
-
-  if (IS_PROD) return;
-  try {
-    const dataDir = path.join(process.cwd(), "data");
-    const logFile = path.join(dataDir, "brevo_dispatches.json");
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
-    }
-    let list: any[] = [];
-    if (fs.existsSync(logFile)) {
-      try {
-        list = JSON.parse(fs.readFileSync(logFile, "utf-8") || "[]");
-      } catch {
-        list = [];
-      }
-    }
-    list.unshift(entry);
-    fs.writeFileSync(logFile, JSON.stringify(list, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Error logging dispatch:", err);
-  }
+    error: dispatch.error,
+  });
 }
 
-export function getBrevoDispatches(): any[] {
-  if (IS_PROD) return [];
-  try {
-    const logFile = path.join(process.cwd(), "data", "brevo_dispatches.json");
-    if (fs.existsSync(logFile)) {
-      return JSON.parse(fs.readFileSync(logFile, "utf-8") || "[]");
-    }
-  } catch (e) {
-    console.error("Error reading dispatches:", e);
-  }
-  return [];
+export async function getBrevoDispatches(): Promise<EmailDispatchRecord[]> {
+  return getEmailDispatches("brevo");
 }
 
-export async function getBrevoDispatchesAsync(): Promise<any[]> {
-  const pgRows = await listEmailDispatchesPg("brevo", 250);
-  if (pgRows.length > 0 || IS_PROD) return pgRows;
-  return getBrevoDispatches();
-}
-
-export function deleteBrevoDispatchesByIds(ids: string[]): any[] {
-  deleteEmailDispatchesPg(ids).catch(() => {});
-  if (IS_PROD) return [];
-  try {
-    const logFile = path.join(process.cwd(), "data", "brevo_dispatches.json");
-    if (!fs.existsSync(logFile)) return [];
-    const current: any[] = JSON.parse(fs.readFileSync(logFile, "utf-8") || "[]");
-    const idSet = new Set(ids);
-    const filtered = current.filter((d) => !idSet.has(d.id) && !idSet.has(d.recipientEmail));
-    fs.writeFileSync(logFile, JSON.stringify(filtered, null, 2), "utf-8");
-    return filtered;
-  } catch (e) {
-    console.error("Error deleting dispatches:", e);
-    return getBrevoDispatches();
-  }
+export async function deleteBrevoDispatchesByIds(ids: string[]): Promise<EmailDispatchRecord[]> {
+  return deleteEmailDispatchesByIds("brevo", ids);
 }
 
 // ========================================================
@@ -166,7 +112,10 @@ export function getTransporter(): Transporter | null {
       rejectUnauthorized: true,
       minVersion: "TLSv1.2",
     },
-    pool: true,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000,
+    pool: !Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME),
     maxConnections: 3,
     maxMessages: 100,
     rateDelta: 1000,
@@ -389,8 +338,8 @@ export async function sendMail(
         `[BREVO SMTP SUCCESS] Delivered to ${recipient} | MessageID: ${info.messageId} | Status: Sent`
       );
 
-      // Record dispatch persistently
-      logBrevoDispatch({
+      // Record dispatch persistently in PostgreSQL
+      await logBrevoDispatch({
         recipientEmail: recipient,
         subject: params.subject,
         status: "sent",
@@ -408,13 +357,27 @@ export async function sendMail(
         `[BREVO SMTP RETRY ${attempt}/${maxRetries}] Failed to send to ${params.to}: ${err.message}`
       );
 
-      // Wait with exponential backoff before retrying
+      // Do not retry permanent auth/IP restriction errors (525/535)
+      const errMsg = String(err?.message || "");
+      const isPermanent = errMsg.includes("525") || errMsg.includes("535") || errMsg.includes("Invalid login");
+      if (isPermanent) break;
+
+      // Wait with exponential backoff + jitter before retrying
       if (attempt <= maxRetries) {
-        const delayMs = Math.pow(2, attempt) * 500;
+        const delayMs = Math.pow(2, attempt) * 400 + Math.floor(Math.random() * 200);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
   }
+
+  // Record final failure persistently in PostgreSQL
+  const failedRecipient = Array.isArray(params.to) ? params.to.join(", ") : params.to;
+  await logBrevoDispatch({
+    recipientEmail: failedRecipient,
+    subject: params.subject,
+    status: "failed",
+    error: lastError?.message || "Failed to dispatch email after retries",
+  });
 
   // Graceful failure - never throw or undo payment/registration
   return {
@@ -1093,7 +1056,7 @@ export async function sendRefundConfirmationEmail(params: {
     html: emailHtml,
   });
 
-  logBrevoDispatch({
+  await logBrevoDispatch({
     recipientEmail: params.toEmail,
     recipientName: params.name,
     subject: `Refund Completed: ₹${params.amount} (${params.teamName})`,
@@ -1102,6 +1065,7 @@ export async function sendRefundConfirmationEmail(params: {
     teamName: params.teamName,
     status: result.success ? "sent" : "failed",
     messageId: result.messageId,
+    error: result.error,
   });
 
   return result;

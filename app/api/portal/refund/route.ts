@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { createRefundRequest, getRefundRequests, getRegistrations } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 function isBeforeRound1Start(eventName: string): boolean {
   const isSp = String(eventName || "").toLowerCase().includes("shepitch");
@@ -38,6 +40,15 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `refund:${ip}`, limit: 10, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many refund requests. Please retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const { registrationId, reason, notes, upiId } = await req.json();
     if (!registrationId || !reason || !upiId) {
       return NextResponse.json(

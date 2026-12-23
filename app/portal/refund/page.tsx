@@ -244,18 +244,18 @@ export default function RefundRequestPage() {
                     <div style={{ fontWeight: 800, color: "#0f172a" }}>Team: {selectedReg.team_name}</div>
                     <div style={{ color: "#64748b", fontSize: "12px" }}>Payment ID: {selectedReg.payment_id}</div>
                   </div>
-                  <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#059669" }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: "22px", fontWeight: 900, color: "#7C3AED" }}>
                     ₹{selectedReg.amount_paid}
                   </div>
                 </div>
               )}
 
               {!eligibleBeforeR1 ? (
-                <div style={{ padding: "14px 16px", borderRadius: "12px", background: "#fef2f2", border: "1px solid #fecaca", color: "#dc2626", fontSize: "13.5px", fontWeight: 700 }}>
+                <div style={{ padding: "14px 16px", borderRadius: "12px", background: "#fdf4ff", border: "1px solid #f0abfc", color: "#a21caf", fontSize: "13.5px", fontWeight: 700 }}>
                   Refund window has closed because Round 1 has already started for this event.
                 </div>
               ) : existingForSelected ? (
-                <div style={{ padding: "14px 16px", borderRadius: "12px", background: existingForSelected.status === "refunded" ? "#f0fdf4" : "#fffbeb", border: existingForSelected.status === "refunded" ? "1px solid #86efac" : "1px solid #fcd34d", color: existingForSelected.status === "refunded" ? "#15803d" : "#b45309", fontSize: "13.5px", fontWeight: 700 }}>
+                <div style={{ padding: "14px 16px", borderRadius: "12px", background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#6d28d9", fontSize: "13.5px", fontWeight: 700 }}>
                   {existingForSelected.status === "refunded"
                     ? `Refund Completed (₹${existingForSelected.amount}) via ${existingForSelected.paymentMethod || "UPI"} — Ref: ${existingForSelected.referenceId || "Processed"}.`
                     : `Refund request (${existingForSelected.id}) is currently PENDING review for UPI ID: ${existingForSelected.upiId}.`}
@@ -306,9 +306,9 @@ export default function RefundRequestPage() {
                       style={{
                         padding: "12px 16px",
                         borderRadius: "10px",
-                        background: feedback.ok ? "#f0fdf4" : "#fef2f2",
-                        border: feedback.ok ? "1px solid #86efac" : "1px solid #fecaca",
-                        color: feedback.ok ? "#15803d" : "#dc2626",
+                        background: feedback.ok ? "#f5f3ff" : "#fdf4ff",
+                        border: feedback.ok ? "1px solid #ddd6fe" : "1px solid #f0abfc",
+                        color: feedback.ok ? "#6d28d9" : "#a21caf",
                         fontSize: "13px",
                         fontWeight: 700,
                       }}
@@ -324,7 +324,7 @@ export default function RefundRequestPage() {
                       padding: "14px 22px",
                       borderRadius: "12px",
                       border: "none",
-                      background: "linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)",
+                      background: "linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)",
                       color: "#ffffff",
                       fontSize: "14.5px",
                       fontWeight: 800,
@@ -370,7 +370,7 @@ export default function RefundRequestPage() {
                       Reason: {rf.reason} • UPI: <strong>{rf.upiId}</strong>
                     </div>
                     {rf.referenceId && (
-                      <div style={{ fontSize: "12px", color: "#059669", fontWeight: 700, marginTop: "2px" }}>
+                      <div style={{ fontSize: "12px", color: "#7C3AED", fontWeight: 700, marginTop: "2px" }}>
                         Paid via {rf.paymentMethod} • Ref: {rf.referenceId}
                       </div>
                     )}
@@ -386,8 +386,8 @@ export default function RefundRequestPage() {
                         padding: "3px 10px",
                         borderRadius: "999px",
                         textTransform: "uppercase",
-                        background: rf.status === "refunded" ? "#dcfce7" : "#fef3c7",
-                        color: rf.status === "refunded" ? "#15803d" : "#b45309",
+                        background: rf.status === "refunded" ? "#f5f3ff" : "#fdf4ff",
+                        color: rf.status === "refunded" ? "#6d28d9" : "#a21caf",
                       }}
                     >
                       {rf.status}

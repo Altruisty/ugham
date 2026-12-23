@@ -2,11 +2,34 @@ import { NextResponse } from "next/server";
 import { getEventEditions, upsertEventEdition, updateEditionStatus, EventEditionRecord } from "@/lib/editions";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
+
+let cachedEditions: { data: EventEditionRecord[]; expiresAt: number } | null = null;
+const EDITIONS_CACHE_TTL_MS = 20_000;
 
 export async function GET() {
   try {
+    const now = Date.now();
+    if (cachedEditions && cachedEditions.expiresAt > now) {
+      return NextResponse.json(
+        { success: true, editions: cachedEditions.data, cached: true },
+        {
+          headers: {
+            "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+          },
+        }
+      );
+    }
     const editions = await getEventEditions();
-    return NextResponse.json({ success: true, editions });
+    cachedEditions = { data: editions, expiresAt: now + EDITIONS_CACHE_TTL_MS };
+    return NextResponse.json(
+      { success: true, editions, cached: false },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+        },
+      }
+    );
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -69,6 +92,7 @@ export async function POST(req: Request) {
     };
 
     const editions = await upsertEventEdition(record);
+    cachedEditions = null;
     return NextResponse.json({ success: true, edition: record, editions });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -82,6 +106,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, error: "Slug and update fields are required." }, { status: 400 });
     }
     const editions = await updateEditionStatus(slug, status, registrationClosed);
+    cachedEditions = null;
     return NextResponse.json({ success: true, editions });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

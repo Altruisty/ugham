@@ -1,10 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { saveRegistration, updateEmailStatus, RegistrationRecord, TeamMember, deriveTeamCode, deriveCheckinId } from "@/lib/db";
+import crypto from "crypto";
+import { saveRegistration, updateEmailStatus, getRegistrations, RegistrationRecord, TeamMember, deriveTeamCode, deriveCheckinId } from "@/lib/db";
+import { pgPool, isPgAvailable, markPgHealthy, markPgUnavailable } from "@/lib/pgPool";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sendMemberWelcomeEmail, sendSequentialEmails } from "@/lib/email";
 import { getEventEditions } from "@/lib/editions";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 45;
+
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({ key: `register:${ip}`, limit: 15, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many registration requests. Please retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
 
     const {
@@ -76,8 +91,89 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Pricing calculation
+    // Pricing calculation (always server-side authoritative)
     const amountPaid = pricingMode === "per_member" ? teamSize * feeAmount : feeAmount;
+
+    // Server-side Razorpay signature verification (mandatory in live mode or when RAZORPAY_ENFORCE_SIGNATURE=true)
+    const rzpOrderId = String(body.razorpay_order_id || "").trim();
+    const rzpSignature = String(body.razorpay_signature || "").trim();
+    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "").trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+    const isTestMode = !keyId || keyId.startsWith("rzp_test_");
+    const enforceSignature = process.env.RAZORPAY_ENFORCE_SIGNATURE === "true" || !isTestMode;
+    const isSandboxMock = isTestMode && String(paymentId || "").startsWith("RZP_TEST_SANDBOX_");
+
+    if (enforceSignature && !isSandboxMock) {
+      if (!rzpOrderId || !rzpSignature || !paymentId || !keySecret) {
+        return NextResponse.json(
+          { error: "Verified Razorpay order ID and signature are required to complete registration." },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (rzpOrderId && rzpSignature && paymentId && keySecret) {
+      const expected = crypto
+        .createHmac("sha256", keySecret)
+        .update(`${rzpOrderId}|${paymentId}`)
+        .digest("hex");
+      const a = Buffer.from(expected, "utf8");
+      const b = Buffer.from(rzpSignature, "utf8");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return NextResponse.json(
+          { error: "Invalid payment signature verification. Registration rejected." },
+          { status: 400 }
+        );
+      }
+
+      // Reconcile amount against server-recorded pending order if available
+      if (pgPool && isPgAvailable()) {
+        try {
+          const orderRow = await pgPool.query(
+            `SELECT amount_paise FROM pending_registrations WHERE order_id = $1 LIMIT 1`,
+            [rzpOrderId]
+          );
+          if (orderRow.rows.length > 0) {
+            const expectedPaise = Math.round(amountPaid * 100);
+            if (Number(orderRow.rows[0].amount_paise) !== expectedPaise) {
+              return NextResponse.json(
+                { error: "Payment amount does not match the official registration fee." },
+                { status: 400 }
+              );
+            }
+          }
+          markPgHealthy();
+        } catch (err: any) {
+          markPgUnavailable(err);
+        }
+      }
+    }
+
+    // Prevent duplicate payment IDs / double registrations
+    if (paymentId && !String(paymentId).startsWith("RZP_MOCK_")) {
+      let isDuplicate = false;
+      if (pgPool && isPgAvailable()) {
+        try {
+          const dup = await pgPool.query(
+            `SELECT id FROM event_registrations WHERE payment_id = $1 LIMIT 1`,
+            [String(paymentId)]
+          );
+          markPgHealthy();
+          if (dup.rows.length > 0) isDuplicate = true;
+        } catch (err: any) {
+          markPgUnavailable(err);
+        }
+      } else {
+        const all = await getRegistrations();
+        isDuplicate = all.some((r) => r.payment_id === paymentId);
+      }
+      if (isDuplicate) {
+        return NextResponse.json(
+          { error: "This payment reference has already been registered." },
+          { status: 409 }
+        );
+      }
+    }
 
     // Assemble team members
     const allMembers: TeamMember[] = [
@@ -131,24 +227,39 @@ export async function POST(req: NextRequest) {
     // Save to Database first
     await saveRegistration(record);
 
-    // Controlled background email dispatch via Brevo SMTP with rate limits
-    (async () => {
+    // Mark server-recorded Razorpay order completed (idempotent reconciliation)
+    if (rzpOrderId && pgPool && isPgAvailable()) {
       try {
-        const tasks = allMembers.map(
-          (m) => () =>
-            sendMemberWelcomeEmail(record, m, {
-              eventTitle: matchedEdition?.title,
-              regMailNote: matchedEdition?.metadata?.regMailNote,
-            })
+        await pgPool.query(
+          `UPDATE pending_registrations
+           SET status = 'completed', registration_id = $2, payment_id = $3, completed_at = CURRENT_TIMESTAMP
+           WHERE order_id = $1`,
+          [rzpOrderId, regId, record.payment_id]
         );
-        const results = await sendSequentialEmails(tasks, 300);
-        const allSuccess = results.every((r) => r.success);
-        await updateEmailStatus(record.id, allSuccess ? "sent" : "failed");
-      } catch (err) {
-        console.error("Error in background email dispatch:", err);
-        await updateEmailStatus(record.id, "failed");
+        markPgHealthy();
+      } catch (err: any) {
+        markPgUnavailable(err);
       }
-    })();
+    }
+
+    // Vercel-safe email dispatch: await with bounded retries so serverless Lambdas never freeze mid-send.
+    // Never throws or reverts registration if SMTP delivery fails.
+    let emailStatus: "sent" | "failed" = "failed";
+    try {
+      const tasks = allMembers.map(
+        (m) => () =>
+          sendMemberWelcomeEmail(record, m, {
+            eventTitle: matchedEdition?.title,
+            regMailNote: matchedEdition?.metadata?.regMailNote,
+          })
+      );
+      const results = await sendSequentialEmails(tasks, 150);
+      emailStatus = results.every((r) => r.success) ? "sent" : "failed";
+      await updateEmailStatus(record.id, emailStatus);
+    } catch (err) {
+      console.error("Error in welcome email dispatch:", err);
+      await updateEmailStatus(record.id, "failed");
+    }
 
     return NextResponse.json({
       success: true,
@@ -156,6 +267,7 @@ export async function POST(req: NextRequest) {
       eventName: eventName === "shepitch" ? "ShePitch" : "HackPick",
       teamName,
       amountPaid,
+      emailStatus,
       defaultPassword: "UGHAM2026",
       members: allMembers.map((m) => ({
         name: m.name,

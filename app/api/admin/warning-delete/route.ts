@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (target === "emails") {
-      deleteBrevoDispatchesByIds(ids);
+      await deleteBrevoDispatchesByIds(ids);
       return NextResponse.json({
         success: true,
         message: `Deleted ${ids.length} email log record(s) from transmission history.`,

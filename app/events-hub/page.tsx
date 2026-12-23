@@ -98,18 +98,10 @@ export default function EventsHubPage() {
     const poll = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       fetchCounts();
-    }, 20000);
-
-    const onVisibilityChange = () => {
-      if (typeof document !== "undefined" && !document.hidden) {
-        fetchCounts();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    }, 60000);
 
     return () => {
       clearInterval(poll);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("ugham_auth_change", syncAuth);
     };
   }, []);
