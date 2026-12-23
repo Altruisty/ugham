@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getResendDispatches } from "@/lib/resendOtp";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const dispatches = getResendDispatches();
     const totalSent = dispatches.filter((d) => d.status === "sent").length;

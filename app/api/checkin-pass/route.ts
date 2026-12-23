@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getEventDisplayName, getRegistrations } from "@/lib/db";
+import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const auth = requireSession(req);
+  if (auth.error) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
     const teamId = (searchParams.get("teamId") || "").trim().toLowerCase();
@@ -22,6 +25,21 @@ export async function GET(req: Request) {
 
     if (!found) {
       return NextResponse.json({ success: false, error: "Team pass not found." }, { status: 404 });
+    }
+
+    const isStaff =
+      auth.session.role === "admin" ||
+      auth.session.role === "volunteer" ||
+      auth.session.role === "jury";
+    const isTeamMember =
+      (found.leader_email || "").toLowerCase() === auth.session.sub ||
+      (found.members || []).some((m) => (m.email || "").toLowerCase() === auth.session.sub);
+
+    if (!isStaff && !isTeamMember) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: you can only view your own check-in pass." },
+        { status: 403 }
+      );
     }
 
     return NextResponse.json({

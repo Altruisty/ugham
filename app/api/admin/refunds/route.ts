@@ -7,10 +7,13 @@ import {
   getRegistrations,
 } from "@/lib/db";
 import { sendRefundConfirmationEmail } from "@/lib/email";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const refunds = await getRefundRequests();
     return NextResponse.json({ success: true, refunds });
@@ -20,6 +23,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { action } = body;

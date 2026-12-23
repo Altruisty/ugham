@@ -5,14 +5,21 @@ import {
   updateFeedbackFollowUp,
   type FollowUpStatus,
 } from "@/lib/feedback";
+import { requireRole, requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = requireSession(req);
+  if (auth.error) return auth.error;
   try {
-    const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
+    const requestedEmail = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
     const all = await getStudentFeedback();
-    const feedback = email ? all.filter((f) => f.userEmail.toLowerCase() === email) : all;
+    if (auth.session.role === "admin") {
+      const feedback = requestedEmail ? all.filter((f) => f.userEmail.toLowerCase() === requestedEmail) : all;
+      return NextResponse.json({ success: true, feedback });
+    }
+    const feedback = all.filter((f) => f.userEmail.toLowerCase() === auth.session.sub);
     return NextResponse.json({ success: true, feedback });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -20,6 +27,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = requireSession(req);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const {
@@ -36,7 +45,9 @@ export async function POST(req: NextRequest) {
       answers,
     } = body;
 
-    if (!userEmail || (!eventSlug?.trim() && !eventName?.trim())) {
+    const resolvedEmail = auth.session.role === "admin" ? String(userEmail || "").trim().toLowerCase() : auth.session.sub;
+
+    if (!resolvedEmail || (!eventSlug?.trim() && !eventName?.trim())) {
       return NextResponse.json(
         { success: false, error: "Student email and attended event/programme are required." },
         { status: 400 }
@@ -44,8 +55,8 @@ export async function POST(req: NextRequest) {
     }
 
     const entry = await createStudentFeedback({
-      userName: userName || userEmail.split("@")[0] || "Student",
-      userEmail,
+      userName: userName || auth.session.name || resolvedEmail.split("@")[0] || "Student",
+      userEmail: resolvedEmail,
       phone: phone || "",
       collegeName: collegeName || "",
       activityType: activityType || "Event",
@@ -64,6 +75,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { id, followUpStatus, adminNotes } = body;

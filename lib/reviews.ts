@@ -167,11 +167,16 @@ function getSeedReviewsRecords(): StudentReviewRecord[] {
   ];
 }
 
+const IS_PROD = process.env.NODE_ENV === "production";
+const DEV_SEEDS_ENABLED = !IS_PROD && process.env.ENABLE_DEV_SEEDS === "true";
+
 function ensureLocalReviewsFile(): StudentReviewRecord[] {
+  if (IS_PROD) return [];
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(REVIEWS_FILE)) {
+    if (!DEV_SEEDS_ENABLED) return [];
     const seeded = getSeedReviewsRecords();
     fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
     return seeded;
@@ -179,11 +184,12 @@ function ensureLocalReviewsFile(): StudentReviewRecord[] {
   try {
     const raw = JSON.parse(fs.readFileSync(REVIEWS_FILE, "utf-8"));
     if (Array.isArray(raw) && raw.length > 0) return raw;
+    if (!DEV_SEEDS_ENABLED) return [];
     const seeded = getSeedReviewsRecords();
     fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
     return seeded;
   } catch {
-    return getSeedReviewsRecords();
+    return DEV_SEEDS_ENABLED ? getSeedReviewsRecords() : [];
   }
 }
 
@@ -308,8 +314,13 @@ export async function createStudentReview(input: {
     }
   }
 
-  const list = ensureLocalReviewsFile();
-  list.unshift(record);
-  fs.writeFileSync(REVIEWS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  if (!IS_PROD) {
+    const list = ensureLocalReviewsFile();
+    list.unshift(record);
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(REVIEWS_FILE, JSON.stringify(list, null, 2), "utf-8");
+    } catch {}
+  }
   return record;
 }

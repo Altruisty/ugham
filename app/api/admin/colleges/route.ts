@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getColleges, addCollege, deleteCollege } from "@/lib/colleges";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+// Public GET: returns only college names for the registration dropdown.
 export async function GET() {
   try {
     const colleges = await getColleges();
@@ -16,6 +18,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { name } = body;
@@ -36,6 +40,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
     const name = searchParams.get("name");

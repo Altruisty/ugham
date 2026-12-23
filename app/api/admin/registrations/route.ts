@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRegistrations, updateEmailStatus, getDatabaseStatus } from "@/lib/db";
 import { sendMemberWelcomeEmail, sendSequentialEmails } from "@/lib/email";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const [list, dbStatus] = await Promise.all([
       getRegistrations(),
@@ -24,6 +27,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { registrationId, memberEmail, action } = body;

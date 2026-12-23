@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import path from "path";
 import { uploadToR2, getR2Config } from "@/lib/r2";
+import { requireRole } from "@/lib/session";
+import { validateUploadMagicBytes } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_EXTS = new Set([".pdf", ".png", ".jpg", ".jpeg", ".webp", ".ppt", ".pptx", ".doc", ".docx"]);
+
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -34,7 +40,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "File exceeds 25MB limit." }, { status: 400 });
     }
 
-    const safeExt = path.extname(file.name || "").replace(/[^a-zA-Z0-9.]/g, "") || ".bin";
+    const safeExt = path.extname(file.name || "").replace(/[^a-zA-Z0-9.]/g, "").toLowerCase();
+    if (!safeExt || !ALLOWED_EXTS.has(safeExt)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Unsupported file type "${safeExt || "unknown"}". Allowed: PDF, PNG, JPG, WebP, PPT, PPTX, DOC, DOCX.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const magicCheck = validateUploadMagicBytes(buffer, safeExt);
+    if (!magicCheck.ok) {
+      return NextResponse.json(
+        { success: false, error: magicCheck.error || "File signature validation failed." },
+        { status: 400 }
+      );
+    }
+
     const safeBase = path
       .basename(file.name || "asset", path.extname(file.name || ""))
       .replace(/[^a-zA-Z0-9_-]/g, "_")

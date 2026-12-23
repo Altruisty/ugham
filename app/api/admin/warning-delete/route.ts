@@ -2,12 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { deleteRegistrationsByIds } from "@/lib/db";
 import { deleteCollege, deleteCollegeCredential } from "@/lib/colleges";
 import { deleteBrevoDispatchesByIds } from "@/lib/email";
+import { requireRole } from "@/lib/session";
+import { safeCompare } from "@/lib/password";
 
 export const dynamic = "force-dynamic";
 
-const WARNING_DELETE_PASSWORD = process.env.WARNING_DELETE_PASSWORD || "del@123";
-
 export async function POST(req: NextRequest) {
+  const auth = requireRole(req, ["admin"]);
+  if (auth.error) return auth.error;
+
+  const configuredPassword = (process.env.WARNING_DELETE_PASSWORD || "").trim();
+  if (!configuredPassword) {
+    return NextResponse.json(
+      { success: false, error: "WARNING_DELETE_PASSWORD is not configured on the server." },
+      { status: 500 }
+    );
+  }
+
   try {
     const body = await req.json();
     const { target, ids, password } = body as {
@@ -16,7 +27,7 @@ export async function POST(req: NextRequest) {
       password: string;
     };
 
-    if (!password || password.trim() !== WARNING_DELETE_PASSWORD) {
+    if (!password || !safeCompare(password.trim(), configuredPassword)) {
       return NextResponse.json(
         { success: false, error: "Invalid deletion authorization password." },
         { status: 401 }
@@ -41,7 +52,7 @@ export async function POST(req: NextRequest) {
     if (target === "colleges") {
       for (const colName of ids) {
         await deleteCollege(colName);
-        deleteCollegeCredential(colName);
+        await deleteCollegeCredential(colName);
       }
       return NextResponse.json({
         success: true,
