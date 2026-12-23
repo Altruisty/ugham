@@ -20,3 +20,13 @@ out/
 node_modules/
 *.tsbuildinfo
 next-env.d.ts
+
+# Local fallback data files containing credentials / personal details
+data/colleges_auth.json
+data/portal_passwords.json
+data/password_otps.json
+data/registrations.json
+data/student_profiles.json
+data/brevo_dispatches.json
+data/resend_dispatches.json
+data/event_editions.json
