@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const SUPPORT_FILE = path.join(DATA_DIR, "support_queries.json");
@@ -21,19 +21,8 @@ export interface SupportQueryRecord {
 }
 
 function ensureLocalSupportFile(): SupportQueryRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(SUPPORT_FILE)) {
-    fs.writeFileSync(SUPPORT_FILE, JSON.stringify([], null, 2), "utf-8");
-    return [];
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(SUPPORT_FILE, "utf-8"));
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const raw = safeReadJson<SupportQueryRecord[]>(SUPPORT_FILE, []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 async function initSupportTable() {
@@ -147,7 +136,7 @@ export async function createSupportQuery(input: {
 
   const list = ensureLocalSupportFile();
   list.unshift(record);
-  fs.writeFileSync(SUPPORT_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(SUPPORT_FILE, list);
   return record;
 }
 
@@ -175,7 +164,7 @@ export async function updateSupportQueryStatus(
   if (target) {
     target.status = status;
     target.solvedAt = solvedAt || undefined;
-    fs.writeFileSync(SUPPORT_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(SUPPORT_FILE, list);
   }
   return list;
 }

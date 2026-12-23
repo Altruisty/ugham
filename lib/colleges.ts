@@ -1,8 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
-
-
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const COLLEGES_FILE = path.join(DATA_DIR, "colleges.json");
@@ -11,24 +9,10 @@ import { DEFAULT_COLLEGES } from "./constants";
 export { DEFAULT_COLLEGES };
 
 function ensureCollegesFile(): string[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(COLLEGES_FILE)) {
-    fs.writeFileSync(COLLEGES_FILE, JSON.stringify(DEFAULT_COLLEGES, null, 2), "utf-8");
-    return DEFAULT_COLLEGES;
-  }
-  try {
-    const raw = fs.readFileSync(COLLEGES_FILE, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-  } catch (e) {
-    // fallback
-  }
-  fs.writeFileSync(COLLEGES_FILE, JSON.stringify(DEFAULT_COLLEGES, null, 2), "utf-8");
-  return DEFAULT_COLLEGES;
+  const parsed = safeReadJson<string[]>(COLLEGES_FILE, []);
+  if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  safeWriteJson(COLLEGES_FILE, DEFAULT_COLLEGES);
+  return [...DEFAULT_COLLEGES];
 }
 
 async function initCollegesTable() {
@@ -100,7 +84,7 @@ export async function addCollege(collegeName: string): Promise<string[]> {
   if (!current.includes(trimmed)) {
     current.push(trimmed);
     current.sort();
-    fs.writeFileSync(COLLEGES_FILE, JSON.stringify(current, null, 2), "utf-8");
+    safeWriteJson(COLLEGES_FILE, current);
   }
   return current;
 }
@@ -121,7 +105,7 @@ export async function deleteCollege(collegeName: string): Promise<string[]> {
 
   let current = ensureCollegesFile();
   current = current.filter((c) => c !== trimmed);
-  fs.writeFileSync(COLLEGES_FILE, JSON.stringify(current, null, 2), "utf-8");
+  safeWriteJson(COLLEGES_FILE, current);
   return current;
 }
 
@@ -136,50 +120,40 @@ export interface CollegeCredential {
 const COLLEGE_AUTH_FILE = path.join(DATA_DIR, "colleges_auth.json");
 
 export function getCollegeCredentials(): CollegeCredential[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(COLLEGE_AUTH_FILE)) {
-    // Generate default credentials for initial colleges
-    const initial: CollegeCredential[] = [
-      {
-        collegeName: "Indian Institute of Technology (IIT) Madras",
-        username: "iit-madras",
-        password: "IITM@2026",
-        contactEmail: "dean.academics@iitm.ac.in",
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        collegeName: "National Institute of Technology (NIT) Trichy",
-        username: "nit-trichy",
-        password: "NITT@2026",
-        contactEmail: "studentaffairs@nitt.edu",
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        collegeName: "Anna University (CEG Campus)",
-        username: "anna-univ",
-        password: "ANNA@2026",
-        contactEmail: "hod.events@annauniv.edu",
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        collegeName: "PSG College of Technology",
-        username: "psg-tech",
-        password: "PSG@2026",
-        contactEmail: "innovation@psgtech.ac.in",
-        updatedAt: new Date().toISOString(),
-      },
-    ];
-    fs.writeFileSync(COLLEGE_AUTH_FILE, JSON.stringify(initial, null, 2), "utf-8");
-    return initial;
-  }
-  try {
-    const raw = fs.readFileSync(COLLEGE_AUTH_FILE, "utf-8");
-    return JSON.parse(raw);
-  } catch (e) {
-    return [];
-  }
+  const initial: CollegeCredential[] = [
+    {
+      collegeName: "Indian Institute of Technology (IIT) Madras",
+      username: "iit-madras",
+      password: "IITM@2026",
+      contactEmail: "dean.academics@iitm.ac.in",
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      collegeName: "National Institute of Technology (NIT) Trichy",
+      username: "nit-trichy",
+      password: "NITT@2026",
+      contactEmail: "studentaffairs@nitt.edu",
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      collegeName: "Anna University (CEG Campus)",
+      username: "anna-univ",
+      password: "ANNA@2026",
+      contactEmail: "hod.events@annauniv.edu",
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      collegeName: "PSG College of Technology",
+      username: "psg-tech",
+      password: "PSG@2026",
+      contactEmail: "innovation@psgtech.ac.in",
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  const parsed = safeReadJson<CollegeCredential[]>(COLLEGE_AUTH_FILE, []);
+  if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  safeWriteJson(COLLEGE_AUTH_FILE, initial);
+  return initial;
 }
 
 export function saveCollegeCredential(cred: CollegeCredential): CollegeCredential[] {
@@ -194,7 +168,7 @@ export function saveCollegeCredential(cred: CollegeCredential): CollegeCredentia
   } else {
     current.push({ ...cred, updatedAt: new Date().toISOString() });
   }
-  fs.writeFileSync(COLLEGE_AUTH_FILE, JSON.stringify(current, null, 2), "utf-8");
+  safeWriteJson(COLLEGE_AUTH_FILE, current);
   return current;
 }
 
@@ -203,6 +177,6 @@ export function deleteCollegeCredential(collegeName: string): CollegeCredential[
   const filtered = current.filter(
     (c) => c.collegeName.toLowerCase() !== collegeName.trim().toLowerCase()
   );
-  fs.writeFileSync(COLLEGE_AUTH_FILE, JSON.stringify(filtered, null, 2), "utf-8");
+  safeWriteJson(COLLEGE_AUTH_FILE, filtered);
   return filtered;
 }

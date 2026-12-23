@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PROFILES_FILE = path.join(DATA_DIR, "student_profiles.json");
@@ -69,17 +69,7 @@ export interface StudentProfileData {
 }
 
 function ensureLocalProfilesFile(): Record<string, StudentProfileData> {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(PROFILES_FILE)) {
-    fs.writeFileSync(PROFILES_FILE, JSON.stringify({}, null, 2), "utf-8");
-  }
-  try {
-    return JSON.parse(fs.readFileSync(PROFILES_FILE, "utf-8") || "{}");
-  } catch {
-    return {};
-  }
+  return safeReadJson<Record<string, StudentProfileData>>(PROFILES_FILE, {});
 }
 
 async function initProfilesDb() {
@@ -180,6 +170,6 @@ export async function saveStudentProfile(data: StudentProfileData): Promise<Stud
 
   const map = ensureLocalProfilesFile();
   map[key] = normalized;
-  fs.writeFileSync(PROFILES_FILE, JSON.stringify(map, null, 2), "utf-8");
+  safeWriteJson(PROFILES_FILE, map);
   return normalized;
 }

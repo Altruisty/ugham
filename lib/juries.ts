@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const JURIES_FILE = path.join(DATA_DIR, "jury_credentials.json");
@@ -18,19 +18,8 @@ export interface JuryCredentialRecord {
 }
 
 function ensureLocalJuriesFile(): JuryCredentialRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(JURIES_FILE)) {
-    fs.writeFileSync(JURIES_FILE, JSON.stringify([], null, 2), "utf-8");
-    return [];
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(JURIES_FILE, "utf-8"));
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const raw = safeReadJson<JuryCredentialRecord[]>(JURIES_FILE, []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 async function initJuriesTable() {
@@ -140,7 +129,7 @@ export async function upsertJuryCredential(input: {
   } else {
     list.unshift(rec);
   }
-  fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(JURIES_FILE, list);
   return list;
 }
 
@@ -159,7 +148,7 @@ export async function updateJuryStatus(id: string, status: "active" | "disabled"
   const item = list.find((j) => j.id === id);
   if (item) {
     item.status = status;
-    fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(JURIES_FILE, list);
   }
   return list;
 }
@@ -176,6 +165,6 @@ export async function deleteJuryCredential(id: string): Promise<JuryCredentialRe
   }
 
   const list = ensureLocalJuriesFile().filter((j) => j.id !== id);
-  fs.writeFileSync(JURIES_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(JURIES_FILE, list);
   return list;
 }

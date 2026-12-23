@@ -2,11 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRegistrations } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
+
+const resultsCache = new Map<string, { data: any; expiresAt: number }>();
+const RESULTS_TTL_MS = 20_000;
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const eventFilter = (searchParams.get("event") || "").trim().toLowerCase();
+    const cached = resultsCache.get(eventFilter);
+    if (cached && cached.expiresAt > Date.now()) {
+      return NextResponse.json(cached.data, {
+        headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+      });
+    }
 
     const all = await getRegistrations();
     const filtered = all.filter((r) => {
@@ -56,13 +66,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    const payload = {
       success: true,
       rounds: {
         round1: round1Selected,
         round2: round2Selected,
         round3: round3Selected,
       },
+    };
+    resultsCache.set(eventFilter, { data: payload, expiresAt: Date.now() + RESULTS_TTL_MS });
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

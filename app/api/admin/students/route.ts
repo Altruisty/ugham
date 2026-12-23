@@ -176,7 +176,13 @@ export async function DELETE(req: Request) {
       const profiles = readLocalProfiles();
       if (profiles[email]) {
         delete profiles[email];
-        fs.writeFileSync(PROFILES_FILE, JSON.stringify(profiles, null, 2), "utf-8");
+        try {
+          if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+            fs.writeFileSync(PROFILES_FILE, JSON.stringify(profiles, null, 2), "utf-8");
+          }
+        } catch {
+          // ignore read-only FS
+        }
       }
     } catch {
       // ignore local cleanup error

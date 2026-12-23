@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const FEEDBACK_FILE = path.join(DATA_DIR, "student_feedback.json");
@@ -302,23 +302,11 @@ function getSeedFeedbackRecords(): StudentFeedbackRecord[] {
 }
 
 function ensureLocalFeedbackFile(): StudentFeedbackRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(FEEDBACK_FILE)) {
-    const seeded = getSeedFeedbackRecords();
-    fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(seeded, null, 2), "utf-8");
-    return seeded;
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(FEEDBACK_FILE, "utf-8"));
-    if (Array.isArray(raw) && raw.length > 0) return raw;
-    const seeded = getSeedFeedbackRecords();
-    fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(seeded, null, 2), "utf-8");
-    return seeded;
-  } catch {
-    return getSeedFeedbackRecords();
-  }
+  const raw = safeReadJson<StudentFeedbackRecord[]>(FEEDBACK_FILE, []);
+  if (Array.isArray(raw) && raw.length > 0) return raw;
+  const seeded = getSeedFeedbackRecords();
+  safeWriteJson(FEEDBACK_FILE, seeded);
+  return seeded;
 }
 
 async function initFeedbackTable() {
@@ -460,7 +448,7 @@ export async function createStudentFeedback(input: {
 
   const list = ensureLocalFeedbackFile();
   list.unshift(record);
-  fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(FEEDBACK_FILE, list);
   return record;
 }
 
@@ -492,7 +480,7 @@ export async function updateFeedbackFollowUp(
       followUpStatus,
       adminNotes: adminNotes !== undefined ? adminNotes : list[idx].adminNotes || "",
     };
-    fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(FEEDBACK_FILE, list);
   }
   return getStudentFeedback();
 }

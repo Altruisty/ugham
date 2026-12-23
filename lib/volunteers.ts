@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const VOLUNTEERS_FILE = path.join(DATA_DIR, "volunteer_credentials.json");
@@ -18,19 +18,8 @@ export interface VolunteerCredentialRecord {
 }
 
 function ensureLocalVolunteersFile(): VolunteerCredentialRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(VOLUNTEERS_FILE)) {
-    fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify([], null, 2), "utf-8");
-    return [];
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(VOLUNTEERS_FILE, "utf-8"));
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const raw = safeReadJson<VolunteerCredentialRecord[]>(VOLUNTEERS_FILE, []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 async function initVolunteersTable() {
@@ -127,7 +116,7 @@ export async function upsertVolunteerCredential(input: {
   const idx = list.findIndex((v) => v.id === rec.id || v.username === rec.username);
   if (idx >= 0) list[idx] = { ...list[idx], ...rec, id: list[idx].id };
   else list.unshift(rec);
-  fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(VOLUNTEERS_FILE, list);
   return list;
 }
 
@@ -145,7 +134,7 @@ export async function toggleVolunteerStatus(id: string, status: "active" | "disa
   const idx = list.findIndex((v) => v.id === id);
   if (idx >= 0) {
     list[idx].status = status;
-    fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(VOLUNTEERS_FILE, list);
   }
   return list;
 }
@@ -161,7 +150,7 @@ export async function deleteVolunteerCredential(id: string): Promise<VolunteerCr
     }
   }
   const list = ensureLocalVolunteersFile().filter((v) => v.id !== id);
-  fs.writeFileSync(VOLUNTEERS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(VOLUNTEERS_FILE, list);
   return list;
 }
 

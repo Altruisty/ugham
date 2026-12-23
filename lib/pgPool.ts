@@ -1,27 +1,19 @@
 import { Pool } from "pg";
 
 /**
- * Global singleton PostgreSQL connection pool with:
- * - Aiven PgBouncer transaction-mode compatibility (prefers DATABASE_POOL_URL over DATABASE_URL)
- * - Serverless-safe pool sizing (PG_POOL_MAX override, else 3 on Vercel / 6 local)
- * - Client-side query_timeout (safe under PgBouncer, unlike startup options)
+ * Global singleton PostgreSQL connection pool (direct DATABASE_URL):
+ * - Low serverless-safe pool sizing (max: 2 on Vercel / 3 local) to fit Aiven's 15-connection limit
+ * - Short idle timeout + allowExitOnIdle so unused connections release immediately
  * - TCP keepAlive to prevent Aiven silent idle disconnects
- * - Lightweight circuit breaker (30s cooldown) so unreachable DB falls back in 0ms
- *   instead of hanging every API request for 8-9 seconds.
+ * - Client-side query_timeout (8s) + 30s circuit breaker (including 53300 slot exhaustion)
+ *   so unreachable DB falls back immediately instead of stalling requests.
  * - One-time schema initialization cache per key on globalThis.
  */
 
-const rawPoolUrl = (process.env.DATABASE_POOL_URL || "").trim().replace(/^["']|["']$/g, "");
-const rawDirectUrl = (process.env.DATABASE_URL || "").trim().replace(/^["']|["']$/g, "");
-const rawConnectionString = rawPoolUrl || rawDirectUrl;
+const rawConnectionString = (process.env.DATABASE_URL || "").trim().replace(/^["']|["']$/g, "");
 const connectionString = rawConnectionString.split("?")[0].trim();
 
-export const isPgBouncerConfigured = Boolean(
-  rawPoolUrl ||
-    rawConnectionString.toLowerCase().includes("pgbouncer=true")
-);
-
-export const isSslRequired =
+const isSslRequired =
   !rawConnectionString ||
   rawConnectionString.includes("sslmode=require") ||
   rawConnectionString.includes("aivencloud.com") ||
@@ -40,19 +32,18 @@ const PG_COOLDOWN_MS = 30_000;
 
 function createSharedPool(): Pool | null {
   if (!connectionString) return null;
-  // Tune pool size safely for Vercel serverless + Aiven max_connections = 15 (or PgBouncer)
+  // Keep direct pool small so Vercel instances + local dev stay under Aiven max_connections = 15
   const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   const envMax = Number(process.env.PG_POOL_MAX || 0);
-  const poolMax = envMax > 0 ? envMax : isServerless ? (isPgBouncerConfigured ? 5 : 3) : 6;
+  const poolMax = envMax > 0 ? envMax : isServerless ? 2 : 3;
 
   const created = new Pool({
     connectionString,
     ...(isSslRequired ? { ssl: { rejectUnauthorized: false } } : {}),
     max: poolMax,
     min: 0,
-    idleTimeoutMillis: isServerless ? 10_000 : 20_000,
+    idleTimeoutMillis: isServerless ? 8_000 : 12_000,
     connectionTimeoutMillis: 4_000,
-    // Client-side timeout avoids unsupported startup options on PgBouncer transaction poolers
     query_timeout: 8_000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
@@ -81,6 +72,8 @@ function isTimeoutOrConnError(err: any): boolean {
   return (
     msg.includes("timeout") ||
     msg.includes("terminated") ||
+    msg.includes("remaining connection slots") ||
+    msg.includes("too many clients") ||
     msg.includes("econnrefused") ||
     msg.includes("enotfound") ||
     msg.includes("econnreset") ||
@@ -89,7 +82,8 @@ function isTimeoutOrConnError(err: any): boolean {
     code === "ENOTFOUND" ||
     code === "ECONNRESET" ||
     code === "ETIMEDOUT" ||
-    code === "57P01"
+    code === "57P01" ||
+    code === "53300"
   );
 }
 

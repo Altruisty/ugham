@@ -1,17 +1,23 @@
 import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 // Local fallback file path when DATABASE_URL is not yet configured
 const DATA_DIR = path.join(process.cwd(), "data");
 const FALLBACK_FILE = path.join(DATA_DIR, "registrations.json");
 
 function ensureLocalFallback() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(FALLBACK_FILE)) {
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify([]), "utf-8");
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.cwd().startsWith("/var/task")) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(FALLBACK_FILE)) {
+      safeWriteJson(FALLBACK_FILE, []);
+    }
+  } catch {
+    // ignore read-only FS
   }
 }
 
@@ -591,15 +597,14 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
 
   // Local storage fallback
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const index = list.findIndex((r) => r.id === normalized.id);
   if (index >= 0) {
     list[index] = normalized;
   } else {
     list.unshift(normalized);
   }
-  fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(FALLBACK_FILE, list);
 }
 
 export async function getRegistrations(): Promise<RegistrationRecord[]> {
@@ -680,8 +685,7 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const parsed: RegistrationRecord[] = JSON.parse(content || "[]");
+  const parsed: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   return parsed.map(normalizeRegistrationRecord);
 }
 
@@ -702,12 +706,11 @@ export async function updateEmailStatus(
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const item = list.find((r) => r.id === id);
   if (item) {
     item.email_status = status;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, list);
   }
 }
 
@@ -777,8 +780,7 @@ export async function updateTeamStatus(
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const item = list.find((r) => r.id === id);
   if (item) {
     if (updates.round_status !== undefined) item.round_status = updates.round_status;
@@ -796,7 +798,7 @@ export async function updateTeamStatus(
     if (updates.round_published !== undefined) item.round_published = updates.round_published;
     if (updates.published_round_status !== undefined) item.published_round_status = updates.published_round_status;
     if (updates.presentation_schedule !== undefined) item.presentation_schedule = updates.presentation_schedule;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, list);
   }
 }
 
@@ -864,14 +866,13 @@ export async function saveRoundSubmission(
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const idx = list.findIndex((r) => r.id === id);
   if (idx >= 0) {
     list[idx].round_submissions = updatedSubmissions;
     list[idx].domain = nextDomain;
     if (nextProblem) list[idx].problem_statement = nextProblem;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, list);
   }
 
   return normalizeRegistrationRecord({
@@ -928,13 +929,12 @@ export async function joinTeamByCode(
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const idx = list.findIndex((r) => r.id === target.id);
   if (idx >= 0) {
     list[idx].members = nextMembers;
     list[idx].team_size = nextSize;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, list);
   }
 
   return {
@@ -963,12 +963,11 @@ export async function deleteRegistrationsByIds(ids: string[]): Promise<number> {
   }
 
   ensureLocalFallback();
-  const content = fs.readFileSync(FALLBACK_FILE, "utf-8");
-  const list: RegistrationRecord[] = JSON.parse(content || "[]");
+  const list: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const idSet = new Set(ids);
   const filtered = list.filter((r) => !idSet.has(r.id));
   const deletedCount = list.length - filtered.length;
-  fs.writeFileSync(FALLBACK_FILE, JSON.stringify(filtered, null, 2), "utf-8");
+  safeWriteJson(FALLBACK_FILE, filtered);
   return deletedCount || ids.length;
 }
 
@@ -1059,9 +1058,14 @@ export interface TeamInviteRecord {
 const INVITES_FALLBACK_FILE = path.join(DATA_DIR, "team_invites.json");
 
 function ensureInvitesFile() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(INVITES_FALLBACK_FILE)) {
-    fs.writeFileSync(INVITES_FALLBACK_FILE, "[]", "utf-8");
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.cwd().startsWith("/var/task")) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(INVITES_FALLBACK_FILE)) {
+      safeWriteJson(INVITES_FALLBACK_FILE, []);
+    }
+  } catch {
+    // ignore read-only FS
   }
 }
 
@@ -1113,7 +1117,7 @@ export async function getTeamInvites(): Promise<TeamInviteRecord[]> {
     }
   }
   ensureInvitesFile();
-  return JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+  return safeReadJson<TeamInviteRecord[]>(INVITES_FALLBACK_FILE, []);
 }
 
 export async function createTeamInvite(payload: {
@@ -1188,9 +1192,9 @@ export async function createTeamInvite(payload: {
   }
 
   ensureInvitesFile();
-  const list: TeamInviteRecord[] = JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+  const list: TeamInviteRecord[] = safeReadJson<TeamInviteRecord[]>(INVITES_FALLBACK_FILE, []);
   list.unshift(record);
-  fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(INVITES_FALLBACK_FILE, list);
   return { ok: true, invite: record };
 }
 
@@ -1223,11 +1227,11 @@ export async function respondTeamInvite(
     }
   }
   ensureInvitesFile();
-  const list: TeamInviteRecord[] = JSON.parse(fs.readFileSync(INVITES_FALLBACK_FILE, "utf-8") || "[]");
+  const list: TeamInviteRecord[] = safeReadJson<TeamInviteRecord[]>(INVITES_FALLBACK_FILE, []);
   const idx = list.findIndex((x) => x.id === inviteId);
   if (idx >= 0) {
     list[idx].status = nextStatus;
-    fs.writeFileSync(INVITES_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(INVITES_FALLBACK_FILE, list);
   }
 
   return { ok: true, registration: updatedReg };
@@ -1260,9 +1264,14 @@ export interface RefundRequestRecord {
 const REFUNDS_FALLBACK_FILE = path.join(DATA_DIR, "refund_requests.json");
 
 function ensureRefundsFile() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(REFUNDS_FALLBACK_FILE)) {
-    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify([]), "utf-8");
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.cwd().startsWith("/var/task")) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(REFUNDS_FALLBACK_FILE)) {
+      safeWriteJson(REFUNDS_FALLBACK_FILE, []);
+    }
+  } catch {
+    // ignore read-only FS
   }
 }
 
@@ -1334,7 +1343,7 @@ export async function getRefundRequests(): Promise<RefundRequestRecord[]> {
   }
   ensureRefundsFile();
   try {
-    return JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  return safeReadJson<RefundRequestRecord[]>(REFUNDS_FALLBACK_FILE, []);
   } catch {
     return [];
   }
@@ -1420,12 +1429,12 @@ export async function createRefundRequest(payload: {
   }
 
   ensureRefundsFile();
-  const list: RefundRequestRecord[] = JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  const list: RefundRequestRecord[] = safeReadJson<RefundRequestRecord[]>(REFUNDS_FALLBACK_FILE, []);
   list.unshift(record);
-  fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(REFUNDS_FALLBACK_FILE, list);
 
   ensureLocalFallback();
-  const regList: RegistrationRecord[] = JSON.parse(fs.readFileSync(FALLBACK_FILE, "utf-8") || "[]");
+  const regList: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const rIdx = regList.findIndex((r) => r.id === reg.id);
   if (rIdx >= 0) {
     regList[rIdx].refund_status = "pending";
@@ -1433,7 +1442,7 @@ export async function createRefundRequest(payload: {
     regList[rIdx].refund_reason = record.reason;
     regList[rIdx].refund_notes = record.notes;
     regList[rIdx].refund_requested_at = record.requestedAt;
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, regList);
   }
 
   return { ok: true, refund: record };
@@ -1472,7 +1481,7 @@ export async function completeRefundRequest(payload: {
   }
 
   ensureRefundsFile();
-  const list: RefundRequestRecord[] = JSON.parse(fs.readFileSync(REFUNDS_FALLBACK_FILE, "utf-8") || "[]");
+  const list: RefundRequestRecord[] = safeReadJson<RefundRequestRecord[]>(REFUNDS_FALLBACK_FILE, []);
   const idx = list.findIndex((x) => x.id === target.id);
   let updatedRefund: RefundRequestRecord = {
     ...target,
@@ -1485,11 +1494,11 @@ export async function completeRefundRequest(payload: {
   };
   if (idx >= 0) {
     list[idx] = updatedRefund;
-    fs.writeFileSync(REFUNDS_FALLBACK_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(REFUNDS_FALLBACK_FILE, list);
   }
 
   ensureLocalFallback();
-  const regList: RegistrationRecord[] = JSON.parse(fs.readFileSync(FALLBACK_FILE, "utf-8") || "[]");
+  const regList: RegistrationRecord[] = safeReadJson<RegistrationRecord[]>(FALLBACK_FILE, []);
   const rIdx = regList.findIndex((r) => r.id === target.registrationId);
   let updatedReg: RegistrationRecord | undefined;
   if (rIdx >= 0) {
@@ -1499,7 +1508,7 @@ export async function completeRefundRequest(payload: {
     regList[rIdx].refund_amount = finalAmount;
     regList[rIdx].refunded_at = processedAt;
     updatedReg = normalizeRegistrationRecord(regList[rIdx]);
-    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(regList, null, 2), "utf-8");
+    safeWriteJson(FALLBACK_FILE, regList);
   } else {
     const allRegs = await getRegistrations();
     updatedReg = allRegs.find((r) => r.id === target.registrationId);

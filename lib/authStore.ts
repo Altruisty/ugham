@@ -1,23 +1,14 @@
-import fs from "fs";
-import path from "path";
 import crypto from "crypto";
+import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PASSWORDS_FILE = path.join(DATA_DIR, "portal_passwords.json");
 const OTPS_FILE = path.join(DATA_DIR, "password_otps.json");
 
 function ensureJsonFile<T>(filePath: string, fallback: T): T {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(filePath)) {
-    fs.writeFileSync(filePath, JSON.stringify(fallback, null, 2), "utf-8");
-    return fallback;
-  }
-  try {
-    return JSON.parse(fs.readFileSync(filePath, "utf-8") || "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
+  return safeReadJson<T>(filePath, fallback);
 }
 
 function hashPassword(password: string, salt?: string): string {
@@ -109,7 +100,7 @@ export async function setStudentPassword(email: string, newPassword: string): Pr
 
   const map = ensureJsonFile<Record<string, { hash: string; updatedAt: string }>>(PASSWORDS_FILE, {});
   map[clean] = { hash: passwordHash, updatedAt: now };
-  fs.writeFileSync(PASSWORDS_FILE, JSON.stringify(map, null, 2), "utf-8");
+  safeWriteJson(PASSWORDS_FILE, map);
 }
 
 export async function listAllPasswordEntries(): Promise<Array<{ email: string; updatedAt: string }>> {
@@ -145,7 +136,7 @@ export async function deleteStudentPassword(email: string): Promise<void> {
   }
   const map = ensureJsonFile<Record<string, { hash: string; updatedAt: string }>>(PASSWORDS_FILE, {});
   delete map[clean];
-  fs.writeFileSync(PASSWORDS_FILE, JSON.stringify(map, null, 2), "utf-8");
+  safeWriteJson(PASSWORDS_FILE, map);
 }
 
 export async function createPasswordOtp(email: string, expiryMinutes = 10): Promise<{ otp: string; expiresAt: string }> {
@@ -170,7 +161,7 @@ export async function createPasswordOtp(email: string, expiryMinutes = 10): Prom
 
   const map = ensureJsonFile<Record<string, { otp: string; expiresAt: string }>>(OTPS_FILE, {});
   map[clean] = { otp, expiresAt };
-  fs.writeFileSync(OTPS_FILE, JSON.stringify(map, null, 2), "utf-8");
+  safeWriteJson(OTPS_FILE, map);
 
   return { otp, expiresAt };
 }
@@ -221,7 +212,7 @@ export async function verifyPasswordOtp(
     }
     const map = ensureJsonFile<Record<string, { otp: string; expiresAt: string }>>(OTPS_FILE, {});
     delete map[clean];
-    fs.writeFileSync(OTPS_FILE, JSON.stringify(map, null, 2), "utf-8");
+    safeWriteJson(OTPS_FILE, map);
   }
 
   return { valid: true };

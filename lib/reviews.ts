@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const REVIEWS_FILE = path.join(DATA_DIR, "student_reviews.json");
@@ -168,23 +168,11 @@ function getSeedReviewsRecords(): StudentReviewRecord[] {
 }
 
 function ensureLocalReviewsFile(): StudentReviewRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(REVIEWS_FILE)) {
-    const seeded = getSeedReviewsRecords();
-    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
-    return seeded;
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(REVIEWS_FILE, "utf-8"));
-    if (Array.isArray(raw) && raw.length > 0) return raw;
-    const seeded = getSeedReviewsRecords();
-    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(seeded, null, 2), "utf-8");
-    return seeded;
-  } catch {
-    return getSeedReviewsRecords();
-  }
+  const raw = safeReadJson<StudentReviewRecord[]>(REVIEWS_FILE, []);
+  if (Array.isArray(raw) && raw.length > 0) return raw;
+  const seeded = getSeedReviewsRecords();
+  safeWriteJson(REVIEWS_FILE, seeded);
+  return seeded;
 }
 
 async function initReviewsTable() {
@@ -310,6 +298,6 @@ export async function createStudentReview(input: {
 
   const list = ensureLocalReviewsFile();
   list.unshift(record);
-  fs.writeFileSync(REVIEWS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(REVIEWS_FILE, list);
   return record;
 }

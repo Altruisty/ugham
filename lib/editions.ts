@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const EDITIONS_FILE = path.join(DATA_DIR, "event_editions.json");
@@ -440,19 +440,10 @@ export const DEFAULT_EDITIONS: EventEditionRecord[] = [
 ];
 
 function ensureLocalEditionsFile(): EventEditionRecord[] {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(EDITIONS_FILE)) {
-    fs.writeFileSync(EDITIONS_FILE, JSON.stringify(DEFAULT_EDITIONS, null, 2), "utf-8");
-    return DEFAULT_EDITIONS;
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(EDITIONS_FILE, "utf-8"));
-    return Array.isArray(raw) && raw.length > 0 ? raw : DEFAULT_EDITIONS;
-  } catch {
-    return DEFAULT_EDITIONS;
-  }
+  const raw = safeReadJson<EventEditionRecord[]>(EDITIONS_FILE, []);
+  if (Array.isArray(raw) && raw.length > 0) return raw;
+  safeWriteJson(EDITIONS_FILE, DEFAULT_EDITIONS);
+  return DEFAULT_EDITIONS;
 }
 
 async function initEditionsDb() {
@@ -693,7 +684,7 @@ export async function upsertEventEdition(ed: EventEditionRecord): Promise<EventE
   } else {
     list.unshift(ed);
   }
-  fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
+  safeWriteJson(EDITIONS_FILE, list);
   return getEventEditions();
 }
 
@@ -721,7 +712,7 @@ export async function updateEditionStatus(
   if (item) {
     if (status !== undefined) item.status = status;
     if (typeof registrationClosed === "boolean") item.registrationClosed = registrationClosed;
-    fs.writeFileSync(EDITIONS_FILE, JSON.stringify(list, null, 2), "utf-8");
+    safeWriteJson(EDITIONS_FILE, list);
   }
   return getEventEditions();
 }
