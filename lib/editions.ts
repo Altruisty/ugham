@@ -1,5 +1,5 @@
 import path from "path";
-import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { pgPool as pool, runOnceInitialized, warnPgFallback } from "./pgPool";
 import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -581,7 +581,7 @@ async function initEditionsDb() {
       client.release();
     }
   }).catch((err) => {
-    console.warn("Postgres initEditionsDb warning:", err?.message || err);
+    warnPgFallback("editions:init", err);
     throw err;
   });
 }
@@ -616,7 +616,7 @@ export async function getEventEditions(): Promise<EventEditionRecord[]> {
         }));
       }
     } catch (err) {
-      console.error("Postgres getEventEditions error:", err);
+      warnPgFallback("editions:get", err);
     }
   }
   return ensureLocalEditionsFile();

@@ -1,5 +1,5 @@
 import path from "path";
-import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { pgPool as pool, runOnceInitialized, warnPgFallback } from "./pgPool";
 import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -63,7 +63,7 @@ export async function getJuryCredentials(): Promise<JuryCredentialRecord[]> {
         createdAt: new Date(r.created_at).toISOString(),
       }));
     } catch (err) {
-      console.warn("Postgres getJuryCredentials fallback:", err?.message || err);
+      warnPgFallback("juries:get", err);
     }
   }
   return ensureLocalJuriesFile();

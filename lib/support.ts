@@ -1,5 +1,5 @@
 import path from "path";
-import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { pgPool as pool, runOnceInitialized, warnPgFallback } from "./pgPool";
 import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -52,7 +52,7 @@ async function initSupportTable() {
       client.release();
     }
   }).catch((err) => {
-    console.warn("Postgres support_queries init warning:", err?.message || err);
+    warnPgFallback("support:init", err);
     throw err;
   });
 }
@@ -77,7 +77,7 @@ export async function getSupportQueries(): Promise<SupportQueryRecord[]> {
         solvedAt: r.solved_at ? new Date(r.solved_at).toISOString() : undefined,
       }));
     } catch (err) {
-      console.error("Postgres getSupportQueries error, falling back to local:", err);
+      warnPgFallback("support:get", err);
     }
   }
   return ensureLocalSupportFile();

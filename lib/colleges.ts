@@ -1,5 +1,5 @@
 import path from "path";
-import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { pgPool as pool, runOnceInitialized, warnPgFallback } from "./pgPool";
 import { safeReadJson, safeWriteJson } from "./safeFs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -41,7 +41,7 @@ async function initCollegesTable() {
       client.release();
     }
   }).catch((err) => {
-    console.warn("Colleges table init warning:", err?.message || err);
+    warnPgFallback("colleges:init", err);
     throw err;
   });
 }
@@ -57,7 +57,7 @@ export async function getColleges(): Promise<string[]> {
         return res.rows.map((r) => r.name);
       }
     } catch (err) {
-      console.error("Postgres getColleges error, fallback to local:", err);
+      warnPgFallback("colleges:get", err);
     }
   }
   return ensureCollegesFile().sort();

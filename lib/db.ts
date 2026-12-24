@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { pgPool as pool, runOnceInitialized } from "./pgPool";
+import { pgPool as pool, runOnceInitialized, warnPgFallback, getDbProviderLabel } from "./pgPool";
 import { safeReadJson, safeWriteJson } from "./safeFs";
 
 // Local fallback file path when DATABASE_URL is not yet configured
@@ -529,7 +529,7 @@ export async function initDb() {
         client.release();
       }
     }).catch((err) => {
-      console.error("Aiven Postgres connection error, falling back to local storage:", err);
+      warnPgFallback("db:initDb", err);
       throw err;
     });
   } else {
@@ -591,7 +591,7 @@ export async function saveRegistration(record: RegistrationRecord): Promise<void
       );
       return;
     } catch (err) {
-      console.error("Postgres insert error, saving to local backup:", err);
+      warnPgFallback("db:saveRegistration", err);
     }
   }
 
@@ -680,7 +680,7 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
         })
       );
     } catch (err) {
-      console.error("Postgres select error, reading from local backup:", err);
+      warnPgFallback("db:getRegistrations", err);
     }
   }
 
@@ -973,7 +973,7 @@ export async function deleteRegistrationsByIds(ids: string[]): Promise<number> {
 
 export interface DatabaseStatus {
   connected: boolean;
-  type: "PostgreSQL (Aiven Cloud)" | "Local File Storage (Fallback)";
+  type: "PostgreSQL (Neon Cloud)" | "PostgreSQL (Cloud)" | "Local File Storage (Fallback)";
   urlConfigured: boolean;
   host?: string;
   database?: string;
@@ -991,18 +991,20 @@ export async function getDatabaseStatus(): Promise<DatabaseStatus> {
       type: "Local File Storage (Fallback)",
       urlConfigured: false,
       mode: "Local Mock / File Storage",
-      error: "DATABASE_URL is not configured in .env.local. Saving to data/registrations.json.",
+      error: "DATABASE_URL is not configured in .env.local. Saving to local fallback.",
     };
   }
 
   const start = Date.now();
+  const provider = getDbProviderLabel();
+  const isNeon = provider === "Neon PostgreSQL";
   try {
     const client = await pool.connect();
     try {
       await client.query("SELECT 1;");
       const latencyMs = Date.now() - start;
-      let host = "aivencloud.com";
-      let database = "defaultdb";
+      let host = isNeon ? "neon.tech" : "postgresql";
+      let database = isNeon ? "neondb" : "defaultdb";
       try {
         const parsed = new URL(process.env.DATABASE_URL!);
         host = parsed.hostname;
@@ -1011,18 +1013,18 @@ export async function getDatabaseStatus(): Promise<DatabaseStatus> {
 
       return {
         connected: true,
-        type: "PostgreSQL (Aiven Cloud)",
+        type: isNeon ? "PostgreSQL (Neon Cloud)" : "PostgreSQL (Cloud)",
         urlConfigured: true,
         host,
         database,
         latencyMs,
-        mode: `Aiven PostgreSQL (${latencyMs}ms)`,
+        mode: `${provider} (${latencyMs}ms)`,
       };
     } finally {
       client.release();
     }
   } catch (err: any) {
-    let host = "aivencloud.com";
+    let host = isNeon ? "neon.tech" : "postgresql";
     try {
       const parsed = new URL(process.env.DATABASE_URL!);
       host = parsed.hostname;
@@ -1113,7 +1115,7 @@ export async function getTeamInvites(): Promise<TeamInviteRecord[]> {
         createdAt: new Date(r.created_at).toISOString(),
       }));
     } catch (err) {
-      console.error("Postgres getTeamInvites error, falling back to local:", err);
+      warnPgFallback("db:getTeamInvites", err);
     }
   }
   ensureInvitesFile();
@@ -1338,7 +1340,7 @@ export async function getRefundRequests(): Promise<RefundRequestRecord[]> {
         emailSent: Boolean(r.email_sent),
       }));
     } catch (err) {
-      console.error("Postgres getRefundRequests error, using local fallback:", err);
+      warnPgFallback("db:getRefundRequests", err);
     }
   }
   ensureRefundsFile();
